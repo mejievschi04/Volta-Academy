@@ -963,6 +963,8 @@ class ExamController extends Controller
                 $attemptNumberForSeed = max(1, (int) $openAttempt->attempt_number);
             } else {
                 $questions = $this->selectQuestionsForTestAttempt($test, $user, $attemptNumberForSeed);
+                // Badge-ul din admin e „8 din 10” → 80%. Procentul salvat (83) se arată la fel cursantului.
+                $resolvedPassingScore = $this->passingScoreForQuestionCount($resolvedPassingScore, $questions->count());
                 $canStart = ! $user->isLearningActivityExempt()
                     && ! $this->attemptService->wouldExceedAttemptLimit($test, (int) $user->id, $currentAttempt + 1);
                 // Încercarea (și cronometrul) pornește doar la „Începe testul”: deschiderea paginii crea încercarea,
@@ -1081,6 +1083,26 @@ class ExamController extends Controller
                 'status' => $latestResult->status,
             ] : null,
         ]);
+    }
+
+    /**
+     * Același prag ca badge-ul „X din Y” din admin. 7 din 9 rămâne 77,78 (eticheta e tot 78%).
+     * 83% la 10 întrebări devine 8 din 10 = 80%, ca ecranul cursantului să nu arate alt procent.
+     */
+    protected function passingScoreForQuestionCount(float $percent, int $total): float
+    {
+        if ($total < 1) {
+            return round($percent, 2);
+        }
+
+        $pct = min(100, max(0, $percent));
+        $required = (int) min($total, max(0, (int) round(($pct / 100) * $total)));
+        $aligned = round(($required / $total) * 10000) / 100;
+        if ((int) round($aligned) === (int) round($pct)) {
+            return round($percent, 2);
+        }
+
+        return $aligned;
     }
 
     /**
@@ -1416,7 +1438,10 @@ class ExamController extends Controller
             'course_id' => $exam->course_id,
             'module_id' => $exam->module_id,
             'lesson_id' => $exam->lesson_id,
-            'passing_score' => $exam->passing_score ?? 70,
+            'passing_score' => $this->passingScoreForQuestionCount(
+                (float) ($exam->passing_score ?? 70),
+                (int) ($questionCount ?? $questions->count())
+            ),
             'time_limit_minutes' => $exam->time_limit_minutes,
             'max_attempts' => $exam->max_attempts,
             'allowed_attempts' => $this->examAttemptLimits->allowedAttemptCount($exam, (int) $user->id),
@@ -1814,9 +1839,12 @@ class ExamController extends Controller
                 $courseTestQuery->where('course_id', $courseId);
             }
             $courseTest = $courseTestQuery->first();
-            $livePassingScore = $courseTest
-                ? (float) ($courseTest->passing_score ?? $test->passing_score ?? 70)
-                : (float) ($test->passing_score ?? 70);
+            $livePassingScore = $this->passingScoreForQuestionCount(
+                $courseTest
+                    ? (float) ($courseTest->passing_score ?? $test->passing_score ?? 70)
+                    : (float) ($test->passing_score ?? 70),
+                $totalQuestions
+            );
             $passingScore = ($openAttempt && $openAttempt->passing_score_applied !== null)
                 ? (float) $openAttempt->passing_score_applied
                 : $livePassingScore;
@@ -2130,7 +2158,10 @@ class ExamController extends Controller
         $needsManualReview = $manualReviewEnabled && $hasManualQuestions;
 
         $percentage = $totalPoints > 0 ? round(($score / $totalPoints) * 100, 2) : 0;
-        $passingScore = $exam->passing_score ?? 70;
+        $passingScore = $this->passingScoreForQuestionCount(
+            (float) ($exam->passing_score ?? 70),
+            $attemptQuestions->count()
+        );
         $passed = !$needsManualReview && $percentage >= $passingScore;
 
         $examResult = null;

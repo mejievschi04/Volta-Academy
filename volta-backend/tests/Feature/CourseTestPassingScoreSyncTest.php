@@ -45,7 +45,8 @@ class CourseTestPassingScoreSyncTest extends TestCase
     {
         [$admin, $student, $course] = $this->courseWithStudent();
         $test = Test::factory()->published()->create(['passing_score' => 70]);
-        Question::factory()->create(['test_id' => $test->id]);
+        // 7 întrebări: 85,5% se rotunjește la fel ca „6 din 7”, deci cursantul primește pragul salvat.
+        Question::factory()->count(7)->create(['test_id' => $test->id]);
         CourseTest::create(['course_id' => $course->id, 'test_id' => $test->id, 'scope' => 'course', 'required' => true, 'passing_score' => 70, 'order' => 0]);
 
         $this->actingAs($admin, 'sanctum')->putJson("/api/admin/tests/{$test->id}", ['passing_score' => 85.5])->assertOk();

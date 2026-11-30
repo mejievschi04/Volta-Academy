@@ -57,4 +57,30 @@ class ExactPassingScoreTest extends TestCase
             ->assertOk()
             ->assertJsonPath('result.passed', false);
     }
+
+    public function test_eight_of_ten_shows_and_passes_at_80_when_the_stored_score_is_83(): void
+    {
+        $test = Test::factory()->published()->create([
+            'passing_score' => 83, 'max_attempts' => null, 'randomize_answers' => false, 'randomize_questions' => false,
+        ]);
+        $questions = Question::factory()->count(10)->create(['test_id' => $test->id, 'points' => 1]);
+        $student = User::factory()->create(['role' => 'student', 'status' => 'active']);
+
+        $this->actingAs($student, 'sanctum')->getJson("/api/exams/{$test->id}")
+            ->assertOk()
+            ->assertJsonPath('question_count', 10)
+            ->assertJsonPath('passing_score', 80);
+
+        $this->actingAs($student, 'sanctum')->getJson("/api/exams/{$test->id}?start=1")->assertOk();
+        $this->actingAs($student, 'sanctum')->postJson("/api/exams/{$test->id}/submit", ['answers' => $this->answers($questions, 8)])
+            ->assertOk()
+            ->assertJsonPath('result.passed', true)
+            ->assertJsonPath('result.percentage', 80);
+
+        $failer = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $this->actingAs($failer, 'sanctum')->getJson("/api/exams/{$test->id}?start=1")->assertOk();
+        $this->actingAs($failer, 'sanctum')->postJson("/api/exams/{$test->id}/submit", ['answers' => $this->answers($questions, 7)])
+            ->assertOk()
+            ->assertJsonPath('result.passed', false);
+    }
 }

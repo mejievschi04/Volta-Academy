@@ -567,6 +567,7 @@
 }
 
 .student-exam-answer-option {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--space-3);
@@ -605,8 +606,16 @@
 }
 
 .student-exam-answer-option input[type="checkbox"] {
-	appearance: none;
-	-webkit-appearance: none;
+	position: absolute;
+	opacity: 0;
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	pointer-events: none;
+}
+
+/* Căsuța e un element propriu, legat de .selected. Pe input, ultima bifă rămânea albă. */
+.student-exam-answer-option-mark {
 	width: 18px;
 	height: 18px;
 	margin: 0;
@@ -618,19 +627,23 @@
 	place-content: center;
 }
 
-/* bifat: căsuță plină galbenă cu bifă neagră (bifa galbenă pe alb nu se vedea, contrast ~1,1:1) */
-.student-exam-answer-option input[type="checkbox"]:checked {
+.student-exam-answer-option.selected .student-exam-answer-option-mark {
 	background: var(--color-brand-primary);
 	border-color: #111827;
 }
 
-.student-exam-answer-option input[type="checkbox"]:checked::after {
+.student-exam-answer-option.selected .student-exam-answer-option-mark::after {
 	content: "";
 	width: 10px;
 	height: 5px;
 	border-left: 2px solid #111827;
 	border-bottom: 2px solid #111827;
 	transform: rotate(-45deg) translateY(-1px);
+}
+
+.student-exam-answer-option:has(input:focus-visible) {
+	outline: 2px solid #111827;
+	outline-offset: 2px;
 }
 
 .student-exam-answer-option-text {

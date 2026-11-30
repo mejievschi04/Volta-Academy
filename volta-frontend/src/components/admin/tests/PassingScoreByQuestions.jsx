@@ -2,6 +2,15 @@ import React, { useState } from 'react';
 import './PassingScoreByQuestions.css';
 import { formatPercent } from '../../../utils/formatPercent';
 
+export function passingPercentShownToStudent(passingScore, questionCount) {
+  const stored = Number(passingScore);
+  const count = Number(questionCount);
+  if (!Number.isFinite(stored)) return passingScore;
+  if (!Number.isFinite(count) || count < 1) return stored;
+  const aligned = passingPercentFromCounts(requiredCountFromPercent(stored, count), count);
+  return Math.round(aligned) === Math.round(stored) ? stored : aligned;
+}
+
 function passingPercentFromCounts(required, total) {
   const t = Math.max(1, Number(total) || 1);
   const r = Math.min(t, Math.max(0, Number(required) || 0));

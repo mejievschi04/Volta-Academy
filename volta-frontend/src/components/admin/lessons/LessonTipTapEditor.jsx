@@ -6,7 +6,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import LessonImage from './image/LessonImageExtension.js';
 import { lessonImageWidthForLayout } from './image/lessonImageAttrs.js';
 import Placeholder from '@tiptap/extension-placeholder';
-import { TextStyle } from '@tiptap/extension-text-style';
+import { FontSize, TextStyle } from '@tiptap/extension-text-style';
 import Color from '@tiptap/extension-color';
 import {
 	ArrowClockwise,
@@ -41,6 +41,81 @@ import './callout/LessonCallout.css';
 import './video/LessonVideo.css';
 
 const CALLOUT_PANEL_HEIGHT = 260;
+const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 40, 48];
+
+function currentFontSizePx(editor) {
+	const raw = String(editor?.getAttributes('textStyle')?.fontSize || '').trim().toLowerCase();
+	const match = raw.match(/^(\d+(?:\.\d+)?)px$/);
+	return match ? String(Math.round(Number(match[1]))) : '';
+}
+
+function FontSizeControl({ editor }) {
+	const [open, setOpen] = useState(false);
+	const rootRef = useRef(null);
+	const current = currentFontSizePx(editor);
+
+	useEffect(() => {
+		if (!open) return undefined;
+		const close = (event) => {
+			if (!rootRef.current?.contains(event.target)) setOpen(false);
+		};
+		document.addEventListener('mousedown', close);
+		return () => document.removeEventListener('mousedown', close);
+	}, [open]);
+
+	const apply = (size) => {
+		if (!editor) return;
+		const chain = editor.chain().focus();
+		if (!size) chain.unsetFontSize().run();
+		else chain.setFontSize(`${size}px`).run();
+		setOpen(false);
+	};
+
+	return (
+		<div className="lesson-tiptap-size" ref={rootRef}>
+			<button
+				type="button"
+				className={`lesson-tiptap-btn lesson-tiptap-size-btn${open || current ? ' is-active' : ''}`}
+				aria-label="Mărimea scrisului"
+				title="Mărimea scrisului"
+				aria-haspopup="listbox"
+				aria-expanded={open}
+				disabled={!editor}
+				onMouseDown={(event) => event.preventDefault()}
+				onClick={() => setOpen((value) => !value)}
+			>
+				{current || 'Aa'}
+			</button>
+			{open ? (
+				<div className="lesson-tiptap-size-menu" role="listbox" aria-label="Mărimea scrisului">
+					<button
+						type="button"
+						role="option"
+						aria-selected={!current}
+						className={!current ? 'is-selected' : ''}
+						onMouseDown={(event) => event.preventDefault()}
+						onClick={() => apply(null)}
+					>
+						Normal
+					</button>
+					{FONT_SIZES.map((size) => (
+						<button
+							key={size}
+							type="button"
+							role="option"
+							aria-selected={current === String(size)}
+							className={current === String(size) ? 'is-selected' : ''}
+							onMouseDown={(event) => event.preventDefault()}
+							onClick={() => apply(size)}
+						>
+							{size}
+						</button>
+					))}
+				</div>
+			) : null}
+		</div>
+	);
+}
 
 function calloutAnchor(editor) {
 	const { from, to } = editor.state.selection;
@@ -119,6 +194,7 @@ const LessonTipTapEditor = ({
 				},
 			}),
 			TextStyle,
+			FontSize,
 			Color,
 			TextAlign.configure({ types: ['heading', 'paragraph'] }),
 			LessonImage.configure({ inline: false, allowBase64: true }),
@@ -274,6 +350,7 @@ const LessonTipTapEditor = ({
 					<ToolbarButton label="Subtitlu" active={editor?.isActive('heading', { level: 3 })} disabled={!editor} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
 						<TextHThree size={18} weight="bold" color="currentColor" aria-hidden />
 					</ToolbarButton>
+					<FontSizeControl editor={editor} />
 					<span className="lesson-tiptap-sep" aria-hidden />
 					<ToolbarButton label="Aldin" active={editor?.isActive('bold')} disabled={!editor} onClick={() => editor.chain().focus().toggleBold().run()}>
 						<TextB size={18} weight="bold" color="currentColor" aria-hidden />

@@ -20,7 +20,7 @@ export default function AdminContentItemCard({
     <article className="admin-content-card" data-status={status}>
       <div className="admin-content-card__body">
         <div className="admin-content-card__head">
-          <h3 className="admin-content-card__title">{title}</h3>
+          <h3 className="admin-content-card__title" title={title || undefined}>{title}</h3>
           <span className="admin-content-card__status">{resolvedStatusLabel}</span>
         </div>
         {badge ? <p className="admin-content-card__badge">{badge}</p> : null}

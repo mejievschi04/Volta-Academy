@@ -45,6 +45,7 @@ export default function ChoiceQuestionOptions({
 									}
 								}}
 							/>
+							{multi ? <span className="student-exam-answer-option-mark" aria-hidden="true" /> : null}
 							<span className="student-exam-answer-option-text">{stripRichTextToPlain(String(opt ?? '')) || opt}</span>
 						</label>
 					);

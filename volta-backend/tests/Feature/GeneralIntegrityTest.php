@@ -168,12 +168,12 @@ class GeneralIntegrityTest extends TestCase
         $second = Question::factory()->create(['test_id' => $test->id, 'points' => 2]);
         $this->actingAs($student, 'sanctum')->getJson("/api/exams/{$test->id}?start=1")->assertOk();
         $attempt = TestResult::where('test_id', $test->id)->firstOrFail();
-        $this->assertSame(90, (int) $attempt->passing_score_applied);
+        $this->assertSame(100, (int) $attempt->passing_score_applied);
         $test->update(['passing_score' => 70]);
         $this->postJson("/api/exams/{$test->id}/submit", ['answers' => [$first->id => 0, $second->id => 1]])
             ->assertOk()
             ->assertJsonPath('result.passed', false);
-        $this->assertSame(90, (int) $attempt->fresh()->passing_score_applied);
+        $this->assertSame(100, (int) $attempt->fresh()->passing_score_applied);
     }
 
     public function test_deleting_live_lesson_in_draft_keeps_student_url(): void

@@ -39,6 +39,59 @@
 	gap: 10px;
 }
 
+.lesson-tiptap-size {
+	position: relative;
+}
+
+.admin-course-builder-page .lesson-tiptap-size-btn.lesson-tiptap-btn,
+.lesson-tiptap-size-btn.lesson-tiptap-btn {
+	width: auto !important;
+	min-width: 40px !important;
+	padding: 0 8px !important;
+	font-size: 0.78rem !important;
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: -0.02em;
+}
+
+.lesson-tiptap-size-menu {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 30;
+	display: grid;
+	min-width: 92px;
+	max-height: 280px;
+	overflow: auto;
+	padding: 6px;
+	border: 1px solid var(--border-primary);
+	border-radius: 10px;
+	background: var(--bg-elevated);
+	box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.lesson-tiptap-size-menu button {
+	display: flex;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 0.84rem;
+	font-weight: 700;
+	text-align: left;
+	cursor: pointer;
+}
+
+.lesson-tiptap-size-menu button:hover,
+.lesson-tiptap-size-menu button.is-selected {
+	background: var(--btn-primary-bg);
+	color: var(--btn-primary-text);
+}
+
 .lesson-tiptap-sep {
 	width: 1px;
 	height: 16px;
