@@ -1843,6 +1843,42 @@ body.sidebar-expanded .messages-page {
 	margin: 0;
 }
 
+/* Antet grup: nume + număr de participanți; click deschide Info grup */
+
+.messages-chat-header-info--clickable {
+	min-width: 0;
+	cursor: pointer;
+	border-radius: var(--radius-md);
+}
+
+.messages-chat-header-info--clickable > div:last-child {
+	min-width: 0;
+}
+
+.messages-chat-header-info--clickable:hover .messages-chat-name {
+	text-decoration: underline;
+}
+
+.messages-chat-header-info--clickable:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 4px;
+}
+
+.messages-chat-members-btn {
+	margin-left: auto;
+	border: 1px solid var(--btn-outline-border, var(--border-primary));
+	background: transparent;
+	color: var(--text-primary);
+}
+
+.messages-chat-members-btn:hover {
+	background: var(--bg-secondary);
+}
+
+.messages-chat-members-btn + .messages-chat-actions-btn {
+	margin-left: var(--space-2);
+}
+
 .messages-chat-actions-btn {
 	width: 36px;
 	height: 36px;
@@ -2068,26 +2104,6 @@ body.sidebar-expanded .messages-page {
 	margin-bottom: var(--space-1);
 }
 
-.messages-message-edit-input {
-	width: 100%;
-	box-sizing: border-box;
-	resize: vertical;
-	min-height: 56px;
-	padding: var(--space-2) var(--space-3);
-	border: 1px solid var(--border-primary);
-	border-radius: var(--radius-lg);
-	background-color: var(--bg-primary);
-	color: var(--text-primary);
-	font: inherit;
-	font-size: var(--font-size-sm);
-	line-height: var(--line-height-relaxed);
-}
-
-.messages-message-edit-input:focus {
-	outline: 2px solid var(--text-primary);
-	outline-offset: 1px;
-}
-
 .messages-message-edit-actions {
 	display: flex;
 	justify-content: flex-end;
@@ -2102,6 +2118,238 @@ body.sidebar-expanded .messages-page {
 
 .messages-message-edited {
 	font-style: italic;
+}
+
+/* Grupuri: cine a scris mesajul (nume colorat + inițiale), ca pe Viber */
+.messages-message.other.starts-run {
+	margin-top: var(--space-2);
+}
+
+.messages-message-avatar,
+.messages-message-avatar-spacer {
+	flex-shrink: 0;
+	width: 32px;
+	height: 32px;
+	align-self: flex-start;
+}
+
+.messages-message-avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--radius-full);
+	background-color: currentColor;
+	font-size: 11px;
+	font-weight: var(--font-weight-bold);
+	line-height: 1;
+	-webkit-text-fill-color: #111827;
+}
+
+.messages-message-sender {
+	margin-bottom: 2px;
+	font-size: var(--font-size-xs);
+	font-weight: var(--font-weight-bold);
+	line-height: 1.3;
+}
+
+/* Tema întunecată (implicit): nuanțe deschise; tema luminoasă: nuanțe închise (contrast ≥ 4.5:1).
+   Pe tema luminoasă o regulă globală forțează culoarea textului cu !important, de aici selectorul mai specific. */
+.messages-sender--0 { color: #fbbf24; }
+.messages-sender--1 { color: #93c5fd; }
+.messages-sender--2 { color: #6ee7b7; }
+.messages-sender--3 { color: #c4b5fd; }
+.messages-sender--4 { color: #fda4af; }
+.messages-sender--5 { color: #67e8f9; }
+
+[data-theme="light"] .messages-message .messages-sender--0 { color: #b45309 !important; }
+[data-theme="light"] .messages-message .messages-sender--1 { color: #1d4ed8 !important; }
+[data-theme="light"] .messages-message .messages-sender--2 { color: #047857 !important; }
+[data-theme="light"] .messages-message .messages-sender--3 { color: #6d28d9 !important; }
+[data-theme="light"] .messages-message .messages-sender--4 { color: #be123c !important; }
+[data-theme="light"] .messages-message .messages-sender--5 { color: #0e7490 !important; }
+
+/* pe tema luminoasă cercul închis are text alb */
+[data-theme="light"] .messages-message-avatar {
+	-webkit-text-fill-color: #ffffff;
+}
+
+/* Confirmări de citire (✓ trimis, ✓✓ văzut) — buton în rândul cu ora.
+   !important: pe mobil butoanele primesc display:flex și treceau pe rând nou */
+.messages-message-status {
+	display: inline-flex !important;
+	align-items: center;
+	gap: 4px;
+	margin-left: 6px;
+	vertical-align: middle;
+	width: auto !important;
+	height: auto !important;
+	min-width: 0 !important;
+	min-height: 0 !important;
+	padding: 2px !important;
+	border: none !important;
+	border-radius: 4px !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: inherit;
+	font: inherit;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.messages-message-status.is-pending {
+	cursor: default;
+	opacity: 0.8;
+}
+
+.messages-message-status:hover .messages-message-status-text {
+	text-decoration: underline;
+}
+
+.messages-message-status:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 1px;
+}
+
+/* văzut de toți: bife albastre (contrast ≥ 6:1 pe bula galbenă) */
+.messages-message.own .messages-message-status.is-seen-all,
+[data-theme="light"] .messages-message.own .messages-message-status.is-seen-all {
+	color: #1d4ed8 !important;
+}
+
+.messages-message-status-text {
+	font-size: var(--font-size-xs);
+	font-weight: var(--font-weight-medium, 500);
+}
+
+.messages-message.editing .messages-message-status {
+	display: none;
+}
+
+/* Info mesaj: cine a văzut și când */
+.messages-info .messages-modal-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	overflow-y: auto;
+}
+
+.messages-info-preview {
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-lg);
+	background-color: var(--bg-secondary);
+	color: var(--text-primary);
+	font-size: var(--font-size-sm);
+}
+
+.messages-info-preview p,
+.messages-info-preview .messages-message-text--rich {
+	margin: 0 0 var(--space-1) 0;
+	white-space: pre-wrap;
+	word-wrap: break-word;
+	max-height: 7.5em;
+	overflow: hidden;
+}
+
+.messages-info-sent {
+	font-size: var(--font-size-xs);
+	color: var(--text-secondary);
+}
+
+.messages-info-title {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	margin-bottom: var(--space-2);
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight-semibold, 600);
+	color: var(--text-primary);
+}
+
+.messages-info-title-icon {
+	color: var(--text-secondary);
+}
+
+.messages-info-title-icon.is-seen {
+	color: #2563eb;
+}
+
+.messages-info-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+
+.messages-info-person {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.messages-info-person .messages-user-avatar {
+	width: 32px;
+	height: 32px;
+	font-size: var(--font-size-xs);
+	overflow: hidden;
+}
+
+.messages-info-person .messages-user-avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.messages-info-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-size-sm);
+	color: var(--text-primary);
+}
+
+.messages-info-time {
+	flex-shrink: 0;
+	font-size: var(--font-size-xs);
+	color: var(--text-secondary);
+}
+
+.messages-info-empty,
+.messages-info-state {
+	font-size: var(--font-size-sm);
+	color: var(--text-secondary);
+}
+
+.messages-info-state {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.messages-info-state--error {
+	color: var(--color-error, #b91c1c);
+}
+
+.messages-info-spinner {
+	animation: spin 1s linear infinite;
+}
+
+/* Mesaj cu bold / cursiv / subliniat */
+.messages-message-text--rich {
+	margin: 0 0 var(--space-1) 0;
+	font-size: var(--font-size-sm);
+	line-height: var(--line-height-relaxed);
+	word-wrap: break-word;
+}
+
+.messages-message-content .messages-message-text--rich p {
+	margin: 0;
 }
 
 .messages-chat-input-form {
@@ -2522,11 +2770,241 @@ body.sidebar-expanded .messages-page {
 }
 
 .messages-group-leave-row {
-	margin-bottom: var(--space-4);
+	margin-top: var(--space-5, 20px);
+	padding-top: var(--space-3);
+	border-top: 1px solid var(--border-primary);
 }
 
+/* „Părăsește grupul” jos, ca pe Viber: text roșu pe toată lățimea */
 .messages-group-leave-btn {
 	width: 100%;
+	min-height: 44px;
+	padding: var(--space-2) var(--space-3) !important;
+	border: none !important;
+	border-radius: var(--radius-md) !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: var(--color-error, #b91c1c) !important;
+	font-weight: var(--font-weight-semibold);
+	cursor: pointer;
+}
+
+.messages-group-leave-btn:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--color-error, #b91c1c) 10%, transparent) !important;
+}
+
+/* Info grup: listă scurtă de participanți, adăugare și eliminare */
+.messages-group-info .messages-modal-body {
+	overflow-y: auto;
+}
+
+.messages-group-info .messages-group-participants-section {
+	margin-top: 0;
+}
+
+.messages-group-add-toggle {
+	display: flex !important;
+	align-items: center;
+	gap: var(--space-3);
+	width: 100%;
+	min-height: 48px;
+	padding: var(--space-2) var(--space-1) !important;
+	border: none !important;
+	border-radius: var(--radius-md) !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: var(--text-primary) !important;
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight-semibold);
+	text-align: left;
+	cursor: pointer;
+}
+
+.messages-group-add-toggle:hover {
+	background: var(--bg-secondary) !important;
+}
+
+.messages-group-add-toggle:focus-visible,
+.messages-group-show-all:focus-visible,
+.messages-group-member-remove:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+}
+
+.messages-group-add-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	flex-shrink: 0;
+	border-radius: var(--radius-full);
+	background: var(--color-primary);
+	color: var(--btn-primary-text, #111827);
+}
+
+.messages-group-add-panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	margin: var(--space-1) 0 var(--space-3);
+	padding: var(--space-3);
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-lg);
+	background: var(--bg-secondary);
+}
+
+.messages-group-add-panel .messages-modal-input,
+.messages-group-filter {
+	margin-bottom: 0;
+}
+
+.messages-group-filter {
+	margin: var(--space-2) 0;
+}
+
+.messages-group-member-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.messages-group-member {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-width: 0;
+	padding: var(--space-2) var(--space-1);
+}
+
+.messages-group-member + .messages-group-member {
+	border-top: 1px solid var(--border-primary);
+}
+
+.messages-group-member .messages-user-avatar {
+	width: 36px;
+	height: 36px;
+	font-size: var(--font-size-xs);
+	overflow: hidden;
+}
+
+.messages-group-member .messages-user-avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.messages-group-member-info {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
+.messages-group-member-name,
+.messages-group-member-email {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.messages-group-member-name {
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight-medium, 500);
+	color: var(--text-primary);
+}
+
+.messages-group-member-email {
+	font-size: var(--font-size-xs);
+	color: var(--text-secondary);
+}
+
+.messages-group-member .messages-group-role-badge {
+	flex-shrink: 0;
+}
+
+.messages-group-member-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	flex-shrink: 0;
+}
+
+.messages-group-member-remove {
+	display: inline-flex !important;
+	align-items: center;
+	justify-content: center;
+	width: 36px !important;
+	height: 36px !important;
+	min-width: 36px !important;
+	min-height: 36px !important;
+	padding: 0 !important;
+	border: 1px solid transparent !important;
+	border-radius: var(--radius-full) !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: var(--color-error, #b91c1c) !important;
+	cursor: pointer;
+}
+
+.messages-group-member-remove svg {
+	flex-shrink: 0;
+	width: 18px;
+	height: 18px;
+}
+
+.messages-group-member-remove:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--color-error, #b91c1c) 10%, transparent) !important;
+}
+
+.messages-group-member-add {
+	flex-shrink: 0;
+}
+
+/* „Fă admin” / „Fă membru”: link mic sub email, ca numele să rămână lizibil și pe telefon */
+.messages-group-member-role-link {
+	align-self: flex-start;
+	width: auto !important;
+	min-width: 0 !important;
+	min-height: 0 !important;
+	margin-top: 2px;
+	padding: 0 !important;
+	border: none !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: var(--text-accent) !important;
+	font-size: var(--font-size-xs) !important;
+	font-weight: var(--font-weight-semibold);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+}
+
+.messages-group-member-role-link:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+}
+
+.messages-group-show-all {
+	display: block;
+	width: 100%;
+	margin-top: var(--space-1);
+	min-height: 40px;
+	padding: var(--space-2) !important;
+	border: none !important;
+	border-radius: var(--radius-md) !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: var(--text-accent) !important;
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight-semibold);
+	cursor: pointer;
+}
+
+.messages-group-show-all:hover {
+	background: var(--bg-secondary) !important;
 }
 
 .messages-user-name-row {

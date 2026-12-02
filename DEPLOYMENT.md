@@ -137,6 +137,20 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # Chat instant (WebSocket, Laravel Reverb în containerul volta-reverb)
+    location /app/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
     # Restul - frontend React
     location / {
         proxy_pass http://127.0.0.1:3001;
@@ -154,6 +168,16 @@ sudo ln -s /etc/nginx/sites-available/academy-volta-md /etc/nginx/sites-enabled/
 sudo nginx -t
 sudo systemctl reload nginx
 ```
+
+### Chat instant (WebSocket)
+
+Mesajele apar instant prin containerul `volta-reverb` (Laravel Reverb, portul 8080, legat doar la 127.0.0.1).
+`scripts/deploy-vps.sh` generează la primul deploy cheile în `.env` (`BROADCAST_CONNECTION=reverb`,
+`REVERB_APP_KEY`, `REVERB_APP_SECRET`). Pe serverul existent trebuie adăugat **o singură dată** blocul
+`location /app/` de mai sus în Nginx, apoi `sudo nginx -t && sudo systemctl reload nginx`.
+
+Până atunci (sau dacă Reverb nu merge) chatul funcționează ca înainte, cu reîncărcare la câteva secunde.
+Verificare: în pagina Mesaje, în DevTools → Network → WS, conexiunea `/app/...` are statusul 101.
 
 ### SSL cu Let's Encrypt
 

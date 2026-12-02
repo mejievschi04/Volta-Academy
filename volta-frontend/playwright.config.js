@@ -10,6 +10,7 @@ const dbPath = path.join(backendDir, 'storage/framework/testing/e2e.sqlite');
 // fișierele încărcate în teste (ex. imagini din editorul de lecții), golit la fiecare rulare
 const publicRoot = path.join(backendDir, 'storage/framework/testing/e2e-public');
 const BACKEND_PORT = 8011;
+const REVERB_PORT = 8091;
 const FRONTEND_PORT = 5175;
 const frontendUrl = `http://localhost:${FRONTEND_PORT}`;
 
@@ -32,6 +33,18 @@ const backendEnv = {
 	GROQ_API_KEY: '',
 	OPENAI_API_KEY: '',
 	HUGGINGFACE_API_KEY: '',
+	// chat instant: server Reverb propriu testelor
+	BROADCAST_CONNECTION: 'reverb',
+	REVERB_APP_ID: 'volta-e2e',
+	REVERB_APP_KEY: 'volta-e2e-key',
+	REVERB_APP_SECRET: 'volta-e2e-secret',
+	REVERB_HOST: '127.0.0.1',
+	REVERB_PORT: String(REVERB_PORT),
+	REVERB_SCHEME: 'http',
+	REVERB_SERVER_PORT: String(REVERB_PORT),
+	REVERB_PUBLIC_HOST: '',
+	REVERB_PUBLIC_PORT: '',
+	REVERB_PUBLIC_SCHEME: '',
 };
 
 export default defineConfig({
@@ -63,9 +76,17 @@ export default defineConfig({
 			timeout: 120_000,
 		},
 		{
+			command: `php artisan reverb:start --host=127.0.0.1 --port=${REVERB_PORT}`,
+			cwd: backendDir,
+			env: backendEnv,
+			port: REVERB_PORT,
+			reuseExistingServer: false,
+			timeout: 60_000,
+		},
+		{
 			command: `npx vite --port ${FRONTEND_PORT} --strictPort`,
 			cwd: root,
-			env: { VOLTA_BACKEND_URL: `http://localhost:${BACKEND_PORT}` },
+			env: { VOLTA_BACKEND_URL: `http://localhost:${BACKEND_PORT}`, VOLTA_REVERB_URL: `http://127.0.0.1:${REVERB_PORT}` },
 			url: frontendUrl,
 			reuseExistingServer: false,
 			timeout: 120_000,

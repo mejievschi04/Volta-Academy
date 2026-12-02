@@ -1549,17 +1549,25 @@ export const messagesService = {
   },
 
   // Send a message
-  sendMessage: async (conversationId, content) => {
+  sendMessage: async (conversationId, content, format = 'text') => {
     const response = await api.post(`/messages/conversations/${conversationId}/messages`, {
       content,
+      format,
     });
     return response.data?.data || response.data;
   },
 
+  // Who saw a message the current user sent, and when
+  getMessageReads: async (conversationId, messageId) => {
+    const response = await api.get(`/messages/conversations/${conversationId}/messages/${messageId}/reads`);
+    return response.data?.data || response.data;
+  },
+
   // Edit a message the current user sent
-  editMessage: async (conversationId, messageId, content) => {
+  editMessage: async (conversationId, messageId, content, format = 'text') => {
     const response = await api.patch(`/messages/conversations/${conversationId}/messages/${messageId}`, {
       content,
+      format,
     });
     return response.data?.data || response.data;
   },
@@ -1620,6 +1628,11 @@ export const messagesService = {
       }
       throw error;
     }
+  },
+
+  getParticipants: async (conversationId) => {
+    const response = await api.get(`/messages/conversations/${conversationId}/participants`);
+    return response.data;
   },
 
   addParticipants: async (conversationId, userIds, { teamIds = [], includeEveryone = false } = {}) => {

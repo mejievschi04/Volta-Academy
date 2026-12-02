@@ -106,6 +106,9 @@ Route::middleware(['auth:sanctum', 'account.active', 'throttle:api-messages-read
     Route::get('/messages/available-users', [\App\Http\Controllers\Api\MessageController::class, 'getAvailableUsers']);
     Route::get('/messages/audience', [\App\Http\Controllers\Api\MessageController::class, 'audience']);
     Route::post('/messages/conversations/{id}/read', [\App\Http\Controllers\Api\MessageController::class, 'markAsRead']);
+    Route::get('/messages/conversations/{id}/messages/{messageId}/reads', [\App\Http\Controllers\Api\MessageController::class, 'messageReads']);
+    Route::get('/messages/conversations/{id}/participants', [\App\Http\Controllers\Api\MessageController::class, 'getParticipants']);
+    Route::get('/messages/realtime', [\App\Http\Controllers\Api\MessageController::class, 'realtimeConfig']);
 });
 
 Route::middleware(['auth:sanctum', 'account.active', 'throttle:api-messages-write'])->group(function () {

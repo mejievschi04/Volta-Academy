@@ -26,6 +26,7 @@ import { toImageUrl } from './utils/imageUrl';
 import { isStaffAdminRole } from './constants/staffRoles';
 import { BackButton } from './components/ui/ActionButtons';
 import { useBadges, decrementBadge, refreshBadges } from './utils/badges';
+import { onChatChanged } from './utils/realtime';
 import {
 	BookOpenText,
 	Books,
@@ -266,6 +267,19 @@ function AuthenticatedLayout({ children, authContext }) {
 	const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
 	// Contoarele vin din polling-ul comun /badges (un singur apel la 30 s pentru tot tab-ul).
 	const badges = useBadges(Boolean(user));
+	// Chat instant: contorul de mesaje din meniu se actualizează imediat la orice semnal
+	React.useEffect(() => {
+		if (!user?.id) return undefined;
+		let timer = null;
+		const off = onChatChanged(user.id, () => {
+			window.clearTimeout(timer);
+			timer = window.setTimeout(refreshBadges, 300);
+		});
+		return () => {
+			window.clearTimeout(timer);
+			off();
+		};
+	}, [user?.id]);
 	const messagesUnreadCount = badges.messages;
 	const pendingReviewCount = isStaffAdminRole(user?.actualRole) ? badges.pending_reviews : 0;
 

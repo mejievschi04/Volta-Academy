@@ -14,6 +14,7 @@ class Message extends Model
         'conversation_id',
         'sender_id',
         'content',
+        'format',
         'read',
         'read_at',
         'edited_at',

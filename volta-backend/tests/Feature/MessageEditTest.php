@@ -84,4 +84,22 @@ class MessageEditTest extends TestCase
 
         $this->assertDatabaseHas('messages', ['id' => $messageId, 'content' => 'Original', 'edited_at' => null]);
     }
+
+    public function test_messages_sent_in_the_same_second_keep_their_order(): void
+    {
+        $ana = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $ion = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $conversationId = $this->directConversation($ana, $ion);
+
+        $this->travelTo(now()->startOfSecond());
+        foreach (['unu', 'doi', 'trei', 'patru'] as $text) {
+            $this->actingAs($ana, 'sanctum')
+                ->postJson("/api/messages/conversations/{$conversationId}/messages", ['content' => $text])
+                ->assertCreated();
+        }
+
+        $this->assertSame(['unu', 'doi', 'trei', 'patru'], collect($this->actingAs($ion, 'sanctum')
+            ->getJson("/api/messages/conversations/{$conversationId}/messages")
+            ->json('data'))->pluck('content')->all());
+    }
 }

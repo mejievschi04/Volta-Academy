@@ -4,9 +4,14 @@ import {
 	ArrowLeft,
 	ChatCircleText,
 	Check,
+	Checks,
+	Clock,
 	CircleNotch,
 	PaperPlaneTilt,
 	PencilSimple,
+	UserMinus,
+	UserPlus,
+	UsersThree,
 	Plus,
 	Trash,
 	WarningCircle,
@@ -22,8 +27,20 @@ import { logger } from '../utils/logger';
 import { toImageUrl } from '../utils/imageUrl';
 import ConfirmModal from '../components/common/ConfirmModal';
 import Modal from '../components/common/Modal';
+import ChatMessageEditor from '../components/messages/ChatMessageEditor';
+import MessageBody from '../components/messages/MessageBody';
+import { messagePlainText, messageToEditorHtml } from '../utils/messageFormatting';
+import { formatSeenTime, receiptLabel, receiptSignature } from '../utils/messageReceipts';
+import { isRealtimeLive, onChatChanged } from '../utils/realtime';
 
 const MIN_GROUP_INVITEES = 2;
+
+const SENDER_COLORS = 6;
+/** Fiecare autor din grup primește mereu aceeași culoare pentru nume. */
+function senderColorIndex(senderId) {
+	const n = Number(senderId) || 0;
+	return Math.abs(n * 7 + 3) % SENDER_COLORS;
+}
 
 function AudienceQuickAdd({
 	audience,
@@ -78,13 +95,17 @@ const MessagesPage = () => {
 	const [allConversations, setAllConversations] = useState([]); // Store all conversations for search
 	const [selectedConversation, setSelectedConversation] = useState(null);
 	const [messages, setMessages] = useState([]);
-	const [newMessage, setNewMessage] = useState('');
+	const [composerEmpty, setComposerEmpty] = useState(true);
 	const [loading, setLoading] = useState(true);
 	const [loadError, setLoadError] = useState(null);
 	const [sending, setSending] = useState(false);
 	const [editingMessageId, setEditingMessageId] = useState(null);
-	const [editDraft, setEditDraft] = useState('');
+	const [editEmpty, setEditEmpty] = useState(false);
 	const [savingEdit, setSavingEdit] = useState(false);
+	const [infoMessage, setInfoMessage] = useState(null);
+	const [infoReads, setInfoReads] = useState(null);
+	const [infoLoading, setInfoLoading] = useState(false);
+	const [infoError, setInfoError] = useState(null);
 	const [searchQuery, setSearchQuery] = useState('');
 	const [showNewConversationModal, setShowNewConversationModal] = useState(false);
 	const [newConversationType, setNewConversationType] = useState('direct');
@@ -103,7 +124,12 @@ const MessagesPage = () => {
 	const [groupParticipants, setGroupParticipants] = useState([]);
 	const [participantsSearch, setParticipantsSearch] = useState('');
 	const [participantsSearchResults, setParticipantsSearchResults] = useState([]);
-	const [loadingParticipants] = useState(false);
+	const [loadingParticipants, setLoadingParticipants] = useState(false);
+	const [participantsLoadError, setParticipantsLoadError] = useState(null);
+	const [showAddParticipants, setShowAddParticipants] = useState(false);
+	const [showAllParticipants, setShowAllParticipants] = useState(false);
+	const [participantsFilter, setParticipantsFilter] = useState('');
+	const [participantToRemove, setParticipantToRemove] = useState(null);
 	const [updatingParticipants, setUpdatingParticipants] = useState(false);
 	const [groupRenameDraft, setGroupRenameDraft] = useState('');
 	const [showLeaveGroupConfirm, setShowLeaveGroupConfirm] = useState(false);
@@ -113,10 +139,21 @@ const MessagesPage = () => {
 	const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
 	const messagesEndRef = useRef(null);
 	const messagesContainerRef = useRef(null);
-	const messageInputRef = useRef(null);
+	const composerRef = useRef(null);
+	const editEditorRef = useRef(null);
 	const pollingIntervalRef = useRef(null);
 	const conversationsPollingRef = useRef(null);
 	const lastMessageIdRef = useRef(null);
+	// valori curente pentru polling / revenirea în tab (closure-urile din efecte rămân altfel vechi)
+	const messagesRef = useRef([]);
+	const selectedConversationIdRef = useRef(null);
+	const searchQueryRef = useRef('');
+	// chat instant: verificarea imediată a conversației deschise și când s-a făcut ultima
+	const checkNowRef = useRef(null);
+	const lastMessagesCheckRef = useRef(0);
+	const lastConversationsRefreshRef = useRef(0);
+	// ciorne per conversație (ca pe Viber): textul început rămâne la conversația lui
+	const draftsRef = useRef(new Map());
 	const messagesPollBackoffUntilRef = useRef(0);
 	const conversationsPollBackoffUntilRef = useRef(0);
 	const shouldAutoScrollRef = useRef(true);
@@ -195,9 +232,11 @@ const MessagesPage = () => {
 		// Reîncarcă conversațiile când pagina devine activă
 		const handleVisibilityChange = () => {
 			if (!document.hidden) {
-				fetchConversations();
-				if (selectedConversation) {
-					fetchMessages(selectedConversation.id, true);
+				// fără ecranul de încărcare: ar demonta chatul (se pierdea textul început)
+				refreshConversationsSilently();
+				// la revenirea în tab: reîncarcă și marchează citit ce e acum pe ecran
+				if (selectedConversationIdRef.current) {
+					fetchMessages(selectedConversationIdRef.current, true);
 				}
 			}
 		};
@@ -211,7 +250,6 @@ const MessagesPage = () => {
 
 	useEffect(() => {
 		setEditingMessageId(null);
-		setEditDraft('');
 		if (selectedConversation?.id) {
 			fetchMessages(selectedConversation.id);
 		} else {
@@ -227,18 +265,45 @@ const MessagesPage = () => {
 		}
 	}, [messages]);
 
-	// Câmpul de scriere crește cu textul (Shift+Enter = rând nou), până la înălțimea maximă din CSS
 	useEffect(() => {
-		const el = messageInputRef.current;
-		if (!el) return;
-		el.style.height = 'auto';
-		el.style.height = `${el.scrollHeight}px`;
-	}, [newMessage, selectedConversation?.id]);
+		messagesRef.current = messages;
+	}, [messages]);
+
+	useEffect(() => {
+		selectedConversationIdRef.current = selectedConversation?.id ?? null;
+		setComposerEmpty(!draftsRef.current.get(selectedConversation?.id));
+	}, [selectedConversation?.id]);
+
+	useEffect(() => {
+		searchQueryRef.current = searchQuery;
+	}, [searchQuery]);
 
 	useEffect(() => {
 		// La schimbarea conversației vrem să pornim din nou din partea de jos
 		shouldAutoScrollRef.current = true;
 	}, [selectedConversation?.id]);
+
+	// Chat instant: la fiecare semnal se reîncarcă imediat conversația deschisă și lista
+	useEffect(() => {
+		if (!user?.id) return undefined;
+		let listTimer = null;
+		const off = onChatChanged(user.id, (signal) => {
+			const openId = selectedConversationIdRef.current;
+			if (openId && (signal.kind === 'resync' || signal.conversation_id === openId)) {
+				checkNowRef.current?.();
+			}
+			// mai multe semnale apropiate (mesaj + citire) → o singură cerere pentru listă
+			window.clearTimeout(listTimer);
+			listTimer = window.setTimeout(() => {
+				if (!document.hidden) refreshConversationsSilently();
+			}, 250);
+		});
+		return () => {
+			window.clearTimeout(listTimer);
+			off();
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- refreshConversationsSilently folosește doar ref-uri și setteri
+	}, [user?.id]);
 
 	// Polling pentru mesaje noi în conversația activă (fără messages.length în deps — evită resetări repetate ale intervalului)
 	useEffect(() => {
@@ -254,55 +319,70 @@ const MessagesPage = () => {
 
 			try {
 				const data = await messagesService.getMessages(conversationId);
-				
-				if (Array.isArray(data) && data.length > 0) {
-					const lastMessage = data[data.length - 1];
-					
-					// Verifică dacă există mesaje noi
-					if (lastMessageIdRef.current && lastMessage.id > lastMessageIdRef.current) {
-						// Există mesaje noi - actualizează lista
-						setMessages(data);
-						lastMessageIdRef.current = lastMessage.id;
-						
-						// Scroll la final doar dacă utilizatorul era deja aproape de bottom
-						if (shouldAutoScrollRef.current) {
-							setTimeout(() => scrollToBottom(), 100);
-						}
-						
-						// Actualizează conversația cu ultimul mesaj
-						setConversations(prev => prev.map(conv => 
-							conv.id === conversationId
-								? {
-									...conv,
-									lastMessage: {
-										content: lastMessage.content,
-										created_at: lastMessage.created_at,
-										sender_id: lastMessage.sender_id,
-									},
-									updated_at: lastMessage.created_at,
-								}
-								: conv
-						));
-					} else if (!lastMessageIdRef.current) {
-						// Prima încărcare
-						setMessages(data);
-						if (data.length > 0) {
-							lastMessageIdRef.current = data[data.length - 1].id;
-						}
-					} else {
-						// Fără mesaje noi: preia doar mesajele editate între timp
-						const freshById = new Map(data.map((m) => [m.id, m]));
-						setMessages((prev) => {
-							let changed = false;
-							const next = prev.map((m) => {
-								const fresh = freshById.get(m.id);
-								if (!fresh || (fresh.edited_at ?? null) === (m.edited_at ?? null)) return m;
-								changed = true;
-								return { ...m, content: fresh.content, edited_at: fresh.edited_at };
+				// între timp s-a deschis altă conversație: răspunsul ăsta nu mai e pentru ecran
+				if (selectedConversationIdRef.current !== conversationId) return;
+				if (!Array.isArray(data) || data.length === 0) return;
+
+				// Mesaje noi = ID-uri pe care nu le avem încă (nu doar „ID mai mare decât ultimul”:
+				// un mesaj primit cât trimiteai tu are ID mai mic decât al tău)
+				const known = new Set(messagesRef.current.filter((m) => !m.pending).map((m) => m.id));
+				const incoming = data.filter((m) => !known.has(m.id));
+				const lastMessage = data[data.length - 1];
+
+				if (incoming.length > 0) {
+					setMessages((prev) => [
+						...data,
+						// păstrează mesajele mele încă în curs de trimitere
+						...prev.filter((m) => m.pending && !data.some((d) => d.id === m.id)),
+					]);
+					lastMessageIdRef.current = lastMessage.id;
+
+					// Conversația e deschisă și pagina vizibilă: mesajele primite acum sunt văzute
+					if (incoming.some((m) => m.sender_id !== user.id)) {
+						messagesService.markAsRead(conversationId)
+							.then(() => applyConversationReadLocally(conversationId))
+							.catch((readErr) => {
+								if (readErr?.response?.status !== 429) logger.error('Error marking conversation read:', readErr);
 							});
-							return changed ? next : prev;
-						});
 					}
+
+					// Scroll la final doar dacă utilizatorul era deja aproape de bottom
+					if (shouldAutoScrollRef.current) {
+						setTimeout(() => scrollToBottom(), 100);
+					}
+
+					// Actualizează conversația cu ultimul mesaj
+					setConversations(prev => prev.map(conv =>
+						conv.id === conversationId
+							? {
+								...conv,
+								lastMessage: {
+									content: messagePlainText(lastMessage.content, lastMessage.format),
+									created_at: lastMessage.created_at,
+									sender_id: lastMessage.sender_id,
+								},
+								updated_at: lastMessage.created_at,
+							}
+							: conv
+					));
+				} else {
+					// Fără mesaje noi: preia mesajele editate și cine a văzut între timp
+					const freshById = new Map(data.map((m) => [m.id, m]));
+					setMessages((prev) => {
+						let changed = false;
+						const next = prev.map((m) => {
+							const fresh = freshById.get(m.id);
+							if (!fresh) return m;
+							const edited = (fresh.edited_at ?? null) !== (m.edited_at ?? null);
+							const seen = receiptSignature(fresh.receipt) !== receiptSignature(m.receipt);
+							if (!edited && !seen) return m;
+							changed = true;
+							return edited
+								? { ...m, content: fresh.content, format: fresh.format, edited_at: fresh.edited_at, receipt: fresh.receipt }
+								: { ...m, receipt: fresh.receipt };
+						});
+						return changed ? next : prev;
+					});
 				}
 		} catch (err) {
 			if (err?.response?.status === 429) {
@@ -312,10 +392,35 @@ const MessagesPage = () => {
 			}
 		};
 
-		// Polling mesaje active (6s) + backoff la 429
-		pollingIntervalRef.current = setInterval(checkNewMessages, 6000);
+		// O singură verificare odată; semnalele venite între timp mai cer una la final.
+		let running = false;
+		let again = false;
+		const checkNow = async () => {
+			if (running) {
+				again = true;
+				return;
+			}
+			running = true;
+			try {
+				do {
+					again = false;
+					lastMessagesCheckRef.current = Date.now();
+					await checkNewMessages();
+				} while (again && selectedConversationIdRef.current === conversationId);
+			} finally {
+				running = false;
+			}
+		};
+		checkNowRef.current = checkNow;
+
+		// Polling 6s; cu chatul instant conectat doar o verificare de siguranță la 30s. Backoff la 429.
+		pollingIntervalRef.current = setInterval(() => {
+			if (isRealtimeLive() && Date.now() - lastMessagesCheckRef.current < 30000) return;
+			checkNow();
+		}, 6000);
 
 		return () => {
+			if (checkNowRef.current === checkNow) checkNowRef.current = null;
 			if (pollingIntervalRef.current) {
 				clearInterval(pollingIntervalRef.current);
 			}
@@ -330,34 +435,11 @@ const MessagesPage = () => {
 			// Nu face polling dacă pagina nu este activă
 			if (document.hidden) return;
 			if (Date.now() < conversationsPollBackoffUntilRef.current) return;
+			if (isRealtimeLive() && Date.now() - lastConversationsRefreshRef.current < 60000) return;
 
 			try {
 				const data = await messagesService.getConversations();
-				
-					if (Array.isArray(data)) {
-						// Actualizează conversațiile, păstrând selecția curentă
-						const currentSelectedId = selectedConversation?.id;
-						const updated = data.map(newConv => {
-							const existing = conversations.find(c => c.id === newConv.id);
-							// Păstrează conversația selectată dacă există
-							if (existing && existing.id === currentSelectedId) {
-								return existing;
-							}
-							return newConv;
-						});
-						
-						// Dacă conversația selectată nu mai există, o eliminăm
-						if (currentSelectedId && !updated.find(c => c.id === currentSelectedId)) {
-							setSelectedConversation(null);
-						}
-						
-						// Update both conversations and allConversations
-						setAllConversations(updated);
-						// Only update displayed conversations if not searching
-						if (!searchQuery.trim()) {
-							setConversations(updated);
-						}
-					}
+				applyFreshConversations(data);
 		} catch (err) {
 			if (err?.response?.status === 429) {
 				conversationsPollBackoffUntilRef.current = Date.now() + 120000;
@@ -388,6 +470,41 @@ const MessagesPage = () => {
 		shouldAutoScrollRef.current = distanceFromBottom < 100;
 	};
 
+	/**
+	 * Pune lista proaspătă de conversații fără să strice ce vede utilizatorul:
+	 * păstrează rezultatele căutării, actualizează conversația deschisă (nume, participanți)
+	 * și o închide doar dacă a dispărut. Folosește doar ref-uri și setteri, deci merge și din polling.
+	 */
+	const applyFreshConversations = (data) => {
+		if (!Array.isArray(data)) return;
+		lastConversationsRefreshRef.current = Date.now();
+		const openId = selectedConversationIdRef.current;
+		// conversația deschisă e citită pe loc de polling-ul de mesaje
+		const fresh = data.map((c) => (c.id === openId ? { ...c, unreadCount: 0 } : c));
+		const byId = new Map(fresh.map((c) => [c.id, c]));
+		setAllConversations(fresh);
+		if (searchQueryRef.current.trim()) {
+			setConversations((prev) => prev.filter((c) => byId.has(c.id)).map((c) => byId.get(c.id)));
+		} else {
+			setConversations(fresh);
+		}
+		if (openId) {
+			const open = byId.get(openId);
+			setSelectedConversation((prev) => {
+				if (!prev || prev.id !== openId) return prev;
+				return open ? { ...prev, ...open } : null;
+			});
+		}
+	};
+
+	const refreshConversationsSilently = async () => {
+		try {
+			applyFreshConversations(await messagesService.getConversations());
+		} catch (err) {
+			logger.error('Error refreshing conversations:', err);
+		}
+	};
+
 	const fetchConversations = async () => {
 		try {
 			setLoading(true);
@@ -397,9 +514,7 @@ const MessagesPage = () => {
 			if (Array.isArray(data)) {
 				setConversations(data);
 				setAllConversations(data); // Store all conversations for search
-				if (!selectedConversation && data.length > 0 && window.innerWidth > 768) {
-					setSelectedConversation(data[0]);
-				}
+				// Nu deschidem singuri prima conversație: ar fi marcată citită fără ca omul s-o fi văzut
 			} else {
 				setConversations([]);
 				setAllConversations([]);
@@ -419,12 +534,9 @@ const MessagesPage = () => {
 		try {
 			const data = await messagesService.getConversations();
 			if (!Array.isArray(data)) return;
-			setConversations(data);
-			setAllConversations(data);
-			const currentId = selectedConversation?.id;
-			if (!currentId) return;
-			const updated = data.find((conversation) => conversation.id === currentId);
-			if (updated) setSelectedConversation(updated);
+			applyFreshConversations(data);
+			const currentId = selectedConversationIdRef.current;
+			if (!currentId || !data.some((conversation) => conversation.id === currentId)) return;
 			await fetchMessages(currentId, true);
 		} catch (err) {
 			logger.error('Refresh messages', err);
@@ -436,6 +548,7 @@ const MessagesPage = () => {
 
 		try {
 			const data = await messagesService.getMessages(conversationId);
+			if (selectedConversationIdRef.current !== null && selectedConversationIdRef.current !== conversationId) return;
 
 			if (Array.isArray(data)) {
 				setMessages(data);
@@ -470,17 +583,19 @@ const MessagesPage = () => {
 
 	const handleSendMessage = async (e) => {
 		e?.preventDefault?.();
-		if (!newMessage.trim() || sending || !selectedConversation) return;
+		if (sending || !selectedConversation) return;
+		const payload = composerRef.current?.getPayload();
+		if (!payload?.text) return;
 
-		const messageContent = newMessage.trim();
 		const tempId = Date.now();
-		setNewMessage('');
+		composerRef.current?.clear();
 		setSending(true);
 
 		// Optimistically add message to UI
 		const optimisticMessage = {
 			id: tempId,
-			content: messageContent,
+			content: payload.content,
+			format: payload.format,
 			sender_id: user.id,
 			created_at: new Date().toISOString(),
 			pending: true,
@@ -494,7 +609,7 @@ const MessagesPage = () => {
 				? {
 					...conv,
 					lastMessage: {
-						content: messageContent,
+						content: payload.text,
 						created_at: new Date().toISOString(),
 						sender_id: user.id
 					},
@@ -504,12 +619,14 @@ const MessagesPage = () => {
 		));
 
 		try {
-			const sentMessage = await messagesService.sendMessage(selectedConversation.id, messageContent);
+			const sentMessage = await messagesService.sendMessage(selectedConversation.id, payload.content, payload.format);
 			
 			// Replace optimistic message with real one from server
 			if (sentMessage && sentMessage.id) {
-				setMessages(prev => prev.map(msg => 
-					msg.id === tempId ? sentMessage : msg
+				setMessages(prev => (
+					prev.some((msg) => msg.id === sentMessage.id)
+						? prev.filter((msg) => msg.id !== tempId) // polling-ul l-a adus deja
+						: prev.map((msg) => (msg.id === tempId ? sentMessage : msg))
 				));
 				lastMessageIdRef.current = sentMessage.id;
 			}
@@ -522,7 +639,7 @@ const MessagesPage = () => {
 			// Remove optimistic message on error
 			setMessages(prev => prev.filter(msg => msg.id !== tempId));
 			showToast('Eroare la trimiterea mesajului', 'error');
-			setNewMessage(messageContent); // Restore message on error
+			composerRef.current?.setHtml(messageToEditorHtml(payload.content, payload.format)); // Restore message on error
 		} finally {
 			setSending(false);
 		}
@@ -530,19 +647,19 @@ const MessagesPage = () => {
 
 	const startEditingMessage = (message) => {
 		setEditingMessageId(message.id);
-		setEditDraft(message.content || '');
+		setEditEmpty(false);
 	};
 
 	const cancelEditingMessage = () => {
 		if (savingEdit) return;
 		setEditingMessageId(null);
-		setEditDraft('');
 	};
 
 	const handleSaveEditedMessage = async (message) => {
-		const content = editDraft.trim();
-		if (!content || savingEdit || !selectedConversation) return;
-		if (content === (message.content || '').trim()) {
+		if (savingEdit || !selectedConversation) return;
+		const payload = editEditorRef.current?.getPayload();
+		if (!payload?.text) return;
+		if (payload.content === (message.content || '') && payload.format === (message.format || 'text')) {
 			cancelEditingMessage();
 			return;
 		}
@@ -550,25 +667,48 @@ const MessagesPage = () => {
 		const conversationId = selectedConversation.id;
 		setSavingEdit(true);
 		try {
-			const updated = await messagesService.editMessage(conversationId, message.id, content);
+			const updated = await messagesService.editMessage(conversationId, message.id, payload.content, payload.format);
+			const content = updated?.content ?? payload.content;
+			const format = updated?.format ?? payload.format;
 			setMessages((prev) => prev.map((m) => (
 				m.id === message.id
-					? { ...m, content: updated?.content ?? content, edited_at: updated?.edited_at ?? new Date().toISOString() }
+					? { ...m, content, format, edited_at: updated?.edited_at ?? m.edited_at ?? null }
 					: m
 			)));
 			setConversations((prev) => prev.map((conv) => (
 				conv.id === conversationId && conv.lastMessage && lastMessageIdRef.current === message.id
-					? { ...conv, lastMessage: { ...conv.lastMessage, content: updated?.content ?? content } }
+					? { ...conv, lastMessage: { ...conv.lastMessage, content: messagePlainText(content, format) } }
 					: conv
 			)));
 			setEditingMessageId(null);
-			setEditDraft('');
 		} catch (err) {
 			logger.error('Error editing message:', err);
 			showToast(err?.response?.data?.message || 'Eroare la modificarea mesajului', 'error');
 		} finally {
 			setSavingEdit(false);
 		}
+	};
+
+	const openMessageInfo = async (message) => {
+		if (!selectedConversation || message.pending) return;
+		setInfoMessage(message);
+		setInfoReads(null);
+		setInfoError(null);
+		setInfoLoading(true);
+		try {
+			setInfoReads(await messagesService.getMessageReads(selectedConversation.id, message.id));
+		} catch (err) {
+			logger.error('Error loading message reads:', err);
+			setInfoError(err?.response?.data?.message || 'Nu am putut încărca cine a văzut mesajul.');
+		} finally {
+			setInfoLoading(false);
+		}
+	};
+
+	const closeMessageInfo = () => {
+		setInfoMessage(null);
+		setInfoReads(null);
+		setInfoError(null);
 	};
 
 	const formatTime = (dateString) => {
@@ -609,8 +749,10 @@ const MessagesPage = () => {
 
 	const getConversationSubtitle = (conversation) => {
 		if (conversation?.is_group) {
-			const count = Array.isArray(conversation?.participants) ? conversation.participants.length : 0;
-			return `${count} participanți`;
+			// participants vine fără mine; numărăm ca în Info grup, cu tot cu mine
+			const others = Array.isArray(conversation?.participants) ? conversation.participants.length : 0;
+			const count = others + 1;
+			return count === 1 ? '1 participant' : `${count} participanți`;
 		}
 		return conversation?.participant?.role === 'admin' ? 'Administrator'
 			: conversation?.participant?.role === 'instructor' ? 'Instructor'
@@ -712,15 +854,6 @@ const MessagesPage = () => {
 		window.dispatchEvent(new CustomEvent('volta:conversation-read', { detail: { conversationId: id } }));
 	};
 
-	const getGroupParticipantsLabel = (conversation) => {
-		if (!conversation?.is_group || !Array.isArray(conversation?.participants)) {
-			return '';
-		}
-		const names = conversation.participants
-			.map((p) => p?.name)
-			.filter(Boolean);
-		return names.join(', ');
-	};
 
 	const handleSearch = async (query) => {
 		setSearchQuery(query);
@@ -872,6 +1005,38 @@ const MessagesPage = () => {
 
 
 
+	const loadGroupParticipants = async (conversationId) => {
+		setLoadingParticipants(true);
+		setParticipantsLoadError(null);
+		try {
+			const res = await messagesService.getParticipants(conversationId);
+			setGroupParticipants(Array.isArray(res?.data) ? res.data : []);
+		} catch (err) {
+			logger.error('Error loading group participants:', err);
+			setParticipantsLoadError(err?.response?.data?.message || 'Nu s-au putut încărca participanții.');
+		} finally {
+			setLoadingParticipants(false);
+		}
+	};
+
+	const openParticipantsModal = () => {
+		if (!selectedConversation?.is_group) return;
+		setShowParticipantsModal(true);
+		setGroupRenameDraft(selectedConversation.name || '');
+		setParticipantsSearch('');
+		setParticipantsSearchResults([]);
+		setShowAddParticipants(false);
+		setShowAllParticipants(false);
+		setParticipantsFilter('');
+		setGroupParticipants([]);
+		loadGroupParticipants(selectedConversation.id);
+	};
+
+	const closeParticipantsModal = () => {
+		setShowParticipantsModal(false);
+		setParticipantToRemove(null);
+	};
+
 	const groupModalPermissions = useMemo(() => {
 		const me = groupParticipants.find((p) => p.id === user?.id);
 		const iAmOwner = Boolean(me?.is_owner || me?.group_role === 'owner');
@@ -883,6 +1048,28 @@ const MessagesPage = () => {
 			iAmOwner,
 		};
 	}, [groupParticipants, user?.id, user?.role]);
+
+	// Tu primul, apoi proprietarul, adminii grupului și restul în ordine alfabetică
+	const sortedGroupParticipants = useMemo(() => {
+		const rank = (p) => {
+			if (p.id === user?.id) return 0;
+			if (p.is_owner || p.group_role === 'owner') return 1;
+			if (p.is_group_admin || p.group_role === 'admin') return 2;
+			return 3;
+		};
+		return [...groupParticipants].sort((a, b) => rank(a) - rank(b)
+			|| String(a.name || '').localeCompare(String(b.name || ''), 'ro', { sensitivity: 'base' }));
+	}, [groupParticipants, user?.id]);
+
+	const PARTICIPANTS_PREVIEW = 5;
+	const filteredGroupParticipants = useMemo(() => {
+		const q = participantsFilter.trim().toLocaleLowerCase('ro');
+		if (!q) return sortedGroupParticipants;
+		return sortedGroupParticipants.filter((p) => `${p.name || ''} ${p.email || ''}`.toLocaleLowerCase('ro').includes(q));
+	}, [sortedGroupParticipants, participantsFilter]);
+	const visibleGroupParticipants = showAllParticipants || participantsFilter.trim()
+		? filteredGroupParticipants
+		: filteredGroupParticipants.slice(0, PARTICIPANTS_PREVIEW);
 
 	const groupRoleLabel = (p) => {
 		if (p.is_owner || p.group_role === 'owner') return 'Proprietar';
@@ -944,7 +1131,8 @@ const MessagesPage = () => {
 			setConversations((prev) => prev.filter((c) => c.id !== removedId));
 			setAllConversations((prev) => prev.filter((c) => c.id !== removedId));
 			setSelectedConversation((prev) => (prev?.id === removedId ? null : prev));
-			showToast(selectedConversation?.is_group ? 'Grupul a fost șters.' : 'Conversația a fost ștearsă.', 'success');
+			draftsRef.current.delete(removedId);
+			showToast(selectedConversation?.is_group ? 'Grupul a fost șters.' : 'Conversația a fost ștearsă pentru tine.', 'success');
 		} catch (err) {
 			logger.error('Error deleting conversation:', err);
 			showToast(err?.response?.data?.message || 'Nu s-a putut șterge conversația', 'error');
@@ -1061,6 +1249,7 @@ const MessagesPage = () => {
 				...prev,
 				participants: updatedParticipants.filter((p) => p.id !== user.id),
 			} : prev);
+			setParticipantToRemove(null);
 			showToast('Participant eliminat', 'success');
 		} catch (err) {
 			logger.error('Error removing participant:', err);
@@ -1233,7 +1422,21 @@ const MessagesPage = () => {
 										<ArrowLeft size={24} weight="bold" aria-hidden />
 									</button>
 								)}
-								<div className="messages-chat-header-info">
+								<div
+									className={`messages-chat-header-info${selectedConversation.is_group ? ' messages-chat-header-info--clickable' : ''}`}
+									{...(selectedConversation.is_group ? {
+										role: 'button',
+										tabIndex: 0,
+										title: 'Vezi participanții grupului',
+										onClick: openParticipantsModal,
+										onKeyDown: (e) => {
+											if (e.key === 'Enter' || e.key === ' ') {
+												e.preventDefault();
+												openParticipantsModal();
+											}
+										},
+									} : {})}
+								>
 									<div className="messages-chat-avatar">
 										{!selectedConversation.is_group && selectedConversation.participant?.avatar ? (
 											<img src={toImageUrl(selectedConversation.participant.avatar) || selectedConversation.participant.avatar} alt={getConversationTitle(selectedConversation)} loading="lazy" decoding="async" />
@@ -1246,13 +1449,19 @@ const MessagesPage = () => {
 										<p className="messages-chat-role">
 											{getConversationSubtitle(selectedConversation)}
 										</p>
-										{selectedConversation?.is_group && (
-											<p className="messages-chat-role" style={{ marginTop: '4px' }}>
-												Participanți: {getGroupParticipantsLabel(selectedConversation) || 'N/A'}
-											</p>
-										)}
 									</div>
 								</div>
+								{selectedConversation.is_group && (
+									<button
+										type="button"
+										className="messages-chat-actions-btn messages-chat-members-btn"
+										title="Participanți"
+										aria-label="Participanți grup"
+										onClick={openParticipantsModal}
+									>
+										<UsersThree size={20} weight="bold" aria-hidden />
+									</button>
+								)}
 								<button
 									type="button"
 									className="messages-chat-actions-btn va-btn-delete va-btn-danger"
@@ -1271,15 +1480,33 @@ const MessagesPage = () => {
 								onScroll={handleMessagesScroll}
 							>
 								{messages.length > 0 ? (
-									messages.map((message) => {
+									messages.map((message, index) => {
 										const isOwn = message.sender_id === user?.id;
+										const isLastOwn = isOwn && !messages.slice(index + 1).some((m) => m.sender_id === user?.id);
+										const receipt = message.receipt;
+										const seenCount = receipt?.seen_count ?? 0;
+										const seenByAll = seenCount > 0 && seenCount >= (receipt?.recipients_count ?? 1);
+										const statusText = isOwn ? receiptLabel(receipt, Boolean(selectedConversation?.is_group)) : '';
+										// În grupuri: numele autorului deasupra primului mesaj dintr-un șir (ca pe Viber)
+										const showSenderColumn = !isOwn && Boolean(selectedConversation?.is_group);
+										const startsRun = showSenderColumn && (index === 0 || messages[index - 1].sender_id !== message.sender_id);
+										const senderName = message.sender_name || message.sender?.name || 'Utilizator';
 										const isEditing = isOwn && editingMessageId === message.id;
 										const canEdit = isOwn && !message.pending && !isEditing;
 										return (
 											<div
 												key={message.id}
-												className={`messages-message ${isOwn ? 'own' : 'other'}${isEditing ? ' editing' : ''}`}
+												className={`messages-message ${isOwn ? 'own' : 'other'}${isEditing ? ' editing' : ''}${startsRun ? ' starts-run' : ''}`}
 											>
+												{showSenderColumn && (
+													startsRun ? (
+														<span className={`messages-message-avatar messages-sender--${senderColorIndex(message.sender_id)}`} aria-hidden>
+															{getInitials(senderName)}
+														</span>
+													) : (
+														<span className="messages-message-avatar-spacer" aria-hidden />
+													)
+												)}
 												{canEdit && (
 													<button
 														type="button"
@@ -1292,6 +1519,11 @@ const MessagesPage = () => {
 													</button>
 												)}
 												<div className="messages-message-content">
+													{startsRun && (
+														<div className={`messages-message-sender messages-sender--${senderColorIndex(message.sender_id)}`}>
+															{senderName}
+														</div>
+													)}
 													{isEditing ? (
 														<form
 															className="messages-message-edit-form"
@@ -1300,28 +1532,16 @@ const MessagesPage = () => {
 																handleSaveEditedMessage(message);
 															}}
 														>
-															<textarea
-																className="messages-message-edit-input"
-																value={editDraft}
-																onChange={(e) => setEditDraft(e.target.value)}
-																onKeyDown={(e) => {
-																	if (e.key === 'Escape') {
-																		e.preventDefault();
-																		cancelEditingMessage();
-																	} else if (e.key === 'Enter' && !e.shiftKey) {
-																		e.preventDefault();
-																		handleSaveEditedMessage(message);
-																	}
-																}}
-																maxLength={5000}
-																rows={Math.min(6, Math.max(2, Math.ceil(editDraft.length / 40)))}
-																aria-label="Modifică mesajul"
+															<ChatMessageEditor
+																ref={editEditorRef}
+																className="messages-message-edit-editor"
+																initialHtml={messageToEditorHtml(message.content, message.format)}
+																ariaLabel="Modifică mesajul"
 																disabled={savingEdit}
 																autoFocus
-																onFocus={(e) => {
-																	const end = e.target.value.length;
-																	e.target.setSelectionRange(end, end);
-																}}
+																onSubmit={() => handleSaveEditedMessage(message)}
+																onCancel={cancelEditingMessage}
+																onEmptyChange={setEditEmpty}
 															/>
 															<div className="messages-message-edit-actions">
 																<button
@@ -1335,14 +1555,14 @@ const MessagesPage = () => {
 																<button
 																	type="submit"
 																	className="lms-btn-primary"
-																	disabled={!editDraft.trim() || savingEdit}
+																	disabled={editEmpty || savingEdit}
 																>
 																	{savingEdit ? 'Se salvează…' : 'Salvează'}
 																</button>
 															</div>
 														</form>
 													) : (
-														<p>{message.content || ''}</p>
+														<MessageBody content={message.content} format={message.format} />
 													)}
 													<span className="messages-message-time">
 														{message.created_at 
@@ -1356,6 +1576,24 @@ const MessagesPage = () => {
 																{' · editat'}
 															</span>
 														)}
+														{isOwn && (message.pending ? (
+															<span className="messages-message-status is-pending" title="Se trimite…" aria-label="Se trimite">
+																<Clock size={14} weight="bold" aria-hidden />
+															</span>
+														) : (
+															<button
+																type="button"
+																className={`messages-message-status${seenCount > 0 ? ' is-seen' : ''}${seenByAll ? ' is-seen-all' : ''}`}
+																onClick={() => openMessageInfo(message)}
+																aria-label={`${statusText}. Vezi cine a văzut mesajul`}
+																title={statusText}
+															>
+																{seenCount > 0
+																	? <Checks size={15} weight="bold" aria-hidden />
+																	: <Check size={15} weight="bold" aria-hidden />}
+																{isLastOwn && <span className="messages-message-status-text">{statusText}</span>}
+															</button>
+														))}
 													</span>
 												</div>
 											</div>
@@ -1375,29 +1613,25 @@ const MessagesPage = () => {
 
 							{/* Message Input */}
 							<form className="messages-chat-input-form" onSubmit={handleSendMessage}>
-								<textarea
-									ref={messageInputRef}
-									className="messages-chat-input"
-									value={newMessage}
-									onChange={(e) => setNewMessage(e.target.value)}
-									onKeyDown={(e) => {
-										// Enter trimite, Shift+Enter trece pe rând nou
-										if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-											e.preventDefault();
-											handleSendMessage();
-										}
-									}}
-									rows={1}
-									maxLength={5000}
+								<ChatMessageEditor
+									key={selectedConversation.id}
+									ref={composerRef}
+									className="messages-chat-composer"
+									initialHtml={draftsRef.current.get(selectedConversation.id) || ''}
 									placeholder="Scrie un mesaj..."
-									aria-label="Scrie un mesaj"
-									disabled={sending}
+									ariaLabel="Scrie un mesaj"
+									onSubmit={handleSendMessage}
+									onEmptyChange={setComposerEmpty}
+									onHtmlChange={(html) => {
+										if (html) draftsRef.current.set(selectedConversation.id, html);
+										else draftsRef.current.delete(selectedConversation.id);
+									}}
 								/>
 								<button
 									type="submit"
 									className="messages-chat-send-btn"
 									aria-label={sending ? 'Se trimite mesajul' : 'Trimite mesajul'}
-									disabled={!newMessage.trim() || sending}
+									disabled={composerEmpty || sending}
 								>
 									{sending ? <CircleNotch size={16} weight="bold" aria-hidden /> : <PaperPlaneTilt size={16} weight="fill" aria-hidden />}
 								</button>
@@ -1593,176 +1827,250 @@ const MessagesPage = () => {
 				</form>
 			</Modal>
 
-			{showParticipantsModal && selectedConversation?.is_group && (
-				<div className="messages-modal-overlay">
-					<div className="messages-modal" onClick={(e) => e.stopPropagation()}>
-						<div className="messages-modal-header">
-							<h3>Participanți grup</h3>
-							<button
-								className="messages-modal-close va-close-btn"
-								onClick={() => setShowParticipantsModal(false)}
-								aria-label="Închide"
-							>
-								<X size={18} weight="bold" aria-hidden="true" />
-							</button>
-						</div>
-						<div className="messages-modal-body">
-							{groupModalPermissions.canManageGroup && (
-								<div className="messages-group-rename-block">
-									<div className="messages-group-participants-title">Numele grupului</div>
-									<div className="messages-group-rename-row">
-										<input
-											type="text"
-											className="messages-modal-input"
-											value={groupRenameDraft}
-											onChange={(e) => setGroupRenameDraft(e.target.value)}
-											maxLength={120}
-											aria-label="Numele grupului"
-										/>
-										<button
-											type="button"
-											className="va-btn-save lms-btn-primary"
-											disabled={updatingParticipants}
-											onClick={handleSaveGroupName}
-										>
-											Salvează
-										</button>
-									</div>
-								</div>
-							)}
-
-							{!groupModalPermissions.iAmOwner && (
-								<div className="messages-group-leave-row">
+			<Modal
+				isOpen={showParticipantsModal && Boolean(selectedConversation?.is_group)}
+				onClose={closeParticipantsModal}
+				ariaLabelledby="messages-group-info-title"
+				closeOnEscape
+				className="messages-modal-overlay"
+				contentClassName="messages-conversation-dialog"
+				unstyledContent
+			>
+				<div className="messages-modal messages-group-info">
+					<div className="messages-modal-header">
+						<h3 id="messages-group-info-title">Info grup</h3>
+						<button
+							type="button"
+							className="messages-modal-close va-close-btn"
+							onClick={closeParticipantsModal}
+							aria-label="Închide"
+						>
+							<X size={18} weight="bold" aria-hidden />
+						</button>
+					</div>
+					<div className="messages-modal-body">
+						{groupModalPermissions.canManageGroup && (
+							<div className="messages-group-rename-block">
+								<div className="messages-group-participants-title">Numele grupului</div>
+								<div className="messages-group-rename-row">
+									<input
+										type="text"
+										className="messages-modal-input"
+										value={groupRenameDraft}
+										onChange={(e) => setGroupRenameDraft(e.target.value)}
+										maxLength={120}
+										aria-label="Numele grupului"
+									/>
 									<button
 										type="button"
-										className="lms-btn-secondary messages-group-leave-btn"
-										disabled={updatingParticipants || leavingGroup}
-										onClick={() => setShowLeaveGroupConfirm(true)}
+										className="va-btn-save lms-btn-primary"
+										disabled={updatingParticipants}
+										onClick={handleSaveGroupName}
 									>
-										Părăsește grupul
+										Salvează
 									</button>
+								</div>
+							</div>
+						)}
+
+						<div className="messages-group-participants-section">
+							<div className="messages-group-members-head">
+								<div className="messages-group-participants-title messages-group-members-count">
+									Participanți{groupParticipants.length ? ` (${groupParticipants.length})` : ''}
+								</div>
+							</div>
+
+							{groupModalPermissions.canManageGroup && (
+								<button
+									type="button"
+									className={`messages-group-add-toggle${showAddParticipants ? ' is-open' : ''}`}
+									aria-expanded={showAddParticipants}
+									onClick={() => {
+										setShowAddParticipants((open) => !open);
+										setParticipantsSearch('');
+										setParticipantsSearchResults([]);
+									}}
+								>
+									<span className="messages-group-add-icon"><UserPlus size={18} weight="bold" aria-hidden /></span>
+									Adaugă participanți
+								</button>
+							)}
+
+							{groupModalPermissions.canManageGroup && showAddParticipants && (
+								<div className="messages-group-add-panel">
+									<input
+										type="search"
+										placeholder="Caută după nume sau email…"
+										className="messages-modal-input"
+										value={participantsSearch}
+										onChange={(e) => handleParticipantsSearch(e.target.value)}
+										aria-label="Caută persoane de adăugat"
+										autoFocus
+									/>
+									{participantsSearch.trim() && participantsSearchResults.length === 0 && (
+										<div className="messages-group-participants-empty">Nicio persoană nouă găsită.</div>
+									)}
+									{participantsSearchResults.length > 0 && (
+										<ul className="messages-group-member-list">
+											{participantsSearchResults.map((p) => (
+												<li key={p.id} className="messages-group-member">
+													<span className="messages-user-avatar">
+														{p.avatar ? <img src={toImageUrl(p.avatar) || p.avatar} alt="" loading="lazy" decoding="async" /> : <span>{getInitials(p.name || '?')}</span>}
+													</span>
+													<span className="messages-group-member-info">
+														<span className="messages-group-member-name">{p.name}</span>
+														<span className="messages-group-member-email">{p.email}</span>
+													</span>
+													<button
+														type="button"
+														className="lms-btn-primary lms-btn-sm messages-group-member-add"
+														disabled={updatingParticipants}
+														onClick={() => handleAddParticipantToGroup(p.id)}
+														aria-label={`Adaugă pe ${p.name}`}
+													>
+														Adaugă
+													</button>
+												</li>
+											))}
+										</ul>
+									)}
+									{canBulkAdd && (
+										<AudienceQuickAdd
+											audience={audience}
+											loading={audienceLoading}
+											disabled={updatingParticipants}
+											onEveryone={() => setShowAddEveryoneConfirm(true)}
+											onTeam={handleAddTeamToGroup}
+										/>
+									)}
 								</div>
 							)}
 
-							{groupModalPermissions.canManageGroup && canBulkAdd && (
-								<AudienceQuickAdd
-									audience={audience}
-									loading={audienceLoading}
-									disabled={updatingParticipants}
-									onEveryone={() => setShowAddEveryoneConfirm(true)}
-									onTeam={handleAddTeamToGroup}
-								/>
-							)}
-
-							{groupModalPermissions.canManageGroup && (
+							{groupParticipants.length > 8 && (showAllParticipants || participantsFilter) && (
 								<input
-									type="text"
-									placeholder="Caută utilizatori pentru adăugare..."
-									className="messages-modal-input"
-									value={participantsSearch}
-									onChange={(e) => handleParticipantsSearch(e.target.value)}
+									type="search"
+									placeholder="Caută în grup…"
+									className="messages-modal-input messages-group-filter"
+									value={participantsFilter}
+									onChange={(e) => setParticipantsFilter(e.target.value)}
+									aria-label="Caută în participanții grupului"
 								/>
 							)}
 
-							<div className="messages-group-participants-section">
-								<div className="messages-group-participants-title">Participanți actuali</div>
-								{loadingParticipants ? (
-									<div className="messages-group-participants-empty">Se încarcă...</div>
-								) : groupParticipants.length === 0 ? (
-									<div className="messages-group-participants-empty">Nu există participanți.</div>
-								) : (
-									<div className="messages-users-list">
-										{groupParticipants.map((p) => {
-											const isOwnerRow = Boolean(p.is_owner || p.group_role === 'owner');
-											const showRemove = groupModalPermissions.canManageGroup && !isOwnerRow;
-											const showRoleActions = groupModalPermissions.canManageRoles && !isOwnerRow && p.id !== user?.id;
-											const isAdminRow = Boolean(p.is_group_admin || p.group_role === 'admin');
-											const grKey = p.group_role || (p.is_owner ? 'owner' : (isAdminRow ? 'admin' : 'member'));
+							{loadingParticipants ? (
+								<div className="messages-group-participants-empty" role="status">
+									<CircleNotch size={16} weight="bold" className="messages-info-spinner" aria-hidden /> Se încarcă participanții…
+								</div>
+							) : participantsLoadError ? (
+								<div className="messages-group-participants-empty messages-info-state--error" role="alert">
+									{participantsLoadError}{' '}
+									<button type="button" className="lms-btn-secondary lms-btn-sm" onClick={() => loadGroupParticipants(selectedConversation.id)}>
+										Reîncearcă
+									</button>
+								</div>
+							) : filteredGroupParticipants.length === 0 ? (
+								<div className="messages-group-participants-empty">
+									{participantsFilter.trim() ? 'Nimeni nu se potrivește căutării.' : 'Nu există participanți.'}
+								</div>
+							) : (
+								<ul className="messages-group-member-list">
+									{visibleGroupParticipants.map((p) => {
+										const isMe = p.id === user?.id;
+										const isOwnerRow = Boolean(p.is_owner || p.group_role === 'owner');
+										const isAdminRow = Boolean(p.is_group_admin || p.group_role === 'admin');
+										const showRemove = groupModalPermissions.canManageGroup && !isOwnerRow && !isMe;
+										const showRoleActions = groupModalPermissions.canManageRoles && !isOwnerRow && !isMe;
+										const grKey = p.group_role || (p.is_owner ? 'owner' : (isAdminRow ? 'admin' : 'member'));
 
-											return (
-												<div key={p.id} className="messages-user-item messages-user-item--with-actions">
-													<div className="messages-user-avatar">
-														{p.avatar ? <img src={toImageUrl(p.avatar) || p.avatar} alt={p.name} loading="lazy" decoding="async" /> : <span>{getInitials(p.name)}</span>}
-													</div>
-													<div className="messages-user-info">
-														<div className="messages-user-name-row">
-															<span className="messages-user-name">{p.name}</span>
-															<span className={`messages-group-role-badge messages-group-role-badge--${grKey}`}>
-																{groupRoleLabel(p)}
-															</span>
-														</div>
-														<div className="messages-user-email">{p.email}</div>
-													</div>
-													<div className="messages-user-item-actions">
-														{showRoleActions && (
-															isAdminRow ? (
-																<button
-																	type="button"
-																	className="lms-btn-secondary"
-																	disabled={updatingParticipants}
-																	onClick={() => handleSetParticipantRole(p.id, 'member')}
-																>
-																	Fă membru
-																</button>
-															) : (
-																<button
-																	type="button"
-																	className="lms-btn-secondary"
-																	disabled={updatingParticipants}
-																	onClick={() => handleSetParticipantRole(p.id, 'admin')}
-																>
-																	Fă admin
-																</button>
-															)
-														)}
+										return (
+											<li key={p.id} className="messages-group-member">
+												<span className="messages-user-avatar">
+													{p.avatar ? <img src={toImageUrl(p.avatar) || p.avatar} alt="" loading="lazy" decoding="async" /> : <span>{getInitials(p.name || '?')}</span>}
+												</span>
+												<span className="messages-group-member-info">
+													<span className="messages-group-member-name">
+														{isMe ? `${p.name} (tu)` : p.name}
+													</span>
+													<span className="messages-group-member-email">{p.email}</span>
+													{showRoleActions && (
+														<button
+															type="button"
+															className="messages-group-member-role-link"
+															disabled={updatingParticipants}
+															onClick={() => handleSetParticipantRole(p.id, isAdminRow ? 'member' : 'admin')}
+														>
+															{isAdminRow ? 'Fă membru' : 'Fă admin'}
+														</button>
+													)}
+												</span>
+												{grKey !== 'member' && (
+													<span className={`messages-group-role-badge messages-group-role-badge--${grKey}`}>
+														{groupRoleLabel(p)}
+													</span>
+												)}
+												{showRemove && (
+													<span className="messages-group-member-actions">
 														{showRemove && (
 															<button
 																type="button"
-																className="lms-btn-secondary"
+																className="messages-group-member-remove"
 																disabled={updatingParticipants}
-																onClick={() => handleRemoveParticipantFromGroup(p.id)}
+																onClick={() => setParticipantToRemove(p)}
+																aria-label={`Elimină pe ${p.name} din grup`}
+																title="Elimină din grup"
 															>
-																Elimină
+																<UserMinus size={18} weight="bold" aria-hidden />
 															</button>
 														)}
-													</div>
-												</div>
-											);
-										})}
-									</div>
-								)}
-							</div>
+													</span>
+												)}
+											</li>
+										);
+									})}
+								</ul>
+							)}
 
-							{groupModalPermissions.canManageGroup && participantsSearchResults.length > 0 && (
-								<div className="messages-group-participants-section">
-									<div className="messages-group-participants-title">Adaugă participanți</div>
-									<div className="messages-users-list">
-										{participantsSearchResults.map((p) => (
-											<div key={p.id} className="messages-user-item">
-												<div className="messages-user-avatar">
-													{p.avatar ? <img src={toImageUrl(p.avatar) || p.avatar} alt={p.name} loading="lazy" decoding="async" /> : <span>{getInitials(p.name)}</span>}
-												</div>
-												<div className="messages-user-info">
-													<div className="messages-user-name">{p.name}</div>
-													<div className="messages-user-email">{p.email}</div>
-												</div>
-												<button
-													type="button"
-													className="lms-btn-primary"
-													disabled={updatingParticipants}
-													onClick={() => handleAddParticipantToGroup(p.id)}
-												>
-													Adaugă
-												</button>
-											</div>
-										))}
-									</div>
-								</div>
+							{!loadingParticipants && !participantsFilter.trim() && filteredGroupParticipants.length > PARTICIPANTS_PREVIEW && (
+								<button
+									type="button"
+									className="messages-group-show-all"
+									aria-expanded={showAllParticipants}
+									onClick={() => {
+										setShowAllParticipants((open) => !open);
+										setParticipantsFilter('');
+									}}
+								>
+									{showAllParticipants ? 'Arată mai puțin' : `Vezi toți (${filteredGroupParticipants.length})`}
+								</button>
 							)}
 						</div>
+
+						{!groupModalPermissions.iAmOwner && groupParticipants.length > 0 && (
+							<div className="messages-group-leave-row">
+								<button
+									type="button"
+									className="messages-group-leave-btn"
+									disabled={updatingParticipants || leavingGroup}
+									onClick={() => setShowLeaveGroupConfirm(true)}
+								>
+									Părăsește grupul
+								</button>
+							</div>
+						)}
 					</div>
 				</div>
-			)}
+			</Modal>
+			<ConfirmModal
+				open={Boolean(participantToRemove)}
+				onClose={() => !updatingParticipants && setParticipantToRemove(null)}
+				onConfirm={() => participantToRemove && handleRemoveParticipantFromGroup(participantToRemove.id)}
+				title="Elimini participantul?"
+				message={participantToRemove ? `${participantToRemove.name} nu va mai vedea mesajele din grup.` : ''}
+				confirmLabel="Elimină"
+				cancelLabel="Anulare"
+				variant="danger"
+				loading={updatingParticipants}
+			/>
 
 			<ConfirmModal
 				open={showAddEveryoneConfirm}
@@ -1778,6 +2086,84 @@ const MessagesPage = () => {
 				variant="primary"
 				loading={updatingParticipants}
 			/>
+			<Modal
+				isOpen={Boolean(infoMessage)}
+				onClose={closeMessageInfo}
+				ariaLabelledby="messages-info-title"
+				closeOnEscape
+				className="messages-modal-overlay"
+				contentClassName="messages-conversation-dialog"
+				unstyledContent
+			>
+				{infoMessage && (
+					<div className="messages-modal messages-info">
+						<div className="messages-modal-header">
+							<h3 id="messages-info-title">Info mesaj</h3>
+							<button type="button" className="messages-modal-close va-close-btn" onClick={closeMessageInfo} aria-label="Închide">
+								<X size={18} weight="bold" aria-hidden />
+							</button>
+						</div>
+						<div className="messages-modal-body">
+							<div className="messages-info-preview">
+								<MessageBody content={infoMessage.content} format={infoMessage.format} />
+								<span className="messages-info-sent">Trimis {formatSeenTime(infoMessage.created_at)}</span>
+							</div>
+							{infoLoading ? (
+								<div className="messages-info-state" role="status">
+									<CircleNotch size={18} weight="bold" className="messages-info-spinner" aria-hidden /> Se încarcă…
+								</div>
+							) : infoError ? (
+								<div className="messages-info-state messages-info-state--error" role="alert">
+									<WarningCircle size={18} weight="bold" aria-hidden /> {infoError}
+									<button type="button" className="lms-btn-secondary" onClick={() => openMessageInfo(infoMessage)}>Reîncearcă</button>
+								</div>
+							) : infoReads && (
+								<>
+									<div className="messages-info-section">
+										<div className="messages-info-title">
+											<Checks size={16} weight="bold" aria-hidden className="messages-info-title-icon is-seen" />
+											Văzut{infoReads.is_group ? ` de ${infoReads.seen.length}` : ''}
+										</div>
+										{infoReads.seen.length === 0 ? (
+											<div className="messages-info-empty">Nimeni nu l-a văzut încă.</div>
+										) : (
+											<ul className="messages-info-list">
+												{infoReads.seen.map((p) => (
+													<li key={p.id} className="messages-info-person">
+														<span className="messages-user-avatar">
+															{p.avatar ? <img src={toImageUrl(p.avatar) || p.avatar} alt="" loading="lazy" decoding="async" /> : <span>{getInitials(p.name || '?')}</span>}
+														</span>
+														<span className="messages-info-name">{p.name}</span>
+														<span className="messages-info-time">{p.seen_at ? formatSeenTime(p.seen_at) : ''}</span>
+													</li>
+												))}
+											</ul>
+										)}
+									</div>
+									{infoReads.not_seen.length > 0 && (
+										<div className="messages-info-section">
+											<div className="messages-info-title">
+												<Check size={16} weight="bold" aria-hidden className="messages-info-title-icon" />
+												Încă nu l-a{infoReads.not_seen.length > 1 ? 'u' : ''} văzut{infoReads.is_group ? ` (${infoReads.not_seen.length})` : ''}
+											</div>
+											<ul className="messages-info-list">
+												{infoReads.not_seen.map((p) => (
+													<li key={p.id} className="messages-info-person">
+														<span className="messages-user-avatar">
+															{p.avatar ? <img src={toImageUrl(p.avatar) || p.avatar} alt="" loading="lazy" decoding="async" /> : <span>{getInitials(p.name || '?')}</span>}
+														</span>
+														<span className="messages-info-name">{p.name}</span>
+													</li>
+												))}
+											</ul>
+										</div>
+									)}
+								</>
+							)}
+						</div>
+					</div>
+				)}
+			</Modal>
 			<ConfirmModal
 				open={showLeaveGroupConfirm}
 				onClose={() => !leavingGroup && setShowLeaveGroupConfirm(false)}
@@ -1797,7 +2183,7 @@ const MessagesPage = () => {
 				message={
 					selectedConversation?.is_group
 						? 'Această acțiune va șterge definitiv grupul și toate mesajele din el.'
-						: 'Această acțiune va șterge definitiv conversația și toate mesajele.'
+						: 'Conversația și mesajele dispar doar pentru tine. Cealaltă persoană le păstrează. Dacă îți scrie din nou, conversația reapare doar cu mesajele noi.'
 				}
 				confirmLabel={selectedConversation?.is_group ? 'Șterge grupul' : 'Șterge conversația'}
 				cancelLabel="Anulare"

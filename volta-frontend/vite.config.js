@@ -34,6 +34,12 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      // Chat instant: WebSocket către Laravel Reverb (php artisan reverb:start, implicit portul 8080)
+      '^/app/': {
+        target: process.env.VOLTA_REVERB_URL || 'http://localhost:8080',
+        ws: true,
+        changeOrigin: true,
+      },
     },
     // Warm up frequently used files - eliminates transform waterfalls on first load
     warmup: {

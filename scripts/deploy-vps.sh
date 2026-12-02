@@ -32,6 +32,23 @@ if [ -z "${APP_KEY:-}" ]; then
   exit 1
 fi
 
+# Chat instant (Laravel Reverb): la primul deploy se generează cheile în .env
+if [ -z "${REVERB_APP_KEY:-}" ]; then
+  echo ">>> chat instant: generez cheile Reverb în .env"
+  {
+    echo ""
+    echo "# Chat instant (Laravel Reverb) — generat de deploy-vps.sh"
+    echo "BROADCAST_CONNECTION=reverb"
+    echo "REVERB_APP_ID=volta"
+    echo "REVERB_APP_KEY=$(openssl rand -hex 16)"
+    echo "REVERB_APP_SECRET=$(openssl rand -hex 32)"
+  } >> .env
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+fi
+
 if [ "${DEPLOY_SKIP_GIT:-0}" != "1" ] && [ -d .git ]; then
   echo ">>> git pull"
   git pull origin main || git pull origin master
@@ -72,7 +89,7 @@ echo ">>> permisiuni storage"
 "${COMPOSE[@]}" exec -T backend chown -R www-data:www-data storage bootstrap/cache || true
 
 echo ">>> restart servicii aplicație (asigură reload după cache)"
-"${COMPOSE[@]}" restart backend frontend queue-worker
+"${COMPOSE[@]}" restart backend frontend queue-worker reverb
 
 echo ""
 echo ">>> status"

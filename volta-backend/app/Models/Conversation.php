@@ -49,7 +49,7 @@ class Conversation extends Model
      */
     public function messages(): HasMany
     {
-        return $this->hasMany(Message::class)->orderBy('created_at', 'asc');
+        return $this->hasMany(Message::class)->orderBy('created_at', 'asc')->orderBy('id', 'asc');
     }
 
     public function participants(): BelongsToMany
@@ -107,13 +107,13 @@ class Conversation extends Model
         $query = $this->messages()->where('sender_id', '!=', $userId);
 
         if ($this->is_group) {
-            $participant = $this->participants()->where('users.id', $userId)->first();
-            $lastReadAt = $participant?->pivot?->last_read_at;
-            if ($lastReadAt) {
-                $query->where('created_at', '>', $lastReadAt);
-            }
-
-            return $query->count();
+            // aceeași regulă ca în listă: necitit = fără confirmare de citire pentru el
+            return $query->whereNotExists(function ($q) use ($userId) {
+                $q->selectRaw('1')
+                    ->from('message_reads')
+                    ->whereColumn('message_reads.message_id', 'messages.id')
+                    ->where('message_reads.user_id', $userId);
+            })->count();
         }
 
         return $query->where('read', false)->count();
