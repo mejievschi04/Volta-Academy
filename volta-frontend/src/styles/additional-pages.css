@@ -1986,6 +1986,110 @@ body.sidebar-expanded .messages-page {
 	color: rgba(0, 0, 0, 0.7) !important;
 }
 
+/* Editare mesaj propriu */
+.messages-message-edit-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 32px;
+	height: 32px;
+	align-self: center;
+	border: 1px solid transparent;
+	border-radius: var(--radius-full, 999px);
+	background: transparent;
+	color: var(--text-secondary);
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.messages-message:hover .messages-message-edit-btn,
+.messages-message-edit-btn:focus-visible {
+	opacity: 1;
+}
+
+.messages-message-edit-btn:hover {
+	background-color: var(--bg-tertiary, var(--bg-elevated));
+	color: var(--text-primary);
+}
+
+.messages-message-edit-btn:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+}
+
+@media (hover: none) {
+	.messages-message-edit-btn {
+		opacity: 0.75;
+	}
+}
+
+.messages-message.editing {
+	width: 100%;
+}
+
+.messages-message.editing .messages-message-content {
+	flex: 1;
+	min-width: 0;
+}
+
+/* La editare bula devine neutră, ca butonul galben „Salvează” să se vadă */
+.messages-message.own.editing .messages-message-content,
+[data-theme="light"] .messages-message.own.editing .messages-message-content {
+	background-color: var(--bg-elevated) !important;
+	border-color: var(--border-primary) !important;
+	color: var(--text-primary) !important;
+}
+
+.messages-message.own.editing .messages-message-time,
+[data-theme="light"] .messages-message.own.editing .messages-message-time {
+	color: var(--text-secondary) !important;
+}
+
+.messages-message-edit-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	margin-bottom: var(--space-1);
+}
+
+.messages-message-edit-input {
+	width: 100%;
+	box-sizing: border-box;
+	resize: vertical;
+	min-height: 56px;
+	padding: var(--space-2) var(--space-3);
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-lg);
+	background-color: var(--bg-primary);
+	color: var(--text-primary);
+	font: inherit;
+	font-size: var(--font-size-sm);
+	line-height: var(--line-height-relaxed);
+}
+
+.messages-message-edit-input:focus {
+	outline: 2px solid var(--text-primary);
+	outline-offset: 1px;
+}
+
+.messages-message-edit-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-2);
+}
+
+.messages-message-edit-actions button {
+	min-height: 36px;
+	padding: var(--space-1) var(--space-3);
+	font-size: var(--font-size-sm);
+}
+
+.messages-message-edited {
+	font-style: italic;
+}
+
 .messages-chat-input-form {
 	display: flex;
 	align-items: center;

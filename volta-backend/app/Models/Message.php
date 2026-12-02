@@ -16,11 +16,13 @@ class Message extends Model
         'content',
         'read',
         'read_at',
+        'edited_at',
     ];
 
     protected $casts = [
         'read' => 'boolean',
         'read_at' => 'datetime',
+        'edited_at' => 'datetime',
     ];
 
     /**

@@ -1556,6 +1556,14 @@ export const messagesService = {
     return response.data?.data || response.data;
   },
 
+  // Edit a message the current user sent
+  editMessage: async (conversationId, messageId, content) => {
+    const response = await api.patch(`/messages/conversations/${conversationId}/messages/${messageId}`, {
+      content,
+    });
+    return response.data?.data || response.data;
+  },
+
   // Create a new conversation
   createConversation: async (payloadOrParticipantId) => {
     const payload = typeof payloadOrParticipantId === 'object'

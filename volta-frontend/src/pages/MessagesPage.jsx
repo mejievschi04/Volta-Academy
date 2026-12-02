@@ -6,6 +6,7 @@ import {
 	Check,
 	CircleNotch,
 	PaperPlaneTilt,
+	PencilSimple,
 	Plus,
 	Trash,
 	WarningCircle,
@@ -81,6 +82,9 @@ const MessagesPage = () => {
 	const [loading, setLoading] = useState(true);
 	const [loadError, setLoadError] = useState(null);
 	const [sending, setSending] = useState(false);
+	const [editingMessageId, setEditingMessageId] = useState(null);
+	const [editDraft, setEditDraft] = useState('');
+	const [savingEdit, setSavingEdit] = useState(false);
 	const [searchQuery, setSearchQuery] = useState('');
 	const [showNewConversationModal, setShowNewConversationModal] = useState(false);
 	const [newConversationType, setNewConversationType] = useState('direct');
@@ -205,6 +209,8 @@ const MessagesPage = () => {
 	}, []);
 
 	useEffect(() => {
+		setEditingMessageId(null);
+		setEditDraft('');
 		if (selectedConversation?.id) {
 			fetchMessages(selectedConversation.id);
 		} else {
@@ -274,6 +280,19 @@ const MessagesPage = () => {
 						if (data.length > 0) {
 							lastMessageIdRef.current = data[data.length - 1].id;
 						}
+					} else {
+						// Fără mesaje noi: preia doar mesajele editate între timp
+						const freshById = new Map(data.map((m) => [m.id, m]));
+						setMessages((prev) => {
+							let changed = false;
+							const next = prev.map((m) => {
+								const fresh = freshById.get(m.id);
+								if (!fresh || (fresh.edited_at ?? null) === (m.edited_at ?? null)) return m;
+								changed = true;
+								return { ...m, content: fresh.content, edited_at: fresh.edited_at };
+							});
+							return changed ? next : prev;
+						});
 					}
 				}
 		} catch (err) {
@@ -454,7 +473,8 @@ const MessagesPage = () => {
 			id: tempId,
 			content: messageContent,
 			sender_id: user.id,
-			created_at: new Date().toISOString()
+			created_at: new Date().toISOString(),
+			pending: true,
 		};
 		
 		setMessages(prev => [...prev, optimisticMessage]);
@@ -496,6 +516,49 @@ const MessagesPage = () => {
 			setNewMessage(messageContent); // Restore message on error
 		} finally {
 			setSending(false);
+		}
+	};
+
+	const startEditingMessage = (message) => {
+		setEditingMessageId(message.id);
+		setEditDraft(message.content || '');
+	};
+
+	const cancelEditingMessage = () => {
+		if (savingEdit) return;
+		setEditingMessageId(null);
+		setEditDraft('');
+	};
+
+	const handleSaveEditedMessage = async (message) => {
+		const content = editDraft.trim();
+		if (!content || savingEdit || !selectedConversation) return;
+		if (content === (message.content || '').trim()) {
+			cancelEditingMessage();
+			return;
+		}
+
+		const conversationId = selectedConversation.id;
+		setSavingEdit(true);
+		try {
+			const updated = await messagesService.editMessage(conversationId, message.id, content);
+			setMessages((prev) => prev.map((m) => (
+				m.id === message.id
+					? { ...m, content: updated?.content ?? content, edited_at: updated?.edited_at ?? new Date().toISOString() }
+					: m
+			)));
+			setConversations((prev) => prev.map((conv) => (
+				conv.id === conversationId && conv.lastMessage && lastMessageIdRef.current === message.id
+					? { ...conv, lastMessage: { ...conv.lastMessage, content: updated?.content ?? content } }
+					: conv
+			)));
+			setEditingMessageId(null);
+			setEditDraft('');
+		} catch (err) {
+			logger.error('Error editing message:', err);
+			showToast(err?.response?.data?.message || 'Eroare la modificarea mesajului', 'error');
+		} finally {
+			setSavingEdit(false);
 		}
 	};
 
@@ -1201,17 +1264,89 @@ const MessagesPage = () => {
 								{messages.length > 0 ? (
 									messages.map((message) => {
 										const isOwn = message.sender_id === user?.id;
+										const isEditing = isOwn && editingMessageId === message.id;
+										const canEdit = isOwn && !message.pending && !isEditing;
 										return (
 											<div
 												key={message.id}
-												className={`messages-message ${isOwn ? 'own' : 'other'}`}
+												className={`messages-message ${isOwn ? 'own' : 'other'}${isEditing ? ' editing' : ''}`}
 											>
+												{canEdit && (
+													<button
+														type="button"
+														className="messages-message-edit-btn"
+														onClick={() => startEditingMessage(message)}
+														aria-label="Editează mesajul"
+														title="Editează mesajul"
+													>
+														<PencilSimple size={16} weight="bold" aria-hidden />
+													</button>
+												)}
 												<div className="messages-message-content">
-													<p>{message.content || ''}</p>
+													{isEditing ? (
+														<form
+															className="messages-message-edit-form"
+															onSubmit={(e) => {
+																e.preventDefault();
+																handleSaveEditedMessage(message);
+															}}
+														>
+															<textarea
+																className="messages-message-edit-input"
+																value={editDraft}
+																onChange={(e) => setEditDraft(e.target.value)}
+																onKeyDown={(e) => {
+																	if (e.key === 'Escape') {
+																		e.preventDefault();
+																		cancelEditingMessage();
+																	} else if (e.key === 'Enter' && !e.shiftKey) {
+																		e.preventDefault();
+																		handleSaveEditedMessage(message);
+																	}
+																}}
+																maxLength={5000}
+																rows={Math.min(6, Math.max(2, Math.ceil(editDraft.length / 40)))}
+																aria-label="Modifică mesajul"
+																disabled={savingEdit}
+																autoFocus
+																onFocus={(e) => {
+																	const end = e.target.value.length;
+																	e.target.setSelectionRange(end, end);
+																}}
+															/>
+															<div className="messages-message-edit-actions">
+																<button
+																	type="button"
+																	className="lms-btn-secondary"
+																	onClick={cancelEditingMessage}
+																	disabled={savingEdit}
+																>
+																	Anulează
+																</button>
+																<button
+																	type="submit"
+																	className="lms-btn-primary"
+																	disabled={!editDraft.trim() || savingEdit}
+																>
+																	{savingEdit ? 'Se salvează…' : 'Salvează'}
+																</button>
+															</div>
+														</form>
+													) : (
+														<p>{message.content || ''}</p>
+													)}
 													<span className="messages-message-time">
 														{message.created_at 
 															? formatTime(message.created_at)
 															: 'Acum'}
+														{message.edited_at && (
+															<span
+																className="messages-message-edited"
+																title={`Editat ${new Date(message.edited_at).toLocaleString('ro-RO')}`}
+															>
+																{' · editat'}
+															</span>
+														)}
 													</span>
 												</div>
 											</div>

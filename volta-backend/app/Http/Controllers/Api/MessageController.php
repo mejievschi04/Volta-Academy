@@ -280,21 +280,7 @@ class MessageController extends Controller
             ->with('sender')
             ->orderBy('created_at', 'asc')
             ->get()
-            ->map(function ($message) use ($user) {
-                return [
-                    'id' => $message->id,
-                    'content' => $message->content,
-                    'sender_id' => $message->sender_id,
-                    'sender_name' => $message->sender?->name,
-                    'sender' => $message->sender ? [
-                        'id' => $message->sender->id,
-                        'name' => $message->sender->name,
-                    ] : null,
-                    'mine' => (int) $message->sender_id === (int) $user->id,
-                    'created_at' => $message->created_at->toISOString(),
-                    'read' => $message->read,
-                ];
-            });
+            ->map(fn (Message $message) => $this->mapMessageForApi($message, $user));
 
         return response()->json([
             'data' => $messages,
@@ -336,21 +322,81 @@ class MessageController extends Controller
             'last_message_at' => now(),
         ]);
 
+        $message->setRelation('sender', $user);
+
         return response()->json([
-            'data' => [
-                'id' => $message->id,
-                'content' => $message->content,
-                'sender_id' => $message->sender_id,
-                'sender_name' => $user->name,
-                'sender' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                ],
-                'mine' => true,
-                'created_at' => $message->created_at->toISOString(),
-                'read' => $message->read,
-            ],
+            'data' => $this->mapMessageForApi($message, $user),
         ], 201);
+    }
+
+    /**
+     * Edit a message the current user sent
+     */
+    public function updateMessage(Request $request, $conversationId, $messageId)
+    {
+        $user = Auth::user();
+
+        $conversation = Conversation::with('participants')->findOrFail($conversationId);
+        if (!$conversation->hasParticipant((int) $user->id)) {
+            abort(403, 'Nu ai acces la această conversație.');
+        }
+
+        $message = Message::where('conversation_id', $conversation->id)->findOrFail($messageId);
+        if ((int) $message->sender_id !== (int) $user->id) {
+            abort(403, 'Poți modifica doar mesajele tale.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'content' => 'required|string|max:5000',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $content = trim((string) $request->input('content'));
+        if ($content === '') {
+            return response()->json([
+                'message' => 'Mesajul nu poate fi gol.',
+                'errors' => ['content' => ['Mesajul nu poate fi gol.']],
+            ], 422);
+        }
+
+        if ($content !== $message->content) {
+            $message->update([
+                'content' => $content,
+                'edited_at' => now(),
+            ]);
+        }
+
+        $message->setRelation('sender', $user);
+
+        return response()->json([
+            'data' => $this->mapMessageForApi($message, $user),
+        ]);
+    }
+
+    private function mapMessageForApi(Message $message, User $viewer): array
+    {
+        $sender = $message->sender;
+
+        return [
+            'id' => $message->id,
+            'content' => $message->content,
+            'sender_id' => $message->sender_id,
+            'sender_name' => $sender?->name,
+            'sender' => $sender ? [
+                'id' => $sender->id,
+                'name' => $sender->name,
+            ] : null,
+            'mine' => (int) $message->sender_id === (int) $viewer->id,
+            'created_at' => $message->created_at->toISOString(),
+            'edited_at' => $message->edited_at?->toISOString(),
+            'read' => $message->read,
+        ];
     }
 
     /**
