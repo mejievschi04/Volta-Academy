@@ -113,6 +113,7 @@ const MessagesPage = () => {
 	const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
 	const messagesEndRef = useRef(null);
 	const messagesContainerRef = useRef(null);
+	const messageInputRef = useRef(null);
 	const pollingIntervalRef = useRef(null);
 	const conversationsPollingRef = useRef(null);
 	const lastMessageIdRef = useRef(null);
@@ -225,6 +226,14 @@ const MessagesPage = () => {
 			scrollToBottom();
 		}
 	}, [messages]);
+
+	// Câmpul de scriere crește cu textul (Shift+Enter = rând nou), până la înălțimea maximă din CSS
+	useEffect(() => {
+		const el = messageInputRef.current;
+		if (!el) return;
+		el.style.height = 'auto';
+		el.style.height = `${el.scrollHeight}px`;
+	}, [newMessage, selectedConversation?.id]);
 
 	useEffect(() => {
 		// La schimbarea conversației vrem să pornim din nou din partea de jos
@@ -460,7 +469,7 @@ const MessagesPage = () => {
 	};
 
 	const handleSendMessage = async (e) => {
-		e.preventDefault();
+		e?.preventDefault?.();
 		if (!newMessage.trim() || sending || !selectedConversation) return;
 
 		const messageContent = newMessage.trim();
@@ -1279,7 +1288,7 @@ const MessagesPage = () => {
 														aria-label="Editează mesajul"
 														title="Editează mesajul"
 													>
-														<PencilSimple size={16} weight="bold" aria-hidden />
+														<PencilSimple size={18} weight="bold" aria-hidden />
 													</button>
 												)}
 												<div className="messages-message-content">
@@ -1366,13 +1375,22 @@ const MessagesPage = () => {
 
 							{/* Message Input */}
 							<form className="messages-chat-input-form" onSubmit={handleSendMessage}>
-								<input
-									type="text"
+								<textarea
+									ref={messageInputRef}
 									className="messages-chat-input"
 									value={newMessage}
 									onChange={(e) => setNewMessage(e.target.value)}
+									onKeyDown={(e) => {
+										// Enter trimite, Shift+Enter trece pe rând nou
+										if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+											e.preventDefault();
+											handleSendMessage();
+										}
+									}}
+									rows={1}
+									maxLength={5000}
 									placeholder="Scrie un mesaj..."
-							aria-label="Scrie un mesaj"
+									aria-label="Scrie un mesaj"
 									disabled={sending}
 								/>
 								<button

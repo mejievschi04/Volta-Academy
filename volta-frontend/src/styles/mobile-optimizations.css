@@ -4578,7 +4578,8 @@
 	.messages-page--thread .messages-chat-input-form {
 		padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
 	}
-	.messages-page--thread:has(input:focus) .messages-chat-input-form {
+	.messages-page--thread:has(input:focus) .messages-chat-input-form,
+	.messages-page--thread:has(textarea:focus) .messages-chat-input-form {
 		padding-bottom: 12px !important;
 	}
 
