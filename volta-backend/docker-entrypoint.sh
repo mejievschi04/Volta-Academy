@@ -9,6 +9,11 @@ if [ -z "$APP_KEY" ]; then
   exit 1
 fi
 
+# bootstrap/cache e un volum persistent: lista de pachete și config-ul rămase de la o imagine veche
+# ascund pachetele noi (ex. „There are no commands defined in the reverb namespace”). Le refacem din imaginea curentă.
+rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php
+php artisan package:discover
+
 # Așteaptă PostgreSQL și rulează migrații (retry până la 30 secunde)
 echo "Waiting for database and running migrations..."
 migrated=0
@@ -18,7 +23,7 @@ for i in $(seq 1 15); do
     echo "Migrations completed."
     break
   fi
-  echo "Database not ready, retrying in 2s... ($i/15)"
+  echo "Migrations failed (database not ready or app error, see the message above), retrying in 2s... ($i/15)"
   sleep 2
 done
 if [ "$migrated" != "1" ]; then
