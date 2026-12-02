@@ -1,11 +1,12 @@
 # Backend Laravel - folosim pachete Debian pre-compilate (fără compilare pdo_pgsql)
+# php8.2-curl: cerut de pusher/pusher-php-server (chatul instant, Laravel Reverb)
 FROM debian:bookworm-slim AS base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl unzip gnupg bash \
     php8.2-fpm php8.2-cli php8.2-common \
     php8.2-pgsql php8.2-mysql php8.2-mbstring php8.2-xml php8.2-zip \
-    php8.2-gd php8.2-bcmath php8.2-opcache php8.2-intl \
+    php8.2-gd php8.2-bcmath php8.2-opcache php8.2-intl php8.2-curl \
     git \
     && ln -sf /usr/bin/php8.2 /usr/bin/php \
     && rm -rf /var/lib/apt/lists/*
