@@ -1,5 +1,7 @@
 import React, { useId, useState } from 'react';
 import { Star, TelegramLogo, WhatsappLogo, X } from '@phosphor-icons/react';
+import { useAuth } from '../../contexts/AuthContextShared.js';
+import { useToast } from '../../contexts/ToastContextShared.js';
 import Modal from '../common/Modal';
 import '../../styles/student-feedback.css';
 
@@ -8,7 +10,9 @@ const channels = [
 	{ name: 'Telegram', url: 'https://t.me/Mjsky03', Icon: TelegramLogo },
 ];
 
-export default function StudentFeedback({ required = false, onComplete }) {
+export default function StudentFeedback({ required = false }) {
+	const { submitFeedback } = useAuth();
+	const { success } = useToast();
 	const id = useId();
 	const [open, setOpen] = useState(false);
 	const [rating, setRating] = useState(0);
@@ -19,34 +23,37 @@ export default function StudentFeedback({ required = false, onComplete }) {
 
 	function close() {
 		setRatingError(false);
+		setSubmitError('');
 		setOpen(false);
 	}
 
 	async function send(event) {
 		event.preventDefault();
-		const destination = new URL(event.nativeEvent.submitter.value);
-		const message = [`Feedback Volta Academy · Nota ${rating}/5`, comment.trim()].filter(Boolean).join('\n\n');
-		destination.searchParams.set('text', message);
-
-		if (!required) {
-			window.open(destination.href, '_blank', 'noopener,noreferrer');
-			close();
-			return;
-		}
-
+		const channel = event.nativeEvent.submitter?.value;
+		const message = comment.trim();
 		setSubmitting(true);
 		setSubmitError('');
 		// Reserve the tab on the click so opening it does not depend on network timing.
-		const tab = window.open('about:blank', '_blank');
+		const tab = channel ? window.open('about:blank', '_blank') : null;
 		if (tab) tab.opener = null;
 		try {
-			await onComplete();
+			await submitFeedback(rating, message || null);
 		} catch {
 			tab?.close();
-			setSubmitError('Nu am putut salva progresul. Încearcă din nou.');
+			setSubmitError('Feedbackul nu a putut fi trimis. Încearcă din nou.');
 			setSubmitting(false);
 			return;
 		}
+
+		success('Feedbackul a fost trimis.');
+		setSubmitting(false);
+		setRating(0);
+		setComment('');
+		close();
+		if (!channel) return;
+
+		const destination = new URL(channel);
+		destination.searchParams.set('text', `Feedback Volta Academy · Nota ${rating}/5\n\n${message}`);
 		if (tab && !tab.closed) {
 			tab.location.replace(destination.href);
 		} else {
@@ -60,8 +67,8 @@ export default function StudentFeedback({ required = false, onComplete }) {
 			<Modal
 				isOpen={required || open}
 				onClose={close}
-				closeOnEscape={!required}
-				closeOnBackdropClick={!required}
+				closeOnEscape={!required && !submitting}
+				closeOnBackdropClick={!required && !submitting}
 				ariaLabelledby={`${id}-title`}
 				ariaDescribedby={`${id}-description`}
 				className="student-feedback-overlay"
@@ -74,7 +81,7 @@ export default function StudentFeedback({ required = false, onComplete }) {
 							Cum ți se pare platforma?
 						</h2>
 						{!required && (
-							<button className="student-feedback-close" type="button" aria-label="Închide" onClick={close} data-modal-initial-focus>
+							<button className="student-feedback-close" type="button" aria-label="Închide" onClick={close} disabled={submitting} data-modal-initial-focus>
 								<X size={20} aria-hidden />
 							</button>
 						)}
@@ -128,13 +135,15 @@ export default function StudentFeedback({ required = false, onComplete }) {
 					</div>
 
 					<footer className="student-feedback-footer">
-						<span>{submitting ? 'Se pregătește…' : 'Trimite prin'}</span>
 						<div className="student-feedback-actions">
-							{channels.map(({ name, url, Icon }) => (
+							{comment.trim() && channels.map(({ name, url, Icon }) => (
 								<button key={name} type="submit" value={url} aria-label={name} title={name} disabled={submitting}>
 									<Icon size={25} weight="fill" aria-hidden />
 								</button>
 							))}
+							<button className="student-feedback-submit" type="submit" disabled={submitting}>
+								{submitting ? 'Se trimite…' : 'Trimite'}
+							</button>
 						</div>
 					</footer>
 					{submitError && <p className="student-feedback-error" role="alert">{submitError}</p>}

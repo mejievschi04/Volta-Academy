@@ -197,15 +197,6 @@ class AuthController extends Controller
         }
     }
 
-    public function completeFeedbackPrompt(Request $request)
-    {
-        User::whereKey($request->user()->id)
-            ->whereNull('feedback_prompt_completed_at')
-            ->update(['feedback_prompt_completed_at' => now()]);
-
-        return response()->noContent();
-    }
-
     public function changePassword(Request $request)
     {
         $request->validate([

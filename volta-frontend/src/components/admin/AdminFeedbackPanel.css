@@ -1,0 +1,71 @@
+.admin-feedback-summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .75rem;
+	margin: 1rem 0;
+}
+
+.admin-feedback-summary > div {
+	min-width: 8rem;
+	padding: .75rem 1rem;
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-md);
+}
+
+.admin-feedback-summary dt {
+	font-size: .875rem;
+}
+
+.admin-feedback-summary dd {
+	margin: 0;
+	font-size: 1.25rem;
+	font-weight: 700;
+}
+
+.admin-feedback-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.admin-feedback-list li {
+	padding-block: .875rem;
+	border-top: 1px solid var(--border-primary);
+	overflow-wrap: anywhere;
+}
+
+.admin-feedback-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1rem;
+}
+
+.admin-feedback-row span {
+	display: inline-flex;
+	align-items: center;
+	gap: .375rem;
+	white-space: nowrap;
+}
+
+.admin-feedback-row svg {
+	color: #b37500;
+}
+
+[data-theme="dark"] .admin-feedback-row svg {
+	color: var(--color-brand-primary);
+}
+
+.admin-feedback-list p {
+	margin: .375rem 0 0;
+	white-space: pre-wrap;
+}
+
+.admin-feedback-pagination {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: .75rem;
+	margin-top: 1rem;
+}

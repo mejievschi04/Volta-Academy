@@ -148,8 +148,7 @@
 	gap: .5rem;
 }
 
-.student-feedback-message label span,
-.student-feedback-footer > span {
+.student-feedback-message label span {
 	--text-primary: #b7b7b1;
 	color: var(--text-primary);
 	font-size: .875rem;
@@ -178,15 +177,15 @@
 
 .student-feedback-footer {
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: .75rem;
+	justify-content: flex-end;
 	padding-top: 1rem;
 	border-top: 1px solid #333;
 }
 
 .student-feedback-actions {
 	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 	gap: .5rem;
 }
 
@@ -203,6 +202,12 @@
 .student-feedback-actions button:disabled {
 	opacity: .6;
 	cursor: wait;
+}
+
+.student-feedback-actions .student-feedback-submit {
+	padding: 0 .875rem;
+	font: inherit;
+	font-weight: 700;
 }
 
 @media (prefers-reduced-motion: reduce) {

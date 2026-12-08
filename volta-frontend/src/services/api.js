@@ -504,8 +504,8 @@ export const authService = {
     }
   },
   
-  completeFeedbackPrompt: async () => {
-    await api.post('/auth/feedback-prompt/complete');
+  submitFeedback: async (rating, message) => {
+    await api.post('/feedback', { rating, message });
   },
 
   changePassword: async (currentPassword, newPassword, newPasswordConfirmation) => {
@@ -532,6 +532,11 @@ export const authService = {
 };
 
 export const adminService = {
+  getFeedback: async (page) => {
+    const response = await api.get('/admin/feedback', { params: { page } });
+    return response.data;
+  },
+
   // Dashboard
   getDashboard: async (params = {}) => {
     const response = await api.get('/admin/dashboard', { params });

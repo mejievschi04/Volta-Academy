@@ -145,8 +145,8 @@ export const AuthProvider = ({ children }) => {
 		setRawUser(null);
 	};
 
-	const completeFeedbackPrompt = async () => {
-		await authService.completeFeedbackPrompt();
+	const submitFeedback = async (rating, message) => {
+		await authService.submitFeedback(rating, message);
 		setRawUser(current => current?.id === rawUser.id
 			? { ...current, feedback_prompt_completed: true }
 			: current);
@@ -162,7 +162,7 @@ export const AuthProvider = ({ children }) => {
 				logout,
 				checkAuth,
 				changePassword,
-				completeFeedbackPrompt,
+				submitFeedback,
 				adminViewMode,
 				setAdminViewMode,
 				canMutateInAdminArea,

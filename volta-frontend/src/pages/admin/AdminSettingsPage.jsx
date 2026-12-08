@@ -6,9 +6,12 @@ import { useToast } from '../../contexts/ToastContextShared.js';
 import { useAuth } from '../../contexts/AuthContextShared.js';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import ThemePreferenceControl from '../../components/ThemePreferenceControl';
+import AdminFeedbackPanel from '../../components/admin/AdminFeedbackPanel';
+import { Star } from '@phosphor-icons/react';
 
 const AdminSettingsPage = () => {
-	const { canMutateInAdminArea } = useAuth();
+	const { canMutateInAdminArea, user } = useAuth();
+	const canViewFeedback = user?.actualRole === 'admin';
 	const readOnly = !canMutateInAdminArea;
 	const { success, error: showError, info: showInfo } = useToast();
 	const [exporting, setExporting] = useState(false);
@@ -194,7 +197,18 @@ const AdminSettingsPage = () => {
 					>
 						💾 Backup
 					</button>
+					{canViewFeedback && (
+						<button
+							type="button"
+							className={`admin-settings-tab ${activeTab === 'feedback' ? 'active' : ''}`}
+							onClick={() => setActiveTab('feedback')}
+						>
+							<Star size={17} aria-hidden /> Feedback
+						</button>
+					)}
 				</div>
+
+				{canViewFeedback && activeTab === 'feedback' && <AdminFeedbackPanel />}
 
 				{/* General Settings */}
 				{activeTab === 'general' && (
@@ -391,7 +405,7 @@ const AdminSettingsPage = () => {
 				)}
 
 				{/* Save Button */}
-				{!readOnly && (
+				{!readOnly && activeTab !== 'feedback' && (
 				<div className="admin-settings-actions">
 					<button
 						className="lms-btn-primary"

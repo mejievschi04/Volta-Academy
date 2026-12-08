@@ -1340,7 +1340,7 @@ function AuthenticatedLayout({ children, authContext }) {
 
 					<UserPullRefresh />
 					{showUserLayout && user?.actualRole === 'student' && !user.must_change_password && user.feedback_prompt_completed === false && (
-						<StudentFeedback key={user.id} required onComplete={authContext.completeFeedbackPrompt} />
+						<StudentFeedback key={user.id} required />
 					)}
 					<div className="va-shell-main va-shell-main-topnav">
 						<main className="va-main">{children}</main>

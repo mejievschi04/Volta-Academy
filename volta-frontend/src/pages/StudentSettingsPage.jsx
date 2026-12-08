@@ -126,7 +126,7 @@ const StudentSettingsPage = () => {
 							<ThemePreferenceControl className="student-settings-theme-control" />
 						</div>
 					</section>
-					<StudentFeedback />
+					{user.actualRole === 'student' && <StudentFeedback />}
 				</div>
 
 				<section
