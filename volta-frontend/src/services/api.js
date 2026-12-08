@@ -504,6 +504,10 @@ export const authService = {
     }
   },
   
+  completeFeedbackPrompt: async () => {
+    await api.post('/auth/feedback-prompt/complete');
+  },
+
   changePassword: async (currentPassword, newPassword, newPasswordConfirmation) => {
     await ensureApiCsrfCookie();
     const response = await api.post('/auth/change-password', {

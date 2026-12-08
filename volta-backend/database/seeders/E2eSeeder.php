@@ -58,6 +58,8 @@ class E2eSeeder extends Seeder
             'status' => 'active',
             'must_change_password' => false,
         ]));
+        // Scenariile cursanților pornesc după ecranul obligatoriu de feedback.
+        $students->each(fn (User $student) => $student->forceFill(['feedback_prompt_completed_at' => now()])->save());
 
         // Conturi pe care testele le suspendă și le reactivează (câte unul pe proiect).
         foreach (['desktop', 'mobile'] as $project) {

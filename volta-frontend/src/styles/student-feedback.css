@@ -1,0 +1,212 @@
+.student-feedback-overlay {
+	backdrop-filter: blur(5px);
+}
+
+.student-feedback-overlay .student-feedback-dialog {
+	width: min(100%, 28rem);
+	max-height: calc(100dvh - 3rem);
+	overflow: auto !important;
+	border-radius: 1.5rem;
+}
+
+.student-feedback-form {
+	--feedback-accent: var(--color-brand-primary, #ffee00);
+	--text-primary: #f7f7f7;
+	--text-disabled: #a1a19a;
+	--bg-elevated: #1b1b1b;
+	--border-primary: #414141;
+	color-scheme: dark;
+	display: grid;
+	gap: 1.5rem;
+	padding: clamp(1.125rem, 5vw, 1.875rem);
+	color: var(--text-primary);
+	background: linear-gradient(155deg, #24210f 0%, #121212 35%);
+	border: 1px solid #373630;
+	border-radius: inherit;
+}
+
+.student-feedback-header {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: start;
+	gap: .625rem .75rem;
+}
+
+.student-feedback-form h2 {
+	max-width: 15ch;
+	margin: 0;
+	color: inherit;
+	font-size: clamp(1.625rem, 5vw, 2.125rem);
+	font-weight: 750;
+	line-height: 1.13;
+	letter-spacing: -.035em;
+}
+
+.student-feedback-description {
+	--text-primary: #b7b7b1;
+	grid-column: 1 / -1;
+	margin: 0;
+	color: var(--text-primary);
+	font-size: .9375rem;
+	line-height: 1.45;
+}
+
+.student-feedback-form button {
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: .75rem;
+	cursor: pointer;
+	transition: background-color .15s, border-color .15s;
+}
+
+.student-feedback-form .student-feedback-close {
+	color: #f7f7f7;
+	background: #242424;
+	border-color: #414141;
+}
+
+.student-feedback-form .student-feedback-close:hover {
+	background: #363636;
+}
+
+.student-feedback-rating {
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.student-feedback-rating legend,
+.student-feedback-message label {
+	margin-bottom: .625rem;
+	padding: 0;
+	color: inherit;
+	font-size: .9375rem;
+	font-weight: 600;
+}
+
+.student-feedback-stars {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(44px, 1fr));
+	gap: clamp(.25rem, 1.5vw, .5rem);
+	max-width: 20rem;
+}
+
+.student-feedback-stars label {
+	--text-primary: #b2b2a4;
+	position: relative;
+	display: grid;
+	min-height: 48px;
+	place-items: center;
+	color: var(--text-primary);
+	background: #202020;
+	border: 1px solid #3c3c38;
+	border-radius: .75rem;
+	cursor: pointer;
+}
+
+.student-feedback-stars label:hover,
+.student-feedback-stars .is-filled {
+	--text-primary: var(--feedback-accent);
+	background: #2b2812;
+	border-color: #716519;
+}
+
+.student-feedback-stars input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.student-feedback-stars label:has(input:focus-visible),
+.student-feedback-form h2:focus-visible,
+.student-feedback-form button:focus-visible,
+.student-feedback-message textarea:focus-visible {
+	outline: 2px solid var(--feedback-accent);
+	outline-offset: 3px;
+}
+
+.student-feedback-error {
+	--text-primary: #ffd080;
+	margin: .625rem 0 0;
+	color: var(--text-primary);
+	font-size: .875rem;
+}
+
+.student-feedback-message label {
+	display: flex;
+	justify-content: space-between;
+	gap: .5rem;
+}
+
+.student-feedback-message label span,
+.student-feedback-footer > span {
+	--text-primary: #b7b7b1;
+	color: var(--text-primary);
+	font-size: .875rem;
+	font-weight: 400;
+}
+
+.student-feedback-message textarea {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 6.375rem;
+	padding: .75rem;
+	resize: vertical;
+	border: 1px solid var(--border-primary);
+	border-radius: .75rem;
+	background: var(--bg-elevated);
+	color: inherit;
+	font: inherit;
+	font-size: 1rem;
+	line-height: 1.45;
+}
+
+.student-feedback-message textarea::placeholder {
+	color: var(--text-disabled);
+}
+
+.student-feedback-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: .75rem;
+	padding-top: 1rem;
+	border-top: 1px solid #333;
+}
+
+.student-feedback-actions {
+	display: flex;
+	gap: .5rem;
+}
+
+.student-feedback-actions button {
+	min-width: 3.25rem;
+	color: #151500;
+	background: var(--feedback-accent);
+}
+
+.student-feedback-actions button:hover {
+	background: #fff681;
+}
+
+.student-feedback-actions button:disabled {
+	opacity: .6;
+	cursor: wait;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.student-feedback-form button {
+		transition: none;
+	}
+}

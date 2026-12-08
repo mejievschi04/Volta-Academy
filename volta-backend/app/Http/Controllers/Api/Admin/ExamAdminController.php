@@ -408,12 +408,14 @@ class ExamAdminController extends Controller
         $updateData = [
             'title' => $validated['title'] ?? $exam->title,
             'description' => array_key_exists('description', $validated) ? $validated['description'] : $exam->description,
-            'status' => $validated['status'] ?? $exam->status,
             'max_score' => $validated['max_score'] ?? $exam->max_score,
             'max_attempts' => array_key_exists('max_attempts', $validated)
                 ? ($validated['max_attempts'] === null ? null : (int) $validated['max_attempts'])
                 : $exam->max_attempts,
         ];
+        if (isset($validated['status'])) {
+            $updateData['status'] = $validated['status'];
+        }
         if ($newCourseId) {
             $updateData['course_id'] = $newCourseId;
         } elseif (array_key_exists('course_id', $validated) && $validated['course_id'] === null) {

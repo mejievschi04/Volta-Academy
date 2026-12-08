@@ -95,6 +95,7 @@ Route::post('/auth/invitations/{token}/accept', [RegistrationInvitationControlle
 Route::post('/auth/login', [\App\Http\Controllers\Api\AuthController::class, 'login'])->middleware('throttle:15,1'); // 15 attempts per minute
 Route::post('/auth/logout', [\App\Http\Controllers\Api\AuthController::class, 'logout'])->middleware(['auth:sanctum', 'account.active']);
 Route::get('/auth/me', [\App\Http\Controllers\Api\AuthController::class, 'me'])->middleware(['auth:sanctum', 'account.active']);
+Route::post('/auth/feedback-prompt/complete', [\App\Http\Controllers\Api\AuthController::class, 'completeFeedbackPrompt'])->middleware(['auth:sanctum', 'account.active']);
 Route::post('/auth/change-password', [\App\Http\Controllers\Api\AuthController::class, 'changePassword'])->middleware(['auth:sanctum', 'account.active', 'throttle:60,1']);
 
 // Mesagerie: limită dedicată — GET (polling) separat de POST/PATCH ca să nu dea 429 la trimiteri + polling simultan.

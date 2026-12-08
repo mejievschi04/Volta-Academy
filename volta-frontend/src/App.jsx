@@ -16,6 +16,7 @@ import { isVoltEnabled } from './utils/voltAvailability';
 import AdminTopNavControls from './components/admin/AdminTopNavControls';
 import AdminViewSwitcher from './components/admin/AdminViewSwitcher';
 import StudentTopNavNotifications from './components/student/StudentTopNavNotifications';
+import StudentFeedback from './components/student/StudentFeedback';
 import UserPullRefresh from './components/student/UserPullRefresh';
 import { PageRefreshProvider } from './contexts/PageRefreshContext';
 import AdminStylesLoader from './components/AdminStylesLoader';
@@ -1338,6 +1339,9 @@ function AuthenticatedLayout({ children, authContext }) {
 					)}
 
 					<UserPullRefresh />
+					{showUserLayout && user?.actualRole === 'student' && !user.must_change_password && user.feedback_prompt_completed === false && (
+						<StudentFeedback key={user.id} required onComplete={authContext.completeFeedbackPrompt} />
+					)}
 					<div className="va-shell-main va-shell-main-topnav">
 						<main className="va-main">{children}</main>
 					</div>

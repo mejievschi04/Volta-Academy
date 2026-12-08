@@ -92,6 +92,7 @@ class AuthController extends Controller
                     'level' => $user->level ?? 1,
                     'points' => $user->points ?? 0,
                     'must_change_password' => (bool)$mustChangePassword,
+                    'feedback_prompt_completed' => $user->feedback_prompt_completed_at !== null,
                 ],
             ];
 
@@ -183,6 +184,7 @@ class AuthController extends Controller
                     'level' => $user->level ?? 1,
                     'points' => $user->points ?? 0,
                     'must_change_password' => (bool)($user->must_change_password ?? false),
+                    'feedback_prompt_completed' => $user->feedback_prompt_completed_at !== null,
                 ],
             ]);
         } catch (\Exception $e) {
@@ -193,6 +195,15 @@ class AuthController extends Controller
                 'error' => 'Eroare la verificarea autentificării.' . (config('app.debug') ? ' ' . $e->getMessage() : '')
             ], 500);
         }
+    }
+
+    public function completeFeedbackPrompt(Request $request)
+    {
+        User::whereKey($request->user()->id)
+            ->whereNull('feedback_prompt_completed_at')
+            ->update(['feedback_prompt_completed_at' => now()]);
+
+        return response()->noContent();
     }
 
     public function changePassword(Request $request)
@@ -251,6 +262,7 @@ class AuthController extends Controller
                 'level' => $user->level,
                 'points' => $user->points,
                 'must_change_password' => false,
+                'feedback_prompt_completed' => $user->feedback_prompt_completed_at !== null,
             ],
         ]);
     }

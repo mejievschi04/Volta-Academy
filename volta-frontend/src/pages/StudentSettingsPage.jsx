@@ -6,6 +6,7 @@ import {
 	PaintBrush,
 	ShieldCheck,
 } from '@phosphor-icons/react';
+import StudentFeedback from '../components/student/StudentFeedback';
 import ThemePreferenceControl from '../components/ThemePreferenceControl';
 import { profileService } from '../services/api';
 import { useAuth } from '../contexts/AuthContextShared.js';
@@ -125,6 +126,7 @@ const StudentSettingsPage = () => {
 							<ThemePreferenceControl className="student-settings-theme-control" />
 						</div>
 					</section>
+					<StudentFeedback />
 				</div>
 
 				<section

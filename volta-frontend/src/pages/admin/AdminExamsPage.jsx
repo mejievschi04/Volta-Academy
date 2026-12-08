@@ -96,7 +96,8 @@ export default function AdminExamsPage() {
   const { canMutateInAdminArea } = useAuth();
   const [viewMode, setViewMode] = useState('list');
   const [activeSection, setActiveSection] = useState(DEFAULT_EXAM_SECTION);
-  const [published, setPublished] = useState(false);
+  const [examStatus, setExamStatus] = useState('draft');
+  const published = examStatus === 'published';
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -249,7 +250,7 @@ export default function AdminExamsPage() {
       setExamSettings({ ...DEFAULT_SETTINGS, title, description: createDescription.trim() });
       setExamAccess({ mode: 'teams', teamIds: [], excludedStudentIds: [], selectedStudents: [] });
       setSelectedQuestionItems([]);
-      setPublished(false); setShowCreateModal(false); setViewMode('create'); setActiveSection(DEFAULT_EXAM_SECTION);
+      setExamStatus(createdExam?.status || 'draft'); setShowCreateModal(false); setViewMode('create'); setActiveSection(DEFAULT_EXAM_SECTION);
     } catch (e) {
       console.error('Failed to create exam:', e);
       setCreateError(e?.response?.data?.message || 'Nu s-a putut crea examenul.');
@@ -332,7 +333,7 @@ export default function AdminExamsPage() {
     });
     setSelectedQuestionItems([]);
     setManualReviewState({ reviewMode: item?.settings?.manual_review ? (item?.settings?.manual_review_mode || 'after_complete') : '' });
-    setPublished(String(item?.status || 'draft').toLowerCase() === 'published');
+    setExamStatus(String(item?.status || 'draft').toLowerCase());
     setSaveState({ loading: false, message: '', type: '' });
     setViewMode('create');
     setActiveSection(
@@ -397,9 +398,7 @@ export default function AdminExamsPage() {
     return () => { cancelled = true; };
   }, [viewMode]);
 
-  const handleSaveExam = async (options = {}) => {
-    const forcedPublished = Object.prototype.hasOwnProperty.call(options, 'published') ? Boolean(options.published) : null;
-    const effectivePublished = forcedPublished === null ? published : forcedPublished;
+  const handleSaveExam = async ({ status } = {}) => {
     const title = (examSettings.title || activeExamDraft.title || '').trim();
     if (!title) { setSaveState({ loading: false, message: 'Titlul examenului este obligatoriu.', type: 'error' }); return false; }
     setSaveState({ loading: true, message: '', type: '' });
@@ -418,8 +417,6 @@ export default function AdminExamsPage() {
           return Number.isFinite(minutes) && minutes > 0 ? Math.min(300, Math.round(minutes)) : null;
         })(),
         passing_score: Number(examSettings.passingScore || 0),
-        is_required: Boolean(effectivePublished),
-        status: effectivePublished ? 'published' : 'draft',
         settings: {
           shuffle_questions: Boolean(examSettings.shuffleQuestions), shuffle_answers: Boolean(examSettings.shuffleAnswers), manual_review: Boolean(examSettings.manualReview),
           show_feedback_instant: Boolean(examSettings.showFeedbackInstant), show_correct_answers: Boolean(examSettings.showCorrectAnswers),
@@ -445,6 +442,10 @@ export default function AdminExamsPage() {
           ? { mode: 'random', count: Number(examSettings.questionCount || 0), question_ids: examSettings.selectedQuestionIds, include_starred: examSettings.includeStarred !== false }
           : { mode: 'random', count: Number(examSettings.questionCount || 0), folder_ids: examSettings.selectedFolderIds, include_starred: examSettings.includeStarred !== false },
       };
+      if (status) {
+        payload.status = status;
+        payload.is_required = status === 'published';
+      }
       if (activeExamDraft.id) {
         const response = await adminService.updateExam(activeExamDraft.id, payload);
         const updatedExam = response?.exam || response;
@@ -460,6 +461,7 @@ export default function AdminExamsPage() {
           },
         };
         setItems((prev) => prev.map((item) => (item.id === normalizedUpdatedExam.id ? { ...item, ...normalizedUpdatedExam } : item)));
+        setExamStatus(updatedExam.status);
       } else {
         const response = await adminService.createExam(payload);
         const createdExam = response?.exam || response;
@@ -476,9 +478,12 @@ export default function AdminExamsPage() {
         };
         setItems((prev) => [normalizedCreatedExam, ...prev]);
         setActiveExamDraft((prev) => ({ ...prev, id: createdExam?.id || prev.id, title }));
+        setExamStatus(createdExam.status);
       }
-      setPublished(effectivePublished);
-      setSaveState({ loading: false, message: forcedPublished === null ? 'Examen salvat cu succes.' : effectivePublished ? 'Examen publicat cu succes.' : 'Examen retras in draft.', type: 'success' });
+      const message = status === 'published'
+        ? 'Examen publicat cu succes.'
+        : status === 'draft' ? 'Examen retras in draft.' : 'Examen salvat cu succes.';
+      setSaveState({ loading: false, message, type: 'success' });
       return true;
     } catch (e) {
       console.error('Failed to save exam:', e);
@@ -488,8 +493,12 @@ export default function AdminExamsPage() {
   };
 
   const handleTogglePublishedNow = async () => {
-    const nextPublished = !published; setPublished(nextPublished); setPublishToggleLoading(true);
-    try { const ok = await handleSaveExam({ published: nextPublished }); if (!ok) setPublished(!nextPublished); } finally { setPublishToggleLoading(false); }
+    setPublishToggleLoading(true);
+    try {
+      await handleSaveExam({ status: published ? 'draft' : 'published' });
+    } finally {
+      setPublishToggleLoading(false);
+    }
   };
   const handleOpenPreview = async () => {
     if (!activeExamDraft.id) { toastError('Salvează examenul înainte de previzualizare.'); return; }
@@ -1249,6 +1258,7 @@ export default function AdminExamsPage() {
           <div className="admin-exams-builder-actions">
             <PublishSwitch
               published={published}
+              draftLabel={examStatus === 'archived' ? 'Arhivat' : 'Ciornă'}
               disabled={publishToggleLoading || saveState.loading}
               onToggle={handleTogglePublishedNow}
             />
@@ -1315,7 +1325,7 @@ export default function AdminExamsPage() {
                 </div>
                 <div className="admin-exams-builder-summary-card">
                   <span>Status</span>
-                  <strong>{published ? 'Publicat' : 'Ciornă'}</strong>
+                  <strong>{examStatusLabelRo(examStatus)}</strong>
                 </div>
                 <div className="admin-exams-builder-summary-card">
                   <span>Întrebări</span>
