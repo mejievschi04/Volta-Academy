@@ -541,6 +541,7 @@ export default function AdminExamsPage() {
         setSelectedQuestionItems(rows.map((question) => ({
           id: Number(question.id),
           content: question.content || '',
+          explanation: question.explanation || '',
           type: question.type,
           origin: question.question_bank?.title || question.test?.title || 'Selectată',
           is_starred: Boolean(question.is_starred),
@@ -571,6 +572,7 @@ export default function AdminExamsPage() {
       return [...prev, {
         id,
         content: question.content || question.question_text || '',
+        explanation: question.explanation || '',
         type: question.type,
         origin,
         is_starred: Boolean(question.is_starred),
@@ -584,6 +586,7 @@ export default function AdminExamsPage() {
       .map((question) => ({
         id: Number(question?.id),
         content: question.content || question.question_text || '',
+        explanation: question.explanation || '',
         type: question.type,
         origin,
         is_starred: Boolean(question.is_starred),

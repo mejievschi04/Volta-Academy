@@ -234,6 +234,7 @@ export default function ExamContentPicker({
       });
       onPatchSelectedQuestion?.(editorQuestion.id, {
         content: editorQuestion.content,
+        explanation: editorQuestion.explanation || '',
         type: editorQuestion.type,
       });
       success('Întrebarea a fost salvată. Salvează selecția ca să intre în examen.');
@@ -614,6 +615,9 @@ export default function ExamContentPicker({
                       )}
                       <button type="button" className="exam-picker-tray-open" title={stripHtml(item.content) || `Întrebarea ${item.id}`} onClick={() => openSelectedQuestion(item)}>
                         <strong>{stripHtml(item.content) || `Întrebarea ${item.id}`}</strong>
+                        {stripHtml(item.explanation) ? (
+                          <span className="exam-picker-tray-source">{stripHtml(item.explanation)}</span>
+                        ) : null}
                         <small>{QUESTION_TYPE_LABELS[item.type] || item.type || 'Întrebare'} · {item.origin || 'Selectată'} · Editează</small>
                       </button>
                       {canMutate ? (

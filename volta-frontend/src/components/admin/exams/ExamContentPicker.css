@@ -660,6 +660,7 @@
 }
 
 .exam-picker-tray-open strong,
+.exam-picker-tray-open .exam-picker-tray-source,
 .exam-picker-tray-open small {
 	overflow: hidden;
 	display: -webkit-box;
@@ -670,6 +671,12 @@
 
 .exam-picker-tray-open small {
 	color: var(--text-secondary);
+}
+
+/* Sursa întrebării, ca în lista de întrebări din builderul de test */
+.exam-picker-tray-open .exam-picker-tray-source {
+	color: var(--text-secondary);
+	font-size: 0.8125rem;
 }
 
 .exam-picker-tray-list .lms-btn-secondary {
