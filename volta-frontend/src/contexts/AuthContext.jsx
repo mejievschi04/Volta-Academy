@@ -109,6 +109,22 @@ export const AuthProvider = ({ children }) => {
 		};
 	}, [checkAuth]);
 
+	// Feedbackul obligatoriu: dacă studentul a răspuns din alt tab sau de pe alt dispozitiv,
+	// tabul acesta ar ține fereastra deschisă cu starea veche. Reverificăm când revine în prim-plan.
+	const feedbackPending = (rawUser?.role ?? 'student') === 'student' && rawUser?.feedback_prompt_completed === false;
+	useEffect(() => {
+		if (!feedbackPending) return undefined;
+		const recheck = () => {
+			if (document.visibilityState === 'visible') checkAuth();
+		};
+		document.addEventListener('visibilitychange', recheck);
+		window.addEventListener('pageshow', recheck);
+		return () => {
+			document.removeEventListener('visibilitychange', recheck);
+			window.removeEventListener('pageshow', recheck);
+		};
+	}, [feedbackPending, checkAuth]);
+
 	// sesiune expirată (401 pe orice cerere): golim utilizatorul, iar rutele protejate duc la /login
 	useEffect(() => {
 		const onExpired = () => {
