@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventQuestion;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -145,7 +146,7 @@ class EventController extends Controller
         }
 
         try {
-            $event = DB::transaction(function () use ($id, $user) {
+            [$event, $enrolledCount] = DB::transaction(function () use ($id, $user) {
                 $event = Event::where(function ($q) {
                     $q->where('status', 'published')->orWhere('status', 'upcoming');
                 })->lockForUpdate()->findOrFail($id);
@@ -162,66 +163,25 @@ class EventController extends Controller
                     abort(400, 'Evenimentul s-a încheiat');
                 }
 
-                $existing = DB::table('event_user')
-                    ->where('event_id', $event->id)
-                    ->where('user_id', $user->id)
-                    ->first();
-
-                if ($existing && $existing->registered) {
-                    abort(400, 'Ești deja înscris la acest eveniment');
+                $block = $this->registrationBlockReason($event, $user);
+                if ($block) {
+                    abort(400, $block);
                 }
 
-                if ($event->access_type === 'course_included') {
-                    if (!$event->course_id) {
-                        abort(400, 'Evenimentul nu este asociat cu un curs');
-                    }
-                    if (SchemaCache::hasTable('course_user')) {
-                        $enrolled = DB::table('course_user')
-                            ->where('course_id', $event->course_id)
-                            ->where('user_id', $user->id)
-                            ->where(function ($q) {
-                                if (SchemaCache::hasColumn('course_user', 'enrolled')) {
-                                    $q->where('enrolled', true);
-                                } else {
-                                    $q->whereNotNull('course_id');
-                                }
-                            })
-                            ->exists();
-                        if (!$enrolled) {
-                            abort(400, 'Trebuie să fii înscris la cursul asociat pentru a participa la acest eveniment');
-                        }
-                    }
-                }
+                $this->storeRegistration($event, $user);
+                $enrolled = 1 + $this->enrollSameDayEvents($event, $user, $userTeamIds);
 
-                $registeredCount = (int) DB::table('event_user')
-                    ->where('event_id', $event->id)
-                    ->where('registered', true)
-                    ->count();
-                if ($event->max_capacity && $registeredCount >= (int) $event->max_capacity) {
-                    abort(400, 'Evenimentul este plin');
-                }
-
-                DB::table('event_user')->updateOrInsert(
-                    [
-                        'event_id' => $event->id,
-                        'user_id' => $user->id,
-                    ],
-                    [
-                        'registered' => true,
-                        'registered_at' => now(),
-                        'updated_at' => now(),
-                    ]
-                );
-
-                $event->updateKPIs();
-                return $event->fresh();
+                return [$event->fresh(), $enrolled];
             });
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
             return response()->json(['message' => $e->getMessage()], $e->getStatusCode());
         }
 
         return response()->json([
-            'message' => 'Te-ai înscris cu succes la eveniment',
+            'message' => $enrolledCount > 1
+                ? 'Te-ai înscris la evenimentele din această zi'
+                : 'Te-ai înscris cu succes la eveniment',
+            'enrolled_count' => $enrolledCount,
             'event' => $this->addUserEventData($event),
         ]);
     }
@@ -314,6 +274,110 @@ class EventController extends Controller
             'message' => 'Întrebarea a fost trimisă.',
             'id' => $question->id,
         ], 201);
+    }
+
+    /**
+     * Celelalte evenimente deschise din aceeași zi calendaristică (ora locală salvată pe eveniment).
+     * Un eveniment plin, încheiat sau din altă echipă rămâne neatinse.
+     */
+    private function enrollSameDayEvents(Event $event, $user, array $userTeamIds): int
+    {
+        $startRaw = (string) ($event->getRawOriginal('start_date') ?? $event->start_date);
+        $day = substr($startRaw, 0, 10);
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
+            return 0;
+        }
+        $nextDay = Carbon::createFromFormat('Y-m-d', $day)->addDay()->format('Y-m-d');
+
+        $others = Event::query()
+            ->where(function ($q) {
+                $q->where('status', 'published')->orWhere('status', 'upcoming');
+            })
+            ->where('id', '!=', $event->id)
+            ->where('start_date', '>=', $day.' 00:00:00')
+            ->where('start_date', '<', $nextDay.' 00:00:00')
+            ->lockForUpdate()
+            ->get();
+
+        if (SchemaCache::hasTable('event_team')) {
+            $others->load('teams:id');
+        }
+
+        $added = 0;
+        foreach ($others as $other) {
+            if (! $this->eventVisibleToUser($other, $user, $userTeamIds) || $other->is_completed) {
+                continue;
+            }
+            if ($this->registrationBlockReason($other, $user)) {
+                continue;
+            }
+            $this->storeRegistration($other, $user);
+            $added++;
+        }
+
+        return $added;
+    }
+
+    /** Motivul pentru care utilizatorul nu poate fi înscris, sau null dacă înscrierea e permisă. */
+    private function registrationBlockReason(Event $event, $user): ?string
+    {
+        $existing = DB::table('event_user')
+            ->where('event_id', $event->id)
+            ->where('user_id', $user->id)
+            ->first();
+        if ($existing && $existing->registered) {
+            return 'Ești deja înscris la acest eveniment';
+        }
+
+        if ($event->access_type === 'course_included') {
+            if (! $event->course_id) {
+                return 'Evenimentul nu este asociat cu un curs';
+            }
+            if (SchemaCache::hasTable('course_user') && ! $this->userIsEnrolledInCourse($user->id, $event->course_id)) {
+                return 'Trebuie să fii înscris la cursul asociat pentru a participa la acest eveniment';
+            }
+        }
+
+        $registeredCount = (int) DB::table('event_user')
+            ->where('event_id', $event->id)
+            ->where('registered', true)
+            ->count();
+        if ($event->max_capacity && $registeredCount >= (int) $event->max_capacity) {
+            return 'Evenimentul este plin';
+        }
+
+        return null;
+    }
+
+    private function userIsEnrolledInCourse(int $userId, int $courseId): bool
+    {
+        return DB::table('course_user')
+            ->where('course_id', $courseId)
+            ->where('user_id', $userId)
+            ->where(function ($q) {
+                if (SchemaCache::hasColumn('course_user', 'enrolled')) {
+                    $q->where('enrolled', true);
+                } else {
+                    $q->whereNotNull('course_id');
+                }
+            })
+            ->exists();
+    }
+
+    private function storeRegistration(Event $event, $user): void
+    {
+        DB::table('event_user')->updateOrInsert(
+            [
+                'event_id' => $event->id,
+                'user_id' => $user->id,
+            ],
+            [
+                'registered' => true,
+                'registered_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+        $event->updateKPIs();
     }
 
     /**

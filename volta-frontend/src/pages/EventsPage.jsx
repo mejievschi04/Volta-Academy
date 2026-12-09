@@ -87,9 +87,9 @@ const EventsPage = () => {
 	const handleRegister = async (eventId, e) => {
 		e.stopPropagation();
 		try {
-			await eventsService.register(eventId);
+			const result = await eventsService.register(eventId);
 			setRefreshKey((key) => key + 1);
-			showSuccess('Te-ai înscris cu succes la eveniment!');
+			showSuccess(result?.message || 'Te-ai înscris cu succes la eveniment!');
 		} catch (err) {
 			logger.error('Error registering:', err);
 			showError(err.response?.data?.message || 'Eroare la înscriere');

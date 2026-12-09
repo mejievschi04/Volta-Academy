@@ -155,4 +155,48 @@ class EventAudienceTest extends TestCase
 
         $this->actingAs($this->student, 'sanctum')->postJson("/api/events/{$event->id}/register")->assertOk();
     }
+
+    public function test_registering_also_enrolls_the_other_open_event_on_the_same_day(): void
+    {
+        $morning = $this->event('Dimineața', null, 2);
+        $afternoon = $this->event('După-amiaza', null, 2);
+        $otherDay = $this->event('Altă zi', null, 5);
+        $hidden = $this->event('Altă echipă', $this->otherTeam, 2);
+        $full = $this->event('Plin', null, 2);
+        $full->update(['max_capacity' => 1]);
+        $other = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        DB::table('event_user')->insert([
+            'event_id' => $full->id,
+            'user_id' => $other->id,
+            'registered' => true,
+            'registered_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->student, 'sanctum')
+            ->postJson("/api/events/{$morning->id}/register")
+            ->assertOk()
+            ->assertJsonPath('enrolled_count', 2);
+
+        foreach ([$morning, $afternoon] as $event) {
+            $this->assertDatabaseHas('event_user', [
+                'event_id' => $event->id,
+                'user_id' => $this->student->id,
+                'registered' => true,
+            ]);
+        }
+        $this->assertDatabaseMissing('event_user', [
+            'event_id' => $otherDay->id,
+            'user_id' => $this->student->id,
+        ]);
+        $this->assertDatabaseMissing('event_user', [
+            'event_id' => $hidden->id,
+            'user_id' => $this->student->id,
+        ]);
+        $this->assertDatabaseMissing('event_user', [
+            'event_id' => $full->id,
+            'user_id' => $this->student->id,
+        ]);
+    }
 }
