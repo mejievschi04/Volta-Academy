@@ -346,6 +346,9 @@ Route::middleware([
     Route::delete('/events/{id}', [EventAdminController::class, 'destroy']);
     Route::put('/events/{id}/participants/{userId}/attendance', [EventAdminController::class, 'updateParticipantAttendance']);
     Route::get('/events/{id}/questions', [EventAdminController::class, 'questions'])->whereNumber('id');
+    Route::get('/events/{id}/participants/candidates', [EventAdminController::class, 'participantCandidates'])->whereNumber('id');
+    Route::post('/events/{id}/participants', [EventAdminController::class, 'addParticipant'])->whereNumber('id');
+    Route::delete('/events/{id}/participants/{userId}', [EventAdminController::class, 'removeParticipant'])->whereNumber(['id', 'userId']);
     
     // Teams Management
     Route::get('/teams', [TeamAdminController::class, 'index']);

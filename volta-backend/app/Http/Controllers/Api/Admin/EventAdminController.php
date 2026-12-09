@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Event;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Support\SchemaCache;
@@ -371,6 +372,111 @@ class EventAdminController extends Controller
 
         return response()->json([
             'message' => $attended ? 'Prezență marcată' : 'Prezență eliminată',
+            'registrations_count' => $event->registrations_count,
+            'attendance_count' => $event->attendance_count,
+            'registered_users' => $event->registeredUsers,
+        ]);
+    }
+
+    /**
+     * Cursanții pe care adminul îi poate pune manual în listă (cei neînscriși încă).
+     */
+    public function participantCandidates(Request $request, $id)
+    {
+        $event = Event::findOrFail($id);
+        $this->ensureCanManageEvent($event);
+
+        $search = trim((string) $request->query('search', ''));
+        if ($search === '') {
+            return response()->json([]);
+        }
+
+        $registeredIds = DB::table('event_user')
+            ->where('event_id', $event->id)
+            ->where('registered', true)
+            ->pluck('user_id');
+
+        $users = User::query()
+            ->where(fn ($q) => $q->where('role', 'student')->orWhereNull('role'))
+            ->where(fn ($q) => $q->where('status', 'active')->orWhereNull('status'))
+            ->whereNotIn('id', $registeredIds)
+            ->whereDirectorySearch($search)
+            ->orderBy('name')
+            ->limit(20)
+            ->get(['id', 'name', 'email']);
+
+        return response()->json($users);
+    }
+
+    /**
+     * Adminul pune un cursant în lista înscrișilor, fără ca acesta să se înscrie singur.
+     * Merge și după eveniment (ca să i se poată marca prezența) și peste locurile maxime.
+     */
+    public function addParticipant(Request $request, $id)
+    {
+        $event = Event::findOrFail($id);
+        $this->ensureCanManageEvent($event);
+
+        $validated = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $user = User::findOrFail($validated['user_id']);
+        if (($user->role ?? 'student') !== 'student') {
+            return response()->json(['message' => 'Doar cursanții pot fi adăugați la eveniment'], 422);
+        }
+
+        $alreadyRegistered = DB::table('event_user')
+            ->where('event_id', $event->id)
+            ->where('user_id', $user->id)
+            ->where('registered', true)
+            ->exists();
+        if ($alreadyRegistered) {
+            return response()->json(['message' => 'Cursantul este deja în listă'], 422);
+        }
+
+        DB::table('event_user')->updateOrInsert(
+            ['event_id' => $event->id, 'user_id' => $user->id],
+            ['registered' => true, 'registered_at' => now(), 'updated_at' => now()]
+        );
+
+        return $this->participantsResponse($event, 'Cursant adăugat în listă');
+    }
+
+    /**
+     * Adminul scoate un cursant din lista înscrișilor (ca anularea înscrierii făcută de cursant).
+     */
+    public function removeParticipant($id, $userId)
+    {
+        $event = Event::findOrFail($id);
+        $this->ensureCanManageEvent($event);
+
+        $updated = DB::table('event_user')
+            ->where('event_id', $event->id)
+            ->where('user_id', $userId)
+            ->where('registered', true)
+            ->update([
+                'registered' => false,
+                'registered_at' => null,
+                'attended' => false,
+                'attended_at' => null,
+                'updated_at' => now(),
+            ]);
+        if (! $updated) {
+            return response()->json(['message' => 'Utilizatorul nu este înscris la acest eveniment'], 404);
+        }
+
+        return $this->participantsResponse($event, 'Cursant scos din listă');
+    }
+
+    private function participantsResponse(Event $event, string $message)
+    {
+        $event->updateKPIs();
+        $event->refresh();
+        $event->load(['registeredUsers']);
+
+        return response()->json([
+            'message' => $message,
             'registrations_count' => $event->registrations_count,
             'attendance_count' => $event->attendance_count,
             'registered_users' => $event->registeredUsers,

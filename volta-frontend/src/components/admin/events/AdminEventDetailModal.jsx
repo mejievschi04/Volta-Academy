@@ -228,7 +228,7 @@ const AdminEventDetailModal = ({ open, eventId, onClose, onEdit, readOnly = fals
 									</button>
 									{!readOnly ? (
 										<p className="aev-detail-participants-hint">
-											În listă bifezi prezența pentru fiecare participant.
+											În listă bifezi prezența și poți adăuga manual cursanți.
 										</p>
 									) : null}
 								</div>

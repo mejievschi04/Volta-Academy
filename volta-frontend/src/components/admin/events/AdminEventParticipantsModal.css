@@ -71,7 +71,7 @@
 
 .aev-participants-row {
 	display: grid;
-	grid-template-columns: 1fr auto;
+	grid-template-columns: 1fr auto auto;
 	gap: var(--space-3);
 	align-items: center;
 	padding: var(--space-3);
@@ -141,4 +141,97 @@
 	justify-content: flex-end;
 	padding: var(--space-4);
 	border-top: 1px solid var(--border-primary);
+}
+
+/* Adăugare manuală în listă */
+.aev-participants-add {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	margin: 0 0 var(--space-4);
+	padding-bottom: var(--space-4);
+	border-bottom: 1px solid var(--border-primary);
+}
+
+.aev-participants-add-label {
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight-semibold);
+	color: var(--text-primary);
+}
+
+.aev-participants-search {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+
+.aev-participants-search svg {
+	position: absolute;
+	left: var(--space-3);
+	color: var(--text-tertiary);
+	pointer-events: none;
+}
+
+.aev-participants-search input {
+	width: 100%;
+	padding-left: calc(var(--space-3) + 22px);
+}
+
+.aev-participants-add-status {
+	margin: 0;
+	font-size: var(--font-size-sm);
+	color: var(--text-secondary);
+}
+
+.aev-participants-candidates {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	max-height: 220px;
+	overflow-y: auto;
+}
+
+.aev-participants-candidate {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: var(--space-3);
+	align-items: center;
+	padding: var(--space-2) var(--space-3);
+	border: 1px dashed var(--border-primary);
+	border-radius: var(--radius-md);
+}
+
+.aev-participants-candidate .lms-btn-sm {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+}
+
+.aev-participants-remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--text-tertiary);
+	cursor: pointer;
+}
+
+.aev-participants-remove:hover:not(:disabled),
+.aev-participants-remove:focus-visible {
+	color: var(--color-error);
+	border-color: var(--border-primary);
+}
+
+.aev-participants-remove:disabled {
+	opacity: 0.5;
+	cursor: default;
 }

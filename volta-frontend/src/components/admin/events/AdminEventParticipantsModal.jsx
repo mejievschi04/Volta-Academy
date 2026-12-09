@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { X } from '@phosphor-icons/react';
+import { MagnifyingGlass, Plus, X } from '@phosphor-icons/react';
 import { createPortal } from 'react-dom';
 import { adminService } from '../../../services/api';
 
@@ -10,6 +10,7 @@ import './AdminEventParticipantsModal.css';
 
 /**
  * Modal unic: lista înscrișilor + bifă prezență (admin).
+ * Adminul poate și pune manual cursanți în listă sau îi poate scoate.
  */
 const AdminEventParticipantsModal = ({
 	open,
@@ -20,11 +21,15 @@ const AdminEventParticipantsModal = ({
 	readOnly = false,
 	inline = false,
 }) => {
-	const { error: showError } = useToast();
+	const { error: showError, success: showSuccess } = useToast();
 	const [event, setEvent] = useState(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState(null);
 	const [savingUserId, setSavingUserId] = useState(null);
+	const [search, setSearch] = useState('');
+	const [candidates, setCandidates] = useState([]);
+	const [searching, setSearching] = useState(false);
+	const [addingUserId, setAddingUserId] = useState(null);
 	const bodyRef = useRef(null);
 	useScrollResetOnOpen(open, bodyRef);
 
@@ -54,8 +59,85 @@ const AdminEventParticipantsModal = ({
 			setEvent(null);
 			setError(null);
 			setSavingUserId(null);
+			setSearch('');
+			setCandidates([]);
+			setAddingUserId(null);
 		}
 	}, [open]);
+
+	// Căutarea cursanților de adăugat: pornește după o scurtă pauză în tastare.
+	const query = search.trim();
+	useEffect(() => {
+		if (!open || readOnly || !eventId || query.length < 2) {
+			setCandidates([]);
+			setSearching(false);
+			return undefined;
+		}
+		let cancelled = false;
+		setSearching(true);
+		const timer = setTimeout(async () => {
+			try {
+				const rows = await adminService.searchEventParticipantCandidates(eventId, query);
+				if (!cancelled) setCandidates(rows);
+			} catch (e) {
+				console.error(e);
+				if (!cancelled) setCandidates([]);
+			} finally {
+				if (!cancelled) setSearching(false);
+			}
+		}, 300);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	}, [open, readOnly, eventId, query]);
+
+	const applyParticipants = (data) => {
+		const users = data.registered_users ?? pickRegisteredUsers(data);
+		setEvent((prev) => ({
+			...(prev || {}),
+			registrations_count: data.registrations_count ?? prev?.registrations_count,
+			attendance_count: data.attendance_count ?? prev?.attendance_count,
+			registeredUsers: users,
+			registered_users: users,
+		}));
+		onUpdated?.({
+			registrations_count: data.registrations_count,
+			attendance_count: data.attendance_count,
+			registered_users: users,
+		});
+	};
+
+	const handleAdd = async (candidate) => {
+		if (readOnly || addingUserId != null || savingUserId != null) return;
+		setAddingUserId(candidate.id);
+		try {
+			const data = await adminService.addEventParticipant(eventId, candidate.id);
+			applyParticipants(data);
+			setCandidates((prev) => prev.filter((u) => u.id !== candidate.id));
+			showSuccess(`${candidate.name} a fost adăugat în listă`);
+		} catch (e) {
+			console.error(e);
+			showError(e.response?.data?.message || 'Nu s-a putut adăuga cursantul');
+		} finally {
+			setAddingUserId(null);
+		}
+	};
+
+	const handleRemove = async (user) => {
+		if (readOnly || savingUserId != null || addingUserId != null) return;
+		setSavingUserId(user.id);
+		try {
+			const data = await adminService.removeEventParticipant(eventId, user.id);
+			applyParticipants(data);
+		} catch (e) {
+			console.error(e);
+			showError(e.response?.data?.message || 'Nu s-a putut scoate cursantul din listă');
+			await loadEvent();
+		} finally {
+			setSavingUserId(null);
+		}
+	};
 
 	const handleAttendanceToggle = async (user, checked) => {
 		if (readOnly || savingUserId != null) return;
@@ -91,19 +173,7 @@ const AdminEventParticipantsModal = ({
 
 		try {
 			const data = await adminService.setEventParticipantAttendance(eventId, user.id, checked);
-			const users = data.registered_users ?? pickRegisteredUsers(data);
-			setEvent((prev) => ({
-				...(prev || {}),
-				registrations_count: data.registrations_count ?? prev?.registrations_count,
-				attendance_count: data.attendance_count ?? prev?.attendance_count,
-				registeredUsers: users,
-				registered_users: users,
-			}));
-			onUpdated?.({
-				registrations_count: data.registrations_count,
-				attendance_count: data.attendance_count,
-				registered_users: users,
-			});
+			applyParticipants(data);
 		} catch (e) {
 			console.error(e);
 			showError(e.response?.data?.message || 'Nu s-a putut actualiza prezența');
@@ -160,6 +230,52 @@ const AdminEventParticipantsModal = ({
 								<strong>{attendanceCount}</strong>
 								{readOnly ? ' (doar vizualizare)' : ''}.
 							</p>
+							{!readOnly && (
+								<div className="aev-participants-add">
+									<label className="aev-participants-add-label" htmlFor="aev-participants-search">
+										Adaugă cursant în listă
+									</label>
+									<div className="aev-participants-search">
+										<MagnifyingGlass size={16} aria-hidden="true" />
+										<input
+											id="aev-participants-search"
+											type="search"
+											className="admin-form-input"
+											placeholder="Caută după nume sau email"
+											value={search}
+											onChange={(e) => setSearch(e.target.value)}
+											autoComplete="off"
+										/>
+									</div>
+									{query.length >= 2 && (
+										searching && candidates.length === 0 ? (
+											<p className="aev-participants-add-status">Se caută...</p>
+										) : candidates.length === 0 ? (
+											<p className="aev-participants-add-status">Niciun cursant neînscris găsit.</p>
+										) : (
+											<ul className="aev-participants-candidates">
+												{candidates.map((c) => (
+													<li key={c.id} className="aev-participants-candidate">
+														<div className="aev-participants-user">
+															<span className="aev-participants-name">{c.name}</span>
+															<span className="aev-participants-email">{c.email}</span>
+														</div>
+														<button
+															type="button"
+															className="lms-btn-secondary lms-btn-sm"
+															onClick={() => handleAdd(c)}
+															disabled={addingUserId != null || savingUserId != null}
+														>
+															<Plus size={14} weight="bold" aria-hidden="true" />
+															{addingUserId === c.id ? 'Se adaugă...' : 'Adaugă'}
+														</button>
+													</li>
+												))}
+											</ul>
+										)
+									)}
+								</div>
+							)}
 							{registered.length === 0 ? (
 								<p className="aev-participants-empty">Nicio înscriere încă.</p>
 							) : (
@@ -190,6 +306,18 @@ const AdminEventParticipantsModal = ({
 													/>
 													<span className="aev-participants-check-label">Prezență</span>
 												</label>
+												{!readOnly && (
+													<button
+														type="button"
+														className="aev-participants-remove"
+														onClick={() => handleRemove(u)}
+														disabled={busy || savingUserId != null || addingUserId != null}
+														title="Scoate din listă"
+														aria-label={`Scoate pe ${u.name} din listă`}
+													>
+														<X size={14} weight="bold" aria-hidden="true" />
+													</button>
+												)}
 											</li>
 										);
 									})}

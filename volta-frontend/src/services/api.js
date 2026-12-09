@@ -1066,6 +1066,24 @@ export const adminService = {
   createTeam: async (teamData) => {
     const response = await api.post('/admin/teams', teamData);
     return response.data;
+  /** Cursanții neînscriși la eveniment, după nume sau email (pentru adăugarea manuală). */
+  searchEventParticipantCandidates: async (eventId, search) => {
+    const response = await api.get(`/admin/events/${eventId}/participants/candidates`, { params: { search } });
+    return Array.isArray(response.data) ? response.data : [];
+  },
+
+  addEventParticipant: async (eventId, userId) => {
+    await ensureApiCsrfCookie();
+    const response = await api.post(`/admin/events/${eventId}/participants`, { user_id: userId });
+    return response.data;
+  },
+
+  removeEventParticipant: async (eventId, userId) => {
+    await ensureApiCsrfCookie();
+    const response = await api.delete(`/admin/events/${eventId}/participants/${userId}`);
+    return response.data;
+  },
+
   },
   
   updateTeam: async (id, teamData) => {
