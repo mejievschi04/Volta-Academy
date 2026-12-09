@@ -340,15 +340,16 @@ Route::middleware([
     // Events Management
     Route::get('/events', [EventAdminController::class, 'index']);
     Route::get('/events/attendance-report', [EventAdminController::class, 'attendanceReport']);
+    Route::get('/reports/training', [\App\Http\Controllers\Api\Admin\TrainingReportAdminController::class, 'download']);
     Route::get('/events/{id}', [EventAdminController::class, 'show']);
     Route::post('/events', [EventAdminController::class, 'store']);
     Route::put('/events/{id}', [EventAdminController::class, 'update']);
     Route::delete('/events/{id}', [EventAdminController::class, 'destroy']);
     Route::put('/events/{id}/participants/{userId}/attendance', [EventAdminController::class, 'updateParticipantAttendance']);
-    Route::get('/events/{id}/questions', [EventAdminController::class, 'questions'])->whereNumber('id');
     Route::get('/events/{id}/participants/candidates', [EventAdminController::class, 'participantCandidates'])->whereNumber('id');
     Route::post('/events/{id}/participants', [EventAdminController::class, 'addParticipant'])->whereNumber('id');
     Route::delete('/events/{id}/participants/{userId}', [EventAdminController::class, 'removeParticipant'])->whereNumber(['id', 'userId']);
+    Route::get('/events/{id}/questions', [EventAdminController::class, 'questions'])->whereNumber('id');
     
     // Teams Management
     Route::get('/teams', [TeamAdminController::class, 'index']);

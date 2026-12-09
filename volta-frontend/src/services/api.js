@@ -1026,6 +1026,23 @@ export const adminService = {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
+  /** Raportul pe instruire al anului (.xlsx): o foaie pe echipă, cursurile grupate pe luni. */
+  downloadTrainingReport: async (year) => {
+    const response = await api.get('/admin/reports/training', {
+      params: { year },
+      responseType: 'blob',
+      timeout: 2 * 60_000,
+    });
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Raport_instruire_${year}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
   getEventQuestions: async (id) => {
     const response = await api.get(`/admin/events/${id}/questions`);
     return response.data;
@@ -1049,23 +1066,6 @@ export const adminService = {
     return response.data;
   },
   
-  setEventParticipantAttendance: async (eventId, userId, attended) => {
-    await ensureApiCsrfCookie();
-    const response = await api.put(`/admin/events/${eventId}/participants/${userId}/attendance`, {
-      attended,
-    });
-    return response.data;
-  },
-
-  // Teams
-  getTeams: async () => {
-    const response = await api.get('/admin/teams');
-    return response.data;
-  },
-  
-  createTeam: async (teamData) => {
-    const response = await api.post('/admin/teams', teamData);
-    return response.data;
   /** Cursanții neînscriși la eveniment, după nume sau email (pentru adăugarea manuală). */
   searchEventParticipantCandidates: async (eventId, search) => {
     const response = await api.get(`/admin/events/${eventId}/participants/candidates`, { params: { search } });
@@ -1084,6 +1084,23 @@ export const adminService = {
     return response.data;
   },
 
+  setEventParticipantAttendance: async (eventId, userId, attended) => {
+    await ensureApiCsrfCookie();
+    const response = await api.put(`/admin/events/${eventId}/participants/${userId}/attendance`, {
+      attended,
+    });
+    return response.data;
+  },
+
+  // Teams
+  getTeams: async () => {
+    const response = await api.get('/admin/teams');
+    return response.data;
+  },
+  
+  createTeam: async (teamData) => {
+    const response = await api.post('/admin/teams', teamData);
+    return response.data;
   },
   
   updateTeam: async (id, teamData) => {

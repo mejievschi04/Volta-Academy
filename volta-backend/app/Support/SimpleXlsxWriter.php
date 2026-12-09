@@ -6,8 +6,9 @@ use RuntimeException;
 use ZipArchive;
 
 /**
- * Generator .xlsx minimal cu celule colorate (o singură foaie), fără dependențe:
+ * Generator .xlsx minimal cu celule colorate, fără dependențe:
  * SheetJS din frontend nu scrie stiluri, iar rapoartele de prezență au nevoie de celule verzi.
+ * O instanță = o foaie; mai multe foi într-un fișier se scriu cu saveWorkbook().
  *
  * Stilurile sunt fixe (vezi STYLE_*); celulele se dau ca [valoare, stil].
  */
@@ -21,6 +22,10 @@ class SimpleXlsxWriter
     public const STYLE_MARKED = 5;
     public const STYLE_TOTAL = 6;
     public const STYLE_NOTE = 7;
+    public const STYLE_PERCENT = 8;
+    public const STYLE_STATUS = 9;
+    public const STYLE_PERCENT_PASSED = 10;
+    public const STYLE_STATUS_MISSING = 11;
 
     /** @var array<int, array<int, array{0: mixed, 1: int}>> rând (0-based) => coloană (0-based) => [valoare, stil] */
     private array $cells = [];
@@ -81,6 +86,30 @@ class SimpleXlsxWriter
 
     public function save(string $path): void
     {
+        self::saveWorkbook([$this], $path);
+    }
+
+    /**
+     * Scrie mai multe foi într-un singur fișier, în ordinea dată.
+     * Numele foilor trebuie să fie unice (Excel nu acceptă două la fel); duplicatele primesc „ (2)”.
+     *
+     * @param  list<self>  $sheets
+     */
+    public static function saveWorkbook(array $sheets, string $path): void
+    {
+        if (! $sheets) {
+            throw new RuntimeException('Fișierul Excel trebuie să aibă cel puțin o foaie.');
+        }
+
+        $names = [];
+        foreach ($sheets as $sheet) {
+            $name = $sheet->sheetName;
+            for ($n = 2; in_array(mb_strtolower($name), array_map('mb_strtolower', $names), true); $n++) {
+                $name = mb_substr($sheet->sheetName, 0, 31 - strlen(" ({$n})"))." ({$n})";
+            }
+            $names[] = $name;
+        }
+
         $zip = new ZipArchive();
         if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
             throw new RuntimeException('Nu s-a putut crea fișierul Excel.');
@@ -91,7 +120,7 @@ class SimpleXlsxWriter
             .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             .'<Default Extension="xml" ContentType="application/xml"/>'
             .'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-            .'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            .self::eachSheet($names, fn ($i) => '<Override PartName="/xl/worksheets/sheet'.$i.'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>')
             .'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
             .'</Types>');
         $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -100,16 +129,29 @@ class SimpleXlsxWriter
             .'</Relationships>');
         $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-            .'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            .self::eachSheet($names, fn ($i) => '<Relationship Id="rId'.$i.'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'.$i.'.xml"/>')
+            .'<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
             .'</Relationships>');
         $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            .'<sheets><sheet name="'.self::xml($this->sheetName).'" sheetId="1" r:id="rId1"/></sheets>'
+            .'<sheets>'.self::eachSheet($names, fn ($i, $name) => '<sheet name="'.self::xml($name).'" sheetId="'.$i.'" r:id="rId'.$i.'"/>').'</sheets>'
             .'</workbook>');
-        $zip->addFromString('xl/styles.xml', $this->stylesXml());
-        $zip->addFromString('xl/worksheets/sheet1.xml', $this->sheetXml());
+        $zip->addFromString('xl/styles.xml', self::stylesXml());
+        foreach ($sheets as $index => $sheet) {
+            $zip->addFromString('xl/worksheets/sheet'.($index + 1).'.xml', $sheet->sheetXml());
+        }
         $zip->close();
+    }
+
+    /** @param  list<string>  $names */
+    private static function eachSheet(array $names, callable $render): string
+    {
+        $xml = '';
+        foreach ($names as $index => $name) {
+            $xml .= $render($index + 1, $name);
+        }
+
+        return $xml;
     }
 
     private function sheetXml(): string
@@ -170,7 +212,7 @@ class SimpleXlsxWriter
         return $xml.'</worksheet>';
     }
 
-    private function stylesXml(): string
+    private static function stylesXml(): string
     {
         $thin = '<left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right>'
             .'<top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/>';
@@ -183,16 +225,17 @@ class SimpleXlsxWriter
             .'<font><b/><sz val="10"/><name val="Arial"/></font>'
             .'<font><i/><sz val="9"/><color rgb="FF666666"/><name val="Arial"/></font>'
             .'</fonts>'
-            .'<fills count="5">'
+            .'<fills count="6">'
             .'<fill><patternFill patternType="none"/></fill>'
             .'<fill><patternFill patternType="gray125"/></fill>'
             .'<fill><patternFill patternType="solid"><fgColor rgb="FFB6D7A8"/><bgColor indexed="64"/></patternFill></fill>'
             .'<fill><patternFill patternType="solid"><fgColor rgb="FFF3F3F3"/><bgColor indexed="64"/></patternFill></fill>'
             .'<fill><patternFill patternType="solid"><fgColor rgb="FFE6B8AF"/><bgColor indexed="64"/></patternFill></fill>'
+            .'<fill><patternFill patternType="solid"><fgColor rgb="FFD9EAD3"/><bgColor indexed="64"/></patternFill></fill>'
             .'</fills>'
             .'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'.$thin.'</border></borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="8">'
+            .'<cellXfs count="12">'
             // 0 implicit
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             // 1 titlu
@@ -209,6 +252,14 @@ class SimpleXlsxWriter
             .'<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             // 7 notă
             .'<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+            // 8 procent (nota la test): 0%, centrat
+            .'<xf numFmtId="9" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 9 status text (Atribuit, În proces…): centrat
+            .'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+            // 10 procent promovat: verde deschis
+            .'<xf numFmtId="9" fontId="0" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 11 status de urmărit (Nu a accesat): roșiatic
+            .'<xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
             .'</cellXfs>'
             .'</styleSheet>';
     }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminService } from '../../services/api';
+import { useToast } from '../../contexts/ToastContextShared.js';
 import TestStatisticsPanel from '../../components/admin/tests/TestStatisticsPanel';
 import TestResultsPanel from '../../components/admin/tests/TestResultsPanel';
 import { BackButton } from '../../components/ui/ActionButtons';
@@ -73,6 +74,21 @@ const formatLearningDuration = (totalSeconds) => {
 };
 
 const AdminStatisticsHubPage = () => {
+	const { error: showError } = useToast();
+	const currentYear = new Date().getFullYear();
+	const [trainingReportYear, setTrainingReportYear] = useState(currentYear);
+	const [trainingReportLoading, setTrainingReportLoading] = useState(false);
+	const downloadTrainingReport = async () => {
+		setTrainingReportLoading(true);
+		try {
+			await adminService.downloadTrainingReport(trainingReportYear);
+		} catch (err) {
+			console.error('Training report failed', err);
+			showError('Raportul pe instruire nu a putut fi descărcat.');
+		} finally {
+			setTrainingReportLoading(false);
+		}
+	};
 	const [active, setActive] = useState('student-progress');
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
@@ -1807,6 +1823,28 @@ const AdminStatisticsHubPage = () => {
 					<p className="admin-page-subtitle">
 						Rapoarte de progres, cursuri, teste și clasamente — aliniate la datele din platformă
 					</p>
+				</div>
+				<div className="admin-events-report">
+					<select
+						className="admin-events-report-year"
+						aria-label="Anul raportului pe instruire"
+						value={trainingReportYear}
+						onChange={(e) => setTrainingReportYear(Number(e.target.value))}
+						disabled={trainingReportLoading}
+					>
+						{[0, 1, 2, 3].map((back) => (
+							<option key={back} value={currentYear - back}>{currentYear - back}</option>
+						))}
+					</select>
+					<button
+						type="button"
+						className="lms-btn-secondary"
+						onClick={downloadTrainingReport}
+						disabled={trainingReportLoading}
+						title="Excel: o foaie pe echipă, cursurile grupate pe luni, cu nota sau statusul fiecărui angajat"
+					>
+						{trainingReportLoading ? 'Se generează…' : 'Raport pe instruire (.xlsx)'}
+					</button>
 				</div>
 			</header>
 
