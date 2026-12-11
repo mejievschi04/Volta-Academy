@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useId } from 'react';
+import { useT } from '../../contexts/LanguageContextShared.js';
 import Modal from './Modal';
 import { DeleteButton } from '../ui/ActionButtons';
 import './ConfirmModal.css';
@@ -26,6 +27,7 @@ function ConfirmModal({
 	variant = 'danger',
 	loading = false,
 }) {
+	const t = useT();
 	const cancelBtnRef = useRef(null);
 	const confirmBtnRef = useRef(null);
 	const titleId = useId();
@@ -77,18 +79,18 @@ function ConfirmModal({
 						className="lms-btn-secondary"
 						onClick={onClose}
 						disabled={loading}
-						aria-label={cancelLabel}
+						aria-label={t(cancelLabel)}
 					>
-						{cancelLabel}
+						{t(cancelLabel)}
 					</button>
 					{variant === 'danger' ? (
 						<DeleteButton
 							ref={confirmBtnRef}
 							onClick={handleConfirm}
 							disabled={loading}
-							aria-label={confirmLabel}
+							aria-label={t(confirmLabel)}
 						>
-							{loading ? 'Se procesează...' : confirmLabel}
+							{loading ? t('Se procesează...') : t(confirmLabel)}
 						</DeleteButton>
 					) : (
 						<button
@@ -97,9 +99,9 @@ function ConfirmModal({
 							className="lms-btn-primary"
 							onClick={handleConfirm}
 							disabled={loading}
-							aria-label={confirmLabel}
+							aria-label={t(confirmLabel)}
 						>
-							{loading ? 'Se procesează...' : confirmLabel}
+							{loading ? t('Se procesează...') : t(confirmLabel)}
 						</button>
 					)}
 				</div>

@@ -14,6 +14,7 @@ import {
 import { authService } from '../services/api';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 import logoShort from '../assets/Volta Logo 2@300x 1.png';
 
 const InviteRegisterPage = () => {
@@ -29,6 +30,7 @@ const InviteRegisterPage = () => {
 	const [error, setError] = useState('');
 	const [loading, setLoading] = useState(false);
 	const { checkAuth } = useAuth();
+	const t = useT();
 	const navigate = useNavigate();
 
 	useEffect(() => {
@@ -113,11 +115,11 @@ const InviteRegisterPage = () => {
 							<div className="modern-auth-logo">
 								<img src={logoShort} alt="Volta Academy" className="modern-auth-logo-img" />
 							</div>
-							<h1 className="modern-auth-title">Invitație invalidă</h1>
-							<p className="modern-auth-subtitle">{invitationError}</p>
+							<h1 className="modern-auth-title">{t('Invitație invalidă')}</h1>
+							<p className="modern-auth-subtitle">{t(invitationError)}</p>
 						</div>
 						<div className="modern-auth-footer">
-							<Link to="/login" className="modern-auth-link">Mergi la autentificare</Link>
+							<Link to="/login" className="modern-auth-link">{t('Mergi la autentificare')}</Link>
 						</div>
 					</div>
 				</div>
@@ -138,11 +140,11 @@ const InviteRegisterPage = () => {
 						<div className="modern-auth-logo">
 							<img src={logoShort} alt="Volta Academy" className="modern-auth-logo-img" />
 						</div>
-						<h1 className="modern-auth-title">{invitation.universal ? 'Creează cont' : 'Activează-ți contul'}</h1>
+						<h1 className="modern-auth-title">{invitation.universal ? t('Creează cont') : t('Activează-ți contul')}</h1>
 						<p className="modern-auth-subtitle">
 							{invitation.universal
-								? 'Completează datele ca să intri pe Volta Academy.'
-								: 'Ai fost invitat(ă) pe Volta Academy. Completează datele pentru a continua.'}
+								? t('Completează datele ca să intri pe Volta Academy.')
+								: t('Ai fost invitat(ă) pe Volta Academy. Completează datele pentru a continua.')}
 						</p>
 					</div>
 
@@ -150,7 +152,7 @@ const InviteRegisterPage = () => {
 						{error && (
 							<div className="modern-auth-error">
 								<WarningCircle size={20} weight="duotone" aria-hidden />
-								<span>{error}</span>
+								<span>{t(error)}</span>
 							</div>
 						)}
 
@@ -174,7 +176,7 @@ const InviteRegisterPage = () => {
 						</div>
 
 						<div className="modern-form-group">
-							<label htmlFor="name" className="modern-form-label">Nume complet</label>
+							<label htmlFor="name" className="modern-form-label">{t('Nume complet')}</label>
 							<div className="modern-form-input-wrapper">
 								<User className="modern-form-icon" size={20} weight="duotone" aria-hidden />
 								<input
@@ -191,7 +193,7 @@ const InviteRegisterPage = () => {
 						</div>
 
 						<div className="modern-form-group">
-							<label htmlFor="password" className="modern-form-label">Parolă</label>
+							<label htmlFor="password" className="modern-form-label">{t('Parolă')}</label>
 							<div className="modern-form-input-wrapper">
 								<Lock className="modern-form-icon" size={20} weight="duotone" aria-hidden />
 								<input
@@ -210,7 +212,7 @@ const InviteRegisterPage = () => {
 									type="button"
 									onClick={() => setShowPassword(!showPassword)}
 									className="modern-password-toggle"
-									aria-label={showPassword ? 'Ascunde parola' : 'Arată parola'}
+									aria-label={showPassword ? t('Ascunde parola') : t('Arată parola')}
 								>
 									{showPassword ? (
 										<EyeSlash size={20} weight="duotone" aria-hidden />
@@ -220,12 +222,12 @@ const InviteRegisterPage = () => {
 								</button>
 							</div>
 							<small className="modern-form-hint">
-								Minim 8 caractere, o literă mare, o literă mică și o cifră
+								{t('Minim 8 caractere, o literă mare, o literă mică și o cifră')}
 							</small>
 						</div>
 
 						<div className="modern-form-group">
-							<label htmlFor="password_confirmation" className="modern-form-label">Confirmă parola</label>
+							<label htmlFor="password_confirmation" className="modern-form-label">{t('Confirmă parola')}</label>
 							<div className="modern-form-input-wrapper">
 								<Lock className="modern-form-icon" size={20} weight="duotone" aria-hidden />
 								<input
@@ -246,11 +248,11 @@ const InviteRegisterPage = () => {
 							{loading ? (
 								<>
 									<CircleNotch className="modern-auth-spinner" size={20} weight="bold" aria-hidden />
-									<span>Se activează contul...</span>
+									<span>{t('Se activează contul...')}</span>
 								</>
 							) : (
 								<>
-									<span>Activează contul</span>
+									<span>{t('Activează contul')}</span>
 									<ArrowRight size={20} weight="bold" aria-hidden />
 								</>
 							)}
@@ -259,8 +261,8 @@ const InviteRegisterPage = () => {
 
 					<div className="modern-auth-footer">
 						<p className="modern-auth-footer-text">
-							Ai deja cont activ?{' '}
-							<Link to="/login" className="modern-auth-link">Autentifică-te</Link>
+							{t('Ai deja cont activ?')}{' '}
+							<Link to="/login" className="modern-auth-link">{t('Autentifică-te')}</Link>
 						</p>
 					</div>
 				</div>

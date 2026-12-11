@@ -4,11 +4,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { profileService } from '../services/api';
 import { GraduationCap, ArrowLeft } from '@phosphor-icons/react';
 import { useRegisterPageRefresh } from '../contexts/PageRefreshContext';
+import { useT } from '../contexts/LanguageContextShared.js';
 
 
 
 const CompletedCoursesPage = () => {
 	const navigate = useNavigate();
+	const t = useT();
 
 	const [coursesCompleted, setCoursesCompleted] = useState([]);
 	const [loading, setLoading] = useState(true);
@@ -36,7 +38,7 @@ const CompletedCoursesPage = () => {
 	if (loading) {
 		return (
 			<div className="admin-container">
-				<div className="lms-dashboard-loading">Se încarcă...</div>
+				<div className="lms-dashboard-loading">{t('Se încarcă...')}</div>
 			</div>
 		);
 	}
@@ -44,7 +46,7 @@ const CompletedCoursesPage = () => {
 	if (error) {
 		return (
 			<div className="admin-container">
-				<p style={{ color: 'red' }}>{error}</p>
+				<p style={{ color: 'red' }}>{t(error)}</p>
 			</div>
 		);
 	}
@@ -61,11 +63,13 @@ const CompletedCoursesPage = () => {
 						style={{ alignSelf: 'flex-start', width: 'auto', marginBottom: '1rem' }}
 					>
 						<ArrowLeft size={18} weight="bold" aria-hidden />
-						<span>Înapoi la Profil</span>
+						<span>{t('Înapoi la Profil')}</span>
 					</button>
-					<h1 className="admin-page-title">Cursuri finalizate</h1>
+					<h1 className="admin-page-title">{t('Cursuri finalizate')}</h1>
 					<p className="admin-page-subtitle">
-						{coursesCompleted.length} curs{coursesCompleted.length !== 1 ? 'uri' : ''} completat{coursesCompleted.length !== 1 ? 'e' : ''}
+						{coursesCompleted.length === 1
+							? t('{count} curs completat', { count: coursesCompleted.length })
+							: t('{count} cursuri completate', { count: coursesCompleted.length })}
 					</p>
 				</div>
 			</div>
@@ -78,7 +82,7 @@ const CompletedCoursesPage = () => {
 							<div className="va-completed-course-card-header">
 								<h3 className="va-completed-course-card-title">{course.title}</h3>
 								<div className="va-completed-course-card-badge">
-									✓ Completat
+									{t('✓ Completat')}
 								</div>
 							</div>
 							<p className="va-completed-course-card-description">{course.description}</p>
@@ -88,14 +92,14 @@ const CompletedCoursesPage = () => {
 									state={{ backTo: '/completed-courses' }}
 									className="lms-btn-secondary lms-btn-sm"
 								>
-									Revizualizează cursul
+									{t('Revizualizează cursul')}
 								</Link>
 							</div>
 						</div>
 					))
 				) : (
-					<EmptyState icon={<GraduationCap size={30} weight="bold" />} title="Nu ai finalizat niciun curs încă">
-						<Link to="/courses" className="lms-btn-primary">Explorează cursuri</Link>
+					<EmptyState icon={<GraduationCap size={30} weight="bold" />} title={t('Nu ai finalizat niciun curs încă')}>
+						<Link to="/courses" className="lms-btn-primary">{t('Explorează cursuri')}</Link>
 					</EmptyState>
 				)}
 			</div>

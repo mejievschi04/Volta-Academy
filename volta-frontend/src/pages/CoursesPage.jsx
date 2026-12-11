@@ -5,6 +5,7 @@ import { Books, MagnifyingGlass, Plus, WarningCircle, X } from '@phosphor-icons/
 import { courseMapsService, adminService, coursesService, profileService, dashboardService } from '../services/api';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 import { CourseShowcaseCard } from '../components/ui/course-showcase-card';
 import { COURSE_SHOWCASE_FALLBACK_IMAGE } from '../components/ui/course-showcase-cardShared.js';
 import CourseMapFolderTile from '../components/ui/CourseMapFolderTile';
@@ -44,6 +45,7 @@ function courseIsCompleted(course) {
 
 const CoursesPage = () => {
 	const navigate = useNavigate();
+	const t = useT();
 	const { user, loading: authLoading } = useAuth();
 	const isAdmin = user?.role === 'admin' || user?.role === 'instructor';
 	const isStudent = !isAdmin;
@@ -227,10 +229,10 @@ const CoursesPage = () => {
 		const progress = course.progress_percentage ?? course.progress ?? 0;
 		const subtitleParts = [];
 		if (course.short_description?.trim()) subtitleParts.push(String(course.short_description).trim());
-		if (status === 'failed') subtitleParts.push('Nepromovat');
-		else if (status === 'completed' || Number(progress) >= 100) subtitleParts.push('Finalizat');
-		else if (status === 'in_progress') subtitleParts.push(Number(progress) > 0 ? `Progres ${courseProgressLabel(progress)}` : courseProgressText(course, { status, progress }));
-		else subtitleParts.push('Neaccesat');
+		if (status === 'failed') subtitleParts.push(t('Nepromovat'));
+		else if (status === 'completed' || Number(progress) >= 100) subtitleParts.push(t('Finalizat'));
+		else if (status === 'in_progress') subtitleParts.push(Number(progress) > 0 ? t('Progres {progress}', { progress: courseProgressLabel(progress) }) : courseProgressText(course, { status, progress }));
+		else subtitleParts.push(t('Neaccesat'));
 		const subtitle = subtitleParts.join(' · ');
 		const ctaLabel = status === 'not_accessed'
 			? 'Începe cursul'
@@ -243,7 +245,7 @@ const CoursesPage = () => {
 				<CourseShowcaseCard
 					className="courses-page-map-tile-showcase"
 					imageUrl={imageUrl}
-					title={course.title || 'Curs'}
+					title={course.title || t('Curs')}
 					subtitle={subtitle}
 					deadlineLabel={courseDeadlineLabel(course)}
 					progress={status === 'in_progress' ? progress : status === 'completed' ? 100 : 0}
@@ -261,7 +263,7 @@ const CoursesPage = () => {
 			<div className="courses-page-modern">
 				<div className="courses-page-loading">
 					<div className="courses-page-spinner" />
-					<p>Se încarcă cursurile...</p>
+					<p>{t('Se încarcă cursurile...')}</p>
 				</div>
 			</div>
 		);
@@ -274,13 +276,13 @@ const CoursesPage = () => {
 					<div className="courses-page-error-icon">
 						<WarningCircle size={28} weight="duotone" aria-hidden />
 					</div>
-					<h2>Eroare</h2>
-					<p>{error}</p>
+					<h2>{t('Eroare')}</h2>
+					<p>{t(error)}</p>
 					<button
 						className="courses-page-btn lms-btn-primary courses-page-btn-primary"
 						onClick={() => window.location.reload()}
 					>
-						Incearca din nou
+						{t('Incearca din nou')}
 					</button>
 				</div>
 			</div>
@@ -298,25 +300,28 @@ const CoursesPage = () => {
 				<div className="courses-page-hero">
 					<div className={`courses-page-hero-content${!isAdmin ? ' courses-page-hero-content--student' : ''}`}>
 						<div className="courses-page-hero-text">
-							<h1 className="courses-page-hero-title">{isAdmin ? 'Mape cursuri' : STUDENT_FILTER_TITLES[studentFilter]}</h1>
+							<h1 className="courses-page-hero-title">{isAdmin ? t('Mape cursuri') : t(STUDENT_FILTER_TITLES[studentFilter])}</h1>
 							{!isAdmin ? (
-								<div className="courses-page-student-filters" role="group" aria-label="Filtrare mape și cursuri">
+								<div className="courses-page-student-filters" role="group" aria-label={t('Filtrare mape și cursuri')}>
 									{STUDENT_COURSE_FILTERS.map((filter) => {
 										const count = getStudentFilterCount(filter);
 										const active = studentFilter === filter.id;
+										const filterAria = count == null
+											? t(filter.ariaLabel)
+											: t(`${filter.ariaLabel}: {count}`, { count });
 										return (
 											<button
 												key={filter.id}
 												type="button"
 												aria-pressed={active}
-												aria-label={count != null ? `${filter.ariaLabel}: ${count}` : filter.ariaLabel}
+												aria-label={filterAria}
 												className={`courses-page-student-filter${active ? ' is-active' : ''}`}
 												onClick={() => setStudentFilter(filter.id)}
 											>
 												{count != null ? (
 													<span className="courses-page-student-filter-count">{count}</span>
 												) : null}
-												<span className="courses-page-student-filter-label">{filter.label}</span>
+												<span className="courses-page-student-filter-label">{t(filter.label)}</span>
 											</button>
 										);
 									})}
@@ -330,17 +335,17 @@ const CoursesPage = () => {
 								className="courses-page-search-input"
 								aria-label={
 									studentFilter === 'completed'
-										? 'Caută cursuri finalizate'
+										? t('Caută cursuri finalizate')
 										: studentFilter === 'unfinished'
-											? 'Caută cursuri nefinalizate'
-											: 'Caută mape'
+											? t('Caută cursuri nefinalizate')
+											: t('Caută mape')
 								}
 								placeholder={
 									!isAdmin && studentFilter === 'completed'
-										? 'Caută un curs finalizat...'
+										? t('Caută un curs finalizat...')
 										: !isAdmin && studentFilter === 'unfinished'
-											? 'Caută un curs nepromovat...'
-											: 'Caută după titlu sau descriere...'
+											? t('Caută un curs nepromovat...')
+											: t('Caută după titlu sau descriere...')
 								}
 								value={searchQuery}
 								onChange={(e) => setSearchQuery(e.target.value)}
@@ -350,7 +355,7 @@ const CoursesPage = () => {
 									type="button"
 									className="courses-page-search-clear"
 									onClick={() => setSearchQuery('')}
-									aria-label="Șterge căutarea"
+									aria-label={t('Șterge căutarea')}
 								>
 									<X size={16} weight="bold" aria-hidden />
 								</button>
@@ -362,14 +367,14 @@ const CoursesPage = () => {
 									className="courses-page-create-btn courses-page-create-btn-secondary"
 									onClick={() => navigate('/admin/content?tab=course-maps')}
 								>
-									<span>Administrare mape</span>
+									<span>{t('Administrare mape')}</span>
 								</button>
 								<button
 									className="courses-page-create-btn"
 									onClick={() => navigate('/admin/courses/new')}
 								>
 									<Plus size={20} weight="bold" aria-hidden />
-									<span>Creeaza Curs Nou</span>
+									<span>{t('Creeaza Curs Nou')}</span>
 								</button>
 							</div>
 						)}
@@ -383,27 +388,26 @@ const CoursesPage = () => {
 								&& !nextLesson
 								&& standaloneCourses.length === 0
 								&& (Array.isArray(courseMaps) ? courseMaps : []).length === 0 ? (
-								<section className="courses-page-empty-assigned" aria-label="Cursuri atribuite">
-									<h2 className="courses-page-empty-title">Nu ai încă un curs atribuit</h2>
+								<section className="courses-page-empty-assigned" aria-label={t('Cursuri atribuite')}>
+									<h2 className="courses-page-empty-title">{t('Nu ai încă un curs atribuit')}</h2>
 									<p className="courses-page-empty-text">
-										Când un administrator îți alocă un curs, îl vei găsi aici și vei putea continua lecția din acest ecran.
-										Dacă ai nevoie de acces, trimite un mesaj echipei.
+										{t('Când un administrator îți alocă un curs, îl vei găsi aici și vei putea continua lecția din acest ecran. Dacă ai nevoie de acces, trimite un mesaj echipei.')}
 									</p>
 									<button
 										type="button"
 										className="courses-page-btn courses-page-btn-secondary"
 										onClick={() => navigate('/messages')}
 									>
-										Deschide mesajele
+										{t('Deschide mesajele')}
 									</button>
 								</section>
 							) : null}
 						</>
 					) : null}
 					{!isAdmin && (studentFilter === 'completed' || studentFilter === 'unfinished') ? (
-						<section className="courses-page-filtered-section" aria-label={STUDENT_FILTER_TITLES[studentFilter]}>
+						<section className="courses-page-filtered-section" aria-label={t(STUDENT_FILTER_TITLES[studentFilter])}>
 							<div className="courses-page-filtered-header">
-								<h2 className="courses-page-filtered-title">{STUDENT_FILTER_TITLES[studentFilter]}</h2>
+								<h2 className="courses-page-filtered-title">{t(STUDENT_FILTER_TITLES[studentFilter])}</h2>
 								<span className="courses-page-filtered-count">{filteredAssignedCourses.length}</span>
 							</div>
 							<div className="courses-page-maps-grid">
@@ -412,19 +416,19 @@ const CoursesPage = () => {
 									<EmptyState
 									className="courses-page-empty"
 									icon={<Books size={30} weight="bold" />}
-									title={searchQuery ? 'Nu am găsit cursuri' : 'Niciun curs în această categorie'}
+									title={searchQuery ? t('Nu am găsit cursuri') : t('Niciun curs în această categorie')}
 									text={searchQuery
-												? 'Încearcă un alt termen de căutare.'
+												? t('Încearcă un alt termen de căutare.')
 												: studentFilter === 'unfinished'
-													? 'Cursurile începute sau încă neaccesate vor apărea aici.'
-													: 'Cursurile pe care le finalizezi vor apărea aici.'}
+													? t('Cursurile începute sau încă neaccesate vor apărea aici.')
+													: t('Cursurile pe care le finalizezi vor apărea aici.')}
 								>
 										{searchQuery ? (
 											<button
 												className="courses-page-btn courses-page-btn-secondary"
 												onClick={() => setSearchQuery('')}
 											>
-												Golește căutarea
+												{t('Golește căutarea')}
 											</button>
 										) : null}
 									</EmptyState>
@@ -434,10 +438,10 @@ const CoursesPage = () => {
 					) : null}
 
 					{(isAdmin || studentFilter === 'maps') ? (
-						<section className="courses-page-filtered-section" aria-label={isAdmin ? 'Mape cursuri' : 'Mape'}>
+						<section className="courses-page-filtered-section" aria-label={isAdmin ? t('Mape cursuri') : t('Mape')}>
 							{!isAdmin ? (
 								<div className="courses-page-filtered-header">
-									<h2 className="courses-page-filtered-title">Mape</h2>
+									<h2 className="courses-page-filtered-title">{t('Mape')}</h2>
 									<span className="courses-page-filtered-count">{filteredCourseMaps.length + filteredStandaloneCourses.length}</span>
 								</div>
 							) : null}
@@ -450,7 +454,7 @@ const CoursesPage = () => {
 									<article key={map.id} className="course-map-showcase-tile">
 										<CourseMapFolderTile
 											className="courses-page-map-tile-showcase"
-											title={map.name || 'Mapa'}
+											title={map.name || t('Mapa')}
 											subtitle={subtitle}
 											count={map.courses_count ?? 0}
 											color={accentColor}
@@ -471,14 +475,14 @@ const CoursesPage = () => {
 										const imageUrl = coverSrc || COURSE_SHOWCASE_FALLBACK_IMAGE;
 										const subtitleParts = [];
 										if (course.short_description?.trim()) subtitleParts.push(String(course.short_description).trim());
-										if (course.estimated_duration_minutes) subtitleParts.push(`${course.estimated_duration_minutes} min`);
-										const subtitle = subtitleParts.join(' · ') || 'Curs direct';
+										if (course.estimated_duration_minutes) subtitleParts.push(t('{minutes} min', { minutes: course.estimated_duration_minutes }));
+										const subtitle = subtitleParts.join(' · ') || t('Curs direct');
 										return (
 											<article key={`standalone-course-${course.id}`} className="course-map-showcase-tile">
 												<CourseShowcaseCard
 													className="courses-page-map-tile-showcase"
 													imageUrl={imageUrl}
-													title={course.title || 'Curs'}
+													title={course.title || t('Curs')}
 													subtitle={subtitle}
 													deadlineLabel={courseDeadlineLabel(course)}
 													progress={course.progress_percentage ?? 0}
@@ -496,20 +500,20 @@ const CoursesPage = () => {
 									className="courses-page-empty"
 									icon={<Books size={30} weight="bold" />}
 									title={searchQuery
-											? 'Nu am găsit mape'
-											: allCoursesCompleted ? 'Ai finalizat toate cursurile' : 'Nu există mape disponibile'}
+											? t('Nu am găsit mape')
+											: allCoursesCompleted ? t('Ai finalizat toate cursurile') : t('Nu există mape disponibile')}
 									text={searchQuery
-											? 'Încearcă un alt termen de căutare.'
+											? t('Încearcă un alt termen de căutare.')
 											: allCoursesCompleted
-												? 'Cursurile terminate le găsești oricând la Finalizate.'
-												: 'Cursurile atribuite apar în mape; cele care nu sunt în nicio mapă apar direct aici.'}
+												? t('Cursurile terminate le găsești oricând la Finalizate.')
+												: t('Cursurile atribuite apar în mape; cele care nu sunt în nicio mapă apar direct aici.')}
 								>
 									{searchQuery ? (
 										<button
 											className="courses-page-btn courses-page-btn-secondary"
 											onClick={() => setSearchQuery('')}
 										>
-											Golește căutarea
+											{t('Golește căutarea')}
 										</button>
 									) : (
 										isAdmin && (
@@ -518,7 +522,7 @@ const CoursesPage = () => {
 												onClick={() => navigate('/admin/content?tab=course-maps')}
 											>
 												<Plus size={20} weight="bold" aria-hidden />
-												<span>Creeaza prima mapa</span>
+												<span>{t('Creeaza prima mapa')}</span>
 											</button>
 										)
 									)}

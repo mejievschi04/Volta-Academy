@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useT } from '../../contexts/LanguageContextShared.js';
 import {
 	DndContext,
 	KeyboardSensor,
@@ -27,6 +28,7 @@ const sequenceToStrings = (value) => {
 };
 
 function SortableOrderItem({ id, text, disabled, onMoveUp, onMoveDown, canMoveUp, canMoveDown }) {
+	const t = useT();
 	const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
 	const stopDrag = (event) => event.stopPropagation();
 	return (
@@ -40,7 +42,7 @@ function SortableOrderItem({ id, text, disabled, onMoveUp, onMoveDown, canMoveUp
 				{...attributes}
 				{...listeners}
 				disabled={disabled}
-				aria-label={`Trage „${text}”`}
+				aria-label={t('Trage „{text}”', { text })}
 				className="student-exam-order-handle"
 			>
 				<DragGripIcon size={16} />
@@ -50,7 +52,7 @@ function SortableOrderItem({ id, text, disabled, onMoveUp, onMoveDown, canMoveUp
 				<button
 					type="button"
 					className="student-exam-order-move"
-					aria-label={`Mută „${text}” în sus`}
+					aria-label={t('Mută „{text}” în sus', { text })}
 					disabled={disabled || !canMoveUp}
 					onPointerDown={stopDrag}
 					onClick={onMoveUp}
@@ -60,7 +62,7 @@ function SortableOrderItem({ id, text, disabled, onMoveUp, onMoveDown, canMoveUp
 				<button
 					type="button"
 					className="student-exam-order-move"
-					aria-label={`Mută „${text}” în jos`}
+					aria-label={t('Mută „{text}” în jos', { text })}
 					disabled={disabled || !canMoveDown}
 					onPointerDown={stopDrag}
 					onClick={onMoveDown}
@@ -73,6 +75,7 @@ function SortableOrderItem({ id, text, disabled, onMoveUp, onMoveDown, canMoveUp
 }
 
 function OrderingQuestion({ question, value, onChange, disabled }) {
+	const t = useT();
 	const items = question.ordering?.items || [];
 	const itemMap = useMemo(() => new Map(items.map((item) => [String(item.id), item])), [items]);
 	const defaultOrder = useMemo(() => items.map((item) => String(item.id)), [items]);
@@ -105,7 +108,7 @@ function OrderingQuestion({ question, value, onChange, disabled }) {
 	if (!items.length) {
 		return (
 			<div className="student-exam-structured-empty">
-				Nu există elemente pentru ordonare.
+				{t('Nu există elemente pentru ordonare.')}
 			</div>
 		);
 	}
@@ -113,7 +116,7 @@ function OrderingQuestion({ question, value, onChange, disabled }) {
 	return (
 		<div className="student-exam-ordering">
 			<div className="student-exam-structured-hint">
-				Trage elementul sau folosește săgețile ca să schimbi ordinea.
+				{t('Trage elementul sau folosește săgețile ca să schimbi ordinea.')}
 			</div>
 			<DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
 				<SortableContext items={currentOrder} strategy={verticalListSortingStrategy}>
@@ -162,6 +165,7 @@ function useMatchingAnswers(value, rowCount, onChange) {
 }
 
 function MatchingQuestion({ question, value, onChange, disabled }) {
+	const t = useT();
 	const leftItems = question.matching?.leftItems || [];
 	const rightItems = question.matching?.rightItems || [];
 	const { current, assign } = useMatchingAnswers(value, leftItems.length, onChange);
@@ -169,7 +173,7 @@ function MatchingQuestion({ question, value, onChange, disabled }) {
 	if (!leftItems.length || !rightItems.length) {
 		return (
 			<div className="student-exam-structured-empty">
-				Nu există perechi suficiente pentru potrivire.
+				{t('Nu există perechi suficiente pentru potrivire.')}
 			</div>
 		);
 	}
@@ -179,7 +183,7 @@ function MatchingQuestion({ question, value, onChange, disabled }) {
 	return (
 		<>
 			<div className="student-exam-structured-hint">
-				Alege pentru fiecare element răspunsul potrivit.
+				{t('Alege pentru fiecare element răspunsul potrivit.')}
 			</div>
 			<ol className="student-exam-matching">
 				{leftItems.map((item, idx) => {
@@ -195,13 +199,13 @@ function MatchingQuestion({ question, value, onChange, disabled }) {
 								onChange={(e) => assign(idx, e.target.value)}
 								disabled={disabled}
 							>
-								<option value="">Alege răspunsul…</option>
+								<option value="">{t('Alege răspunsul…')}</option>
 								{rightItems.map((opt) => {
 									const usedAt = rowOf(opt.id);
 									const elsewhere = usedAt !== -1 && usedAt !== idx;
 									return (
 										<option key={opt.id} value={String(opt.id)}>
-											{elsewhere ? `${stripRichTextToPlain(opt.text)} (ales la „${stripRichTextToPlain(leftItems[usedAt]?.text)}”)` : stripRichTextToPlain(opt.text)}
+											{elsewhere ? t('{option} (ales la „{item}”)', { option: stripRichTextToPlain(opt.text), item: stripRichTextToPlain(leftItems[usedAt]?.text) }) : stripRichTextToPlain(opt.text)}
 										</option>
 									);
 								})}
@@ -215,13 +219,14 @@ function MatchingQuestion({ question, value, onChange, disabled }) {
 }
 
 function ImageMatchingQuestion({ question, value, onChange, disabled }) {
+	const t = useT();
 	const data = question.imageMatching || {};
 	const leftItems = data.leftItems || [];
 	const rightItems = data.rightItems || [];
 	const { current, assign } = useMatchingAnswers(value, leftItems.length, onChange);
 	const [activeRow, setActiveRow] = useState(null);
 
-	if (!leftItems.length || !rightItems.length) return <div className="student-exam-structured-empty">Nu există suficiente perechi denumire–imagine.</div>;
+	if (!leftItems.length || !rightItems.length) return <div className="student-exam-structured-empty">{t('Nu există suficiente perechi denumire–imagine.')}</div>;
 
 	const firstEmptyRow = current.findIndex((item) => item == null);
 	const targetRow = activeRow ?? (firstEmptyRow === -1 ? null : firstEmptyRow);
@@ -236,7 +241,7 @@ function ImageMatchingQuestion({ question, value, onChange, disabled }) {
 	return (
 		<>
 			<div className="student-exam-structured-hint">
-				Atinge o denumire, apoi imaginea potrivită. Atinge din nou o imagine aleasă ca s-o scoți.
+				{t('Atinge o denumire, apoi imaginea potrivită. Atinge din nou o imagine aleasă ca s-o scoți.')}
 			</div>
 			<ol className="student-exam-matching">
 				{leftItems.map((item, index) => {
@@ -250,13 +255,13 @@ function ImageMatchingQuestion({ question, value, onChange, disabled }) {
 								className={`student-exam-matching-slot${selected ? ' is-filled' : ''}${isTarget ? ' is-active' : ''}`}
 								onClick={() => (selected ? assign(index, null) : setActiveRow(index))}
 								aria-pressed={isTarget}
-								aria-label={selected ? `Scoate imaginea de la ${item.text}` : `Alege imaginea pentru ${item.text}`}
+								aria-label={selected ? t('Scoate imaginea de la {name}', { name: item.text }) : t('Alege imaginea pentru {name}', { name: item.text })}
 								disabled={disabled}
 							>
 								{selected ? (
 									<img src={toImageUrl(selected.image_url) || selected.image_url} alt={selected.alt || item.text} className="student-exam-image-matching-image" />
 								) : (
-									<span className="student-exam-matching-placeholder">{isTarget ? 'Alege o imagine de mai jos' : 'Atinge pentru a alege'}</span>
+									<span className="student-exam-matching-placeholder">{isTarget ? t('Alege o imagine de mai jos') : t('Atinge pentru a alege')}</span>
 								)}
 							</button>
 						</li>
@@ -264,7 +269,7 @@ function ImageMatchingQuestion({ question, value, onChange, disabled }) {
 				})}
 			</ol>
 			<div className="student-exam-matching-pool">
-				<div className="student-exam-matching-pool-title">Imagini disponibile</div>
+				<div className="student-exam-matching-pool-title">{t('Imagini disponibile')}</div>
 				<div className="student-exam-image-matching-pool">
 					{rightItems.filter((item) => !assigned.has(String(item.id))).map((item) => (
 						<button
@@ -274,10 +279,10 @@ function ImageMatchingQuestion({ question, value, onChange, disabled }) {
 							onClick={() => pickImage(item.id)}
 							disabled={disabled || targetRow == null}
 						>
-							<img src={toImageUrl(item.image_url) || item.image_url} alt={item.alt || 'Imagine de asociat'} className="student-exam-image-matching-image" />
+							<img src={toImageUrl(item.image_url) || item.image_url} alt={item.alt || t('Imagine de asociat')} className="student-exam-image-matching-image" />
 						</button>
 					))}
-					{assigned.size >= rightItems.length ? <span className="student-exam-matching-pool-empty">Toate imaginile sunt alese.</span> : null}
+					{assigned.size >= rightItems.length ? <span className="student-exam-matching-pool-empty">{t('Toate imaginile sunt alese.')}</span> : null}
 				</div>
 			</div>
 		</>

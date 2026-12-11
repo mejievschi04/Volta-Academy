@@ -17,6 +17,8 @@ import {
 } from '@phosphor-icons/react';
 import { examResultsService } from '../services/api';
 import { handleApiError } from '../utils/errorHandler';
+import { useLanguage, useT } from '../contexts/LanguageContextShared.js';
+import { dateLocale } from '../i18n/languageStore.js';
 import ExamQuestionReview from '../components/common/ExamQuestionReview';
 import { formatPercent } from '../utils/formatPercent';
 
@@ -27,10 +29,6 @@ function asArray(value) {
 function toNumber(value, fallback = 0) {
 	const parsed = Number(value);
 	return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function getResultTitle(result) {
-	return result?.exam?.title || result?.test?.title || 'Test';
 }
 
 function getCourseTitle(result) {
@@ -57,15 +55,14 @@ function isMonthlyTest(result) {
 	return result?.type === 'exam' && !(result?.exam?.course?.id ?? result?.exam?.course_id);
 }
 
-const MONTH_LABEL = new Intl.DateTimeFormat('ro-RO', { month: 'long', year: 'numeric' });
-
-function groupByMonth(list) {
+function groupByMonth(list, locale) {
+	const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
 	const groups = new Map();
 	list.forEach((result) => {
 		const date = result?.completed_at ? new Date(result.completed_at) : null;
 		const valid = date && !Number.isNaN(date.getTime());
 		const key = valid ? `month:${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` : 'month:unknown';
-		const label = valid ? MONTH_LABEL.format(date) : 'Fără dată';
+		const label = valid ? monthLabel.format(date) : 'Fără dată';
 		if (!groups.has(key)) {
 			groups.set(key, { key, title: label.charAt(0).toUpperCase() + label.slice(1), results: [], icon: 'month' });
 		}
@@ -116,6 +113,7 @@ function latestResultPerTest(list) {
 
 /** Card compact: titlu, stare, procent și scor pe un rând; întrebările se deschid la cerere. */
 function ResultCard({ result }) {
+	const t = useT();
 	const [showAnswers, setShowAnswers] = useState(false);
 	const state = getResultState(result);
 	const percent = formatPercent(toNumber(result.percentage));
@@ -129,10 +127,10 @@ function ResultCard({ result }) {
 			<div className="exam-results-test-row">
 				<StateIcon size={22} weight="fill" aria-hidden className="exam-results-test-icon" />
 				<div className="exam-results-test-main">
-					<h3 className="exam-results-test-title">{getResultTitle(result)}</h3>
+					<h3 className="exam-results-test-title">{result?.exam?.title || result?.test?.title || t('Test')}</h3>
 					<p className="exam-results-test-meta">
-						<span className="exam-results-test-state">{state.label}</span>
-						<span>Scor {toNumber(result.score)} / {toNumber(result.total_points ?? result.max_score)}</span>
+						<span className="exam-results-test-state">{t(state.label)}</span>
+						<span>{t('Scor {score} / {total}', { score: toNumber(result.score), total: toNumber(result.total_points ?? result.max_score) })}</span>
 					</p>
 				</div>
 				{state.key !== 'pending' && <span className="exam-results-test-percent">{percent}</span>}
@@ -146,7 +144,7 @@ function ResultCard({ result }) {
 						aria-controls={answersId}
 						onClick={() => setShowAnswers((open) => !open)}
 					>
-						{showAnswers ? 'Ascunde răspunsurile' : `Vezi răspunsurile (${questions.length})`}
+						{showAnswers ? t('Ascunde răspunsurile') : t('Vezi răspunsurile ({count})', { count: questions.length })}
 						<CaretDown size={14} weight="bold" aria-hidden className="exam-results-test-toggle-caret" />
 					</button>
 					{showAnswers && (
@@ -164,7 +162,7 @@ function ResultCard({ result }) {
 					)}
 				</>
 			) : (
-				<p className="exam-results-test-missing">Detaliile întrebărilor nu sunt disponibile.</p>
+				<p className="exam-results-test-missing">{t('Detaliile întrebărilor nu sunt disponibile.')}</p>
 			)}
 		</article>
 	);
@@ -182,6 +180,8 @@ const SORT_FILTERS = [
 ];
 
 const ExamResultsPage = () => {
+	const t = useT();
+	const { lang } = useLanguage();
 	const [results, setResults] = useState([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState(null);
@@ -240,23 +240,25 @@ const ExamResultsPage = () => {
 				const state = getResultState(result).key;
 				if (filterStatus !== 'all' && state !== filterStatus) return false;
 				if (!needle) return true;
-				return `${getResultTitle(result)} ${getCourseTitle(result)}`.toLowerCase().includes(needle);
+				const title = result?.exam?.title || result?.test?.title || t('Test');
+				const course = result?.exam?.course?.title || result?.test?.course?.title || t('Fără curs');
+				return `${title} ${course}`.toLowerCase().includes(needle);
 			})
 			.sort((a, b) => {
 				const dateA = new Date(a.completed_at || 0).getTime();
 				const dateB = new Date(b.completed_at || 0).getTime();
 				return sortBy === 'oldest' ? dateA - dateB : dateB - dateA;
 			});
-	}, [results, query, filterStatus, sortBy]);
+	}, [results, query, filterStatus, sortBy, t]);
 
 	const resultSections = useMemo(() => {
 		const monthly = filteredResults.filter(isMonthlyTest);
 		const courseTests = filteredResults.filter((result) => !isMonthlyTest(result));
 		return [
 			{ id: 'courses', title: 'Teste din cursuri', count: courseTests.length, groups: groupByCourse(courseTests) },
-			{ id: 'monthly', title: 'Teste lunare', count: monthly.length, groups: groupByMonth(monthly) },
+			{ id: 'monthly', title: 'Teste lunare', count: monthly.length, groups: groupByMonth(monthly, dateLocale(lang)) },
 		];
-	}, [filteredResults]);
+	}, [filteredResults, lang]);
 	// Implicit: prima secțiune cu rezultate (cursurile, apoi testele lunare)
 	const currentSectionId = activeSection
 		?? resultSections.find((section) => section.count > 0)?.id
@@ -269,7 +271,7 @@ const ExamResultsPage = () => {
 			<div className="exam-results-page">
 				<div className="exam-results-loading">
 					<div className="lms-spinner" />
-					<p>Se încarcă rezultatele...</p>
+					<p>{t('Se încarcă rezultatele...')}</p>
 				</div>
 			</div>
 		);
@@ -278,20 +280,20 @@ const ExamResultsPage = () => {
 	return (
 		<div className="exam-results-page">
 			<section className="exam-results-page-header exam-results-page-header--simple">
-				<h1 className="exam-results-page-title">Rezultate teste</h1>
+				<h1 className="exam-results-page-title">{t('Rezultate teste')}</h1>
 			</section>
 
 			{error && (
 				<div className="exam-results-error">
 					<WarningCircle size={18} weight="bold" aria-hidden />
-					<span>{error}</span>
+					<span>{t(error)}</span>
 				</div>
 			)}
 
 			<TestsSectionTabs />
 
 			<div className="exam-results-controls">
-				<div className="exam-results-button-row" role="group" aria-label="Filtru teste">
+				<div className="exam-results-button-row" role="group" aria-label={t('Filtru teste')}>
 					{STATUS_FILTERS.map((filter) => (
 						<button
 							key={filter.id}
@@ -300,11 +302,11 @@ const ExamResultsPage = () => {
 							aria-pressed={filterStatus === filter.id}
 							onClick={() => setFilterStatus(filter.id)}
 						>
-							{filter.label}
+							{t(filter.label)}
 						</button>
 					))}
 				</div>
-				<div className="exam-results-button-row" role="group" aria-label="Ordine teste">
+				<div className="exam-results-button-row" role="group" aria-label={t('Ordine teste')}>
 					{SORT_FILTERS.map((filter) => (
 						<button
 							key={filter.id}
@@ -313,7 +315,7 @@ const ExamResultsPage = () => {
 							aria-pressed={sortBy === filter.id}
 							onClick={() => setSortBy(filter.id)}
 						>
-							{filter.label}
+							{t(filter.label)}
 						</button>
 					))}
 				</div>
@@ -323,14 +325,14 @@ const ExamResultsPage = () => {
 						type="search"
 						value={query}
 						onChange={(event) => setQuery(event.target.value)}
-						placeholder="Caută după test sau curs"
-						aria-label="Caută teste"
+						placeholder={t('Caută după test sau curs')}
+						aria-label={t('Caută teste')}
 					/>
 				</div>
 			</div>
 
 			{results.length > 0 && (
-				<div className="exam-results-section-tabs" role="tablist" aria-label="Tip teste">
+				<div className="exam-results-section-tabs" role="tablist" aria-label={t('Tip teste')}>
 					{resultSections.map((section) => (
 						<button
 							key={section.id}
@@ -342,7 +344,7 @@ const ExamResultsPage = () => {
 							className={`exam-results-section-tab${section.id === currentSectionId ? ' is-active' : ''}`}
 							onClick={() => setActiveSection(section.id)}
 						>
-							{section.title}
+							{t(section.title)}
 							<span className="exam-results-section-tab-count">{section.count}</span>
 						</button>
 					))}
@@ -376,9 +378,9 @@ const ExamResultsPage = () => {
 									) : (
 										<Folder size={22} weight="duotone" aria-hidden className="exam-results-course-icon" />
 									)}
-									<span className="exam-results-course-name">{group.title}</span>
+									<span className="exam-results-course-name">{group.title === 'Fără curs' || group.title === 'Fără dată' ? t(group.title) : group.title}</span>
 									<span className="exam-results-course-count">
-										{group.results.length === 1 ? '1 test' : `${group.results.length} teste`} · {passedCount} promovate
+										{group.results.length === 1 ? t('1 test') : t('{count} teste', { count: group.results.length })} · {t('{count} promovate', { count: passedCount })}
 									</span>
 									<CaretDown size={18} weight="bold" aria-hidden className="exam-results-course-caret" />
 								</button>
@@ -397,17 +399,19 @@ const ExamResultsPage = () => {
 				<EmptyState
 					icon={<Eye size={30} weight="bold" />}
 					title={results.length === 0
-						? 'Nu ai rezultate încă'
+						? t('Nu ai rezultate încă')
 						: filteredResults.length === 0
-							? 'Niciun test pentru filtrele alese'
-							: `Niciun rezultat la ${currentSection?.title.toLowerCase() ?? 'această secțiune'}`}
+							? t('Niciun test pentru filtrele alese')
+							: t('Niciun rezultat la {section}', {
+								section: currentSection?.title ? t(currentSection.title).toLowerCase() : t('această secțiune'),
+							})}
 					text={results.length === 0
-						? 'Finalizează un test pentru a vedea scorul aici.'
+						? t('Finalizează un test pentru a vedea scorul aici.')
 						: filteredResults.length === 0
-							? 'Schimbă filtrul sau căutarea.'
-							: 'Rezultatele tale sunt în cealaltă secțiune.'}
+							? t('Schimbă filtrul sau căutarea.')
+							: t('Rezultatele tale sunt în cealaltă secțiune.')}
 				>
-					{results.length === 0 ? <Link to="/courses" className="lms-btn-primary">Mergi la cursuri</Link> : null}
+					{results.length === 0 ? <Link to="/courses" className="lms-btn-primary">{t('Mergi la cursuri')}</Link> : null}
 				</EmptyState>
 			)}
 		</div>

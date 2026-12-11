@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 
 const ChangePasswordModal = () => {
 	const { changePassword } = useAuth();
+	const t = useT();
 	const [formData, setFormData] = useState({
 		currentPassword: '',
 		newPassword: '',
@@ -75,22 +77,22 @@ const ChangePasswordModal = () => {
 				onClick={(e) => e.stopPropagation()}
 			>
 				<div className="modal-header">
-					<h2 className="modal-title">Schimbă parola</h2>
+					<h2 className="modal-title">{t('Schimbă parola')}</h2>
 				</div>
 				<div className="modal-body">
 					<p style={{ marginBottom: 'var(--space-6)', color: 'var(--text-tertiary)', fontSize: 'var(--font-size-base)' }}>
-						Pentru securitate, trebuie să îți setezi o parolă nouă înainte de a continua.
+						{t('Pentru securitate, trebuie să îți setezi o parolă nouă înainte de a continua.')}
 					</p>
 
 					{error && (
 						<div className="lms-error-message" role="alert">
-							{error}
+							{t(error)}
 						</div>
 					)}
 
 					<form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
 						<div className="form-group">
-							<label htmlFor="currentPassword" className="form-label">Parola curentă</label>
+							<label htmlFor="currentPassword" className="form-label">{t('Parola curentă')}</label>
 							<input
 								type="password"
 								id="currentPassword"
@@ -102,12 +104,12 @@ const ChangePasswordModal = () => {
 								autoFocus
 							/>
 							<p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--text-tertiary)', marginTop: 'var(--space-1)' }}>
-								Parola implicită este: <strong>volta2026</strong>
+								{t('Parola implicită este:')} <strong>volta2026</strong>
 							</p>
 						</div>
 
 						<div className="form-group">
-							<label htmlFor="newPassword" className="form-label">Parola nouă</label>
+							<label htmlFor="newPassword" className="form-label">{t('Parola nouă')}</label>
 							<input
 								type="password"
 								id="newPassword"
@@ -116,12 +118,12 @@ const ChangePasswordModal = () => {
 								onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
 								required
 								minLength={8}
-								placeholder="Minim 8 caractere"
+								placeholder={t('Minim 8 caractere')}
 							/>
 						</div>
 
 						<div className="form-group">
-							<label htmlFor="newPasswordConfirmation" className="form-label">Confirmă parola nouă</label>
+							<label htmlFor="newPasswordConfirmation" className="form-label">{t('Confirmă parola nouă')}</label>
 							<input
 								type="password"
 								id="newPasswordConfirmation"
@@ -130,7 +132,7 @@ const ChangePasswordModal = () => {
 								onChange={(e) => setFormData({ ...formData, newPasswordConfirmation: e.target.value })}
 								required
 								minLength={8}
-								placeholder="Repetă parola"
+								placeholder={t('Repetă parola')}
 							/>
 						</div>
 
@@ -140,7 +142,7 @@ const ChangePasswordModal = () => {
 								className="btn lms-btn-primary"
 								disabled={loading}
 							>
-								{loading ? 'Se salvează...' : 'Schimbă parola'}
+								{loading ? t('Se salvează...') : t('Schimbă parola')}
 							</button>
 						</div>
 					</form>

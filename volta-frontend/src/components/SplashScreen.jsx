@@ -1,4 +1,5 @@
 import React, { useEffect, useState, lazy, Suspense } from 'react';
+import { useT } from '../contexts/LanguageContextShared.js';
 import './SplashScreen.css';
 
 const LiquidEther = lazy(() => import('./backgrounds/LiquidEther'));
@@ -12,6 +13,7 @@ const getIsMobileSplash = () =>
 	typeof window !== 'undefined' && window.matchMedia(MOBILE_SPLASH_QUERY).matches;
 
 const SplashScreen = ({ onStart, appReady = true }) => {
+	const t = useT();
 	const [isMobile, setIsMobile] = useState(getIsMobileSplash);
 	const [minTimeElapsed, setMinTimeElapsed] = useState(false);
 
@@ -61,9 +63,9 @@ const SplashScreen = ({ onStart, appReady = true }) => {
 
 				<div className="splash-action">
 					{ready ? (
-						<button type="button" className="splash-start-btn" onClick={() => onStart?.()}>Începe</button>
+						<button type="button" className="splash-start-btn" onClick={() => onStart?.()}>{t('Începe')}</button>
 					) : (
-						<div className="splash-progress" role="status" aria-label="Se încarcă">
+						<div className="splash-progress" role="status" aria-label={t('Se încarcă')}>
 							<span className="splash-progress-bar" />
 						</div>
 					)}

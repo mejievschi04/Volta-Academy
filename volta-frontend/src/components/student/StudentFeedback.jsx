@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import { Star, TelegramLogo, WhatsappLogo, X } from '@phosphor-icons/react';
 import { useAuth } from '../../contexts/AuthContextShared.js';
 import { useToast } from '../../contexts/ToastContextShared.js';
+import { useT } from '../../contexts/LanguageContextShared.js';
 import Modal from '../common/Modal';
 import '../../styles/student-feedback.css';
 
@@ -11,6 +12,7 @@ const channels = [
 ];
 
 export default function StudentFeedback({ required = false }) {
+	const t = useT();
 	const { submitFeedback } = useAuth();
 	const { success } = useToast();
 	const id = useId();
@@ -45,7 +47,7 @@ export default function StudentFeedback({ required = false }) {
 			return;
 		}
 
-		success('Feedbackul a fost trimis.');
+		success(t('Feedbackul a fost trimis.'));
 		setSubmitting(false);
 		setRating(0);
 		setComment('');
@@ -53,7 +55,7 @@ export default function StudentFeedback({ required = false }) {
 		if (!channel) return;
 
 		const destination = new URL(channel);
-		destination.searchParams.set('text', `Feedback Volta Academy · Nota ${rating}/5\n\n${message}`);
+		destination.searchParams.set('text', `${t('Feedback Volta Academy · Nota {rating}/5', { rating })}\n\n${message}`);
 		if (tab && !tab.closed) {
 			tab.location.replace(destination.href);
 		} else {
@@ -63,7 +65,7 @@ export default function StudentFeedback({ required = false }) {
 
 	return (
 		<>
-			{!required && <button type="button" className="lms-btn-secondary" onClick={() => setOpen(true)}>Lasă feedback</button>}
+			{!required && <button type="button" className="lms-btn-secondary" onClick={() => setOpen(true)}>{t('Lasă feedback')}</button>}
 			<Modal
 				isOpen={required || open}
 				onClose={close}
@@ -78,15 +80,15 @@ export default function StudentFeedback({ required = false }) {
 				<form className="student-feedback-form" onSubmit={send} aria-busy={submitting}>
 					<header className="student-feedback-header">
 						<h2 id={`${id}-title`} tabIndex={required ? 0 : undefined} data-modal-initial-focus={required || undefined}>
-							Cum ți se pare platforma?
+							{t('Cum ți se pare platforma?')}
 						</h2>
 						{!required && (
-							<button className="student-feedback-close" type="button" aria-label="Închide" onClick={close} disabled={submitting} data-modal-initial-focus>
+							<button className="student-feedback-close" type="button" aria-label={t('Închide')} onClick={close} disabled={submitting} data-modal-initial-focus>
 								<X size={20} aria-hidden />
 							</button>
 						)}
 						<p id={`${id}-description`} className="student-feedback-description">
-							Platforma este în continuă dezvoltare. Feedbackul tău ne ajută să o îmbunătățim.
+							{t('Platforma este în continuă dezvoltare. Feedbackul tău ne ajută să o îmbunătățim.')}
 						</p>
 					</header>
 
@@ -99,7 +101,7 @@ export default function StudentFeedback({ required = false }) {
 							event.currentTarget.querySelector('input:required').focus();
 						}}
 					>
-						<legend>Nota ta</legend>
+						<legend>{t('Nota ta')}</legend>
 						<div className="student-feedback-stars">
 							{[1, 2, 3, 4, 5].map(value => (
 								<label key={value} className={value <= rating ? 'is-filled' : undefined}>
@@ -107,7 +109,7 @@ export default function StudentFeedback({ required = false }) {
 										type="radio"
 										name={`${id}-rating`}
 										value={value}
-										aria-label={value === 1 ? '1 stea din 5' : `${value} stele din 5`}
+										aria-label={value === 1 ? t('1 stea din 5') : t('{value} stele din 5', { value })}
 										checked={rating === value}
 										required={value === 1}
 										onChange={() => {
@@ -119,16 +121,16 @@ export default function StudentFeedback({ required = false }) {
 								</label>
 							))}
 						</div>
-						{ratingError && <p id={`${id}-error`} className="student-feedback-error" role="alert">Alege o notă înainte de a continua.</p>}
+						{ratingError && <p id={`${id}-error`} className="student-feedback-error" role="alert">{t('Alege o notă înainte de a continua.')}</p>}
 					</fieldset>
 
 					<div className="student-feedback-message">
-						<label htmlFor={`${id}-comment`}>Mesaj <span>Opțional</span></label>
+						<label htmlFor={`${id}-comment`}>{t('Mesaj')} <span>{t('Opțional')}</span></label>
 						<textarea
 							id={`${id}-comment`}
 							rows={3}
 							maxLength={1000}
-							placeholder="Ce ți-a plăcut sau ce putem îmbunătăți?"
+							placeholder={t('Ce ți-a plăcut sau ce putem îmbunătăți?')}
 							value={comment}
 							onChange={event => setComment(event.target.value)}
 						/>
@@ -142,11 +144,11 @@ export default function StudentFeedback({ required = false }) {
 								</button>
 							))}
 							<button className="student-feedback-submit" type="submit" disabled={submitting}>
-								{submitting ? 'Se trimite…' : 'Trimite'}
+								{submitting ? t('Se trimite…') : t('Trimite')}
 							</button>
 						</div>
 					</footer>
-					{submitError && <p className="student-feedback-error" role="alert">{submitError}</p>}
+					{submitError && <p className="student-feedback-error" role="alert">{t(submitError)}</p>}
 				</form>
 			</Modal>
 		</>

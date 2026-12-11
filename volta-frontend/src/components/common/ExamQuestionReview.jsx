@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useT } from '../../contexts/LanguageContextShared.js';
 import { CheckCircle, XCircle } from '@phosphor-icons/react';
 import RichTextHtml from '../RichTextHtml';
 import {
@@ -14,15 +15,16 @@ function asArray(value) {
 	return Array.isArray(value) ? value : [];
 }
 
-function renderValueList(values, itemLookup) {
-	if (!Array.isArray(values) || values.length === 0) return 'Fără răspuns';
+function renderValueList(values, itemLookup, emptyLabel) {
+	if (!Array.isArray(values) || values.length === 0) return emptyLabel;
 	const labels = values
 		.map((id) => itemLookup?.get(String(id))?.text || String(id))
 		.filter(Boolean);
-	return labels.length ? labels.join(' → ') : 'Fără răspuns';
+	return labels.length ? labels.join(' → ') : emptyLabel;
 }
 
 export default function ExamQuestionReview({ question, index, result, submittedOnly = false, staffView = false }) {
+	const t = useT();
 	const type = question.type || question.question_type || 'multiple_choice';
 	const userAnswer = question.user_answer ?? result?.answers?.[question.id] ?? result?.answers?.[String(question.id)];
 	const multi = isMultiSelectChoiceQuestion({ type });
@@ -51,10 +53,10 @@ export default function ExamQuestionReview({ question, index, result, submittedO
 	const hasAutoStatus = typeof correctness === 'boolean';
 	const unanswered = staffView && question.has_answer === false;
 	const statusClass = hasAutoStatus && !unanswered ? (correctness ? 'correct' : 'incorrect') : 'submitted';
-	const status = unanswered ? 'Fără răspuns'
-		: hasAutoStatus ? (correctness ? '✓ Corect' : '✗ Incorect')
-		: 'Răspuns trimis';
-	const answerLabel = staffView ? 'Răspuns trimis' : 'Răspunsul tău';
+	const status = unanswered ? t('Fără răspuns')
+		: hasAutoStatus ? (correctness ? t('✓ Corect') : t('✗ Incorect'))
+		: t('Răspuns trimis');
+	const answerLabel = staffView ? t('Răspuns trimis') : t('Răspunsul tău');
 	const matching = question.matching;
 	const imageMatching = question.imageMatching;
 	const ordering = question.ordering;
@@ -75,7 +77,7 @@ export default function ExamQuestionReview({ question, index, result, submittedO
 				<span className="student-exam-feedback-item-status">{status}</span>
 				{staffView && (
 					<span className="exam-result-question-points">
-						{question.points_earned ?? '—'} / {question.points ?? 1} p
+						{t('{earned} / {total} p', { earned: question.points_earned ?? '—', total: question.points ?? 1 })}
 					</span>
 				)}
 			</div>
@@ -83,7 +85,7 @@ export default function ExamQuestionReview({ question, index, result, submittedO
 			<RichTextHtml
 				html={question.text || question.question_text || question.content}
 				className="exam-result-question-text"
-				fallback={<div className="exam-result-question-text">Întrebare fără conținut</div>}
+				fallback={<div className="exam-result-question-text">{t('Întrebare fără conținut')}</div>}
 			/>
 
 			{hasOptions && (
@@ -99,7 +101,7 @@ export default function ExamQuestionReview({ question, index, result, submittedO
 						const correct = fromApiAnswers
 							? Boolean(answer.is_correct)
 							: (!submittedOnly && correctIndices.includes(answerIndex));
-						const answerText = answer.answer_text || answer.text || answer.content || `Varianta ${answerIndex + 1}`;
+						const answerText = answer.answer_text || answer.text || answer.content || t('Varianta {number}', { number: answerIndex + 1 });
 						const tone = correct ? 'correct' : selected ? 'user-incorrect' : 'default';
 						return (
 							<div
@@ -113,7 +115,7 @@ export default function ExamQuestionReview({ question, index, result, submittedO
 								)}
 								<span className="exam-result-answer-text">{answerText}</span>
 								{selected && <span className="exam-result-answer-label user">{answerLabel}</span>}
-								{!submittedOnly && correct && <span className="exam-result-answer-label">Corect</span>}
+								{!submittedOnly && correct && <span className="exam-result-answer-label">{t('Corect')}</span>}
 							</div>
 						);
 					})}
@@ -128,9 +130,9 @@ export default function ExamQuestionReview({ question, index, result, submittedO
 						return (
 							<div key={left.id ?? pairIndex} className="exam-result-structured-row">
 								<strong>{left.text}</strong>
-								<span>{answerLabel}: {rightLookup.get(String(userChoice))?.text || 'Fără răspuns'}</span>
+								<span>{answerLabel}: {rightLookup.get(String(userChoice))?.text || t('Fără răspuns')}</span>
 								{!submittedOnly && !correctness && (
-									<span>Corect: {rightLookup.get(String(correctChoice))?.text || 'Indisponibil'}</span>
+									<span>{t('Corect:')} {rightLookup.get(String(correctChoice))?.text || t('Indisponibil')}</span>
 								)}
 							</div>
 						);
@@ -148,13 +150,13 @@ export default function ExamQuestionReview({ question, index, result, submittedO
 						return (
 							<div key={left.id ?? pairIndex} className="exam-result-structured-row">
 								<strong>{left.text}</strong>
-								<span>{staffView ? 'Imagine trimisă' : 'Imaginea ta'}: {selected?.image_url ? (
+								<span>{staffView ? t('Imagine trimisă') : t('Imaginea ta')}: {selected?.image_url ? (
 									<img className="exam-result-answer-image" src={toImageUrl(selected.image_url) || selected.image_url} alt={selected.alt || ''} />
-								) : selected ? 'Indisponibilă' : 'Fără răspuns'}</span>
+								) : selected ? t('Indisponibilă') : t('Fără răspuns')}</span>
 								{!submittedOnly && !correctness && (
-									<span>Imagine corectă: {correct?.image_url ? (
+									<span>{t('Imagine corectă:')} {correct?.image_url ? (
 										<img className="exam-result-answer-image" src={toImageUrl(correct.image_url) || correct.image_url} alt={correct.alt || ''} />
-									) : 'Indisponibil'}</span>
+									) : t('Indisponibil')}</span>
 								)}
 							</div>
 						);
@@ -165,13 +167,13 @@ export default function ExamQuestionReview({ question, index, result, submittedO
 			{type === 'ordering' && ordering && (
 				<div className="exam-result-structured">
 					<div className="exam-result-structured-row">
-						<strong>{staffView ? 'Ordinea trimisă' : 'Ordinea ta'}</strong>
-						<span>{renderValueList(userAnswer, orderLookup)}</span>
+						<strong>{staffView ? t('Ordinea trimisă') : t('Ordinea ta')}</strong>
+						<span>{renderValueList(userAnswer, orderLookup, t('Fără răspuns'))}</span>
 					</div>
 					{!submittedOnly && !correctness && (
 						<div className="exam-result-structured-row">
-							<strong>Ordinea corectă</strong>
-							<span>{renderValueList(ordering.correctOrder, orderLookup)}</span>
+							<strong>{t('Ordinea corectă')}</strong>
+							<span>{renderValueList(ordering.correctOrder, orderLookup, t('Fără răspuns'))}</span>
 						</div>
 					)}
 				</div>
@@ -183,7 +185,7 @@ export default function ExamQuestionReview({ question, index, result, submittedO
 						? userAnswer
 						: staffView && ['number', 'boolean'].includes(typeof userAnswer)
 							? String(userAnswer)
-							: 'Fără răspuns afișabil pentru acest tip de întrebare.'}
+							: t('Fără răspuns afișabil pentru acest tip de întrebare.')}
 				</div>
 			)}
 

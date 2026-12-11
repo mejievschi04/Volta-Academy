@@ -3,6 +3,8 @@ import EmptyState from '../components/ui/EmptyState';
 import { eventsService } from '../services/api';
 
 import { useToast } from '../contexts/ToastContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
+import { dateLocale } from '../i18n/languageStore.js';
 import { logger } from '../utils/logger';
 import ConfirmModal from '../components/common/ConfirmModal';
 import Modal from '../components/common/Modal';
@@ -24,6 +26,7 @@ const parseEventDate = (dateString) => {
 };
 
 const EventsPage = () => {
+	const t = useT();
 	const { success: showSuccess, error: showError } = useToast();
 	const [events, setEvents] = useState([]);
 	const [history, setHistory] = useState(false);
@@ -89,10 +92,10 @@ const EventsPage = () => {
 		try {
 			const result = await eventsService.register(eventId);
 			setRefreshKey((key) => key + 1);
-			showSuccess(result?.message || 'Te-ai înscris cu succes la eveniment!');
+			showSuccess(result?.message || t('Te-ai înscris cu succes la eveniment!'));
 		} catch (err) {
 			logger.error('Error registering:', err);
-			showError(err.response?.data?.message || 'Eroare la înscriere');
+			showError(err.response?.data?.message || t('Eroare la înscriere'));
 		}
 	};
 
@@ -100,7 +103,7 @@ const EventsPage = () => {
 		if (!questionTarget) return;
 		const body = questionText.trim();
 		if (body.length < 3) {
-			showError('Scrie o întrebare de cel puțin 3 caractere.');
+			showError(t('Scrie o întrebare de cel puțin 3 caractere.'));
 			return;
 		}
 		setQuestionSending(true);
@@ -108,11 +111,11 @@ const EventsPage = () => {
 			await eventsService.askQuestion(questionTarget.id, body);
 			setQuestionTarget(null);
 			setQuestionText('');
-			showSuccess('Întrebarea a fost trimisă.');
+			showSuccess(t('Întrebarea a fost trimisă.'));
 		} catch (err) {
 			logger.error('Error asking event question:', err);
 			const validation = err.response?.data?.errors?.body?.[0];
-			showError(validation || err.response?.data?.message || 'Nu am putut trimite întrebarea');
+			showError(validation || err.response?.data?.message || t('Nu am putut trimite întrebarea'));
 		} finally {
 			setQuestionSending(false);
 		}
@@ -130,10 +133,10 @@ const EventsPage = () => {
 			await eventsService.cancelRegistration(cancelTarget.id);
 			setCancelTarget(null);
 			setRefreshKey((key) => key + 1);
-			showSuccess('Înscriere anulată');
+			showSuccess(t('Înscriere anulată'));
 		} catch (err) {
 			logger.error('Error canceling registration:', err);
-			showError(err.response?.data?.message || 'Eroare la anulare');
+			showError(err.response?.data?.message || t('Eroare la anulare'));
 		} finally {
 			setCancelLoading(false);
 		}
@@ -142,7 +145,7 @@ const EventsPage = () => {
 	return (
 		<div className="events-page">
 			<div className="events-page-header">
-				<h1 className="events-page-title">Evenimente</h1>
+				<h1 className="events-page-title">{t('Evenimente')}</h1>
 			</div>
 			<EventListNavigation history={history} onChange={(nextHistory) => {
 				if (nextHistory === history) return;
@@ -153,12 +156,12 @@ const EventsPage = () => {
 
 			{error && (
 				<div className="lms-error-message" role="alert">
-					{error}
+					{t(error)}
 				</div>
 			)}
 
 			{loading && (
-				<div className="skeleton-card" role="status" aria-label="Se încarcă evenimentele">
+				<div className="skeleton-card" role="status" aria-label={t('Se încarcă evenimentele')}>
 					<div className="skeleton skeleton-title"></div>
 					<div className="skeleton skeleton-text"></div>
 				</div>
@@ -185,7 +188,7 @@ const EventsPage = () => {
 										<div className="events-card-date" aria-hidden>
 											<span className="events-card-date-day">{start.getDate()}</span>
 											<span className="events-card-date-month">
-												{start.toLocaleDateString('ro-RO', { month: 'short' }).replace('.', '')}
+												{start.toLocaleDateString(dateLocale(), { month: 'short' }).replace('.', '')}
 											</span>
 										</div>
 									) : null;
@@ -205,7 +208,7 @@ const EventsPage = () => {
 										{(event.location || event.live_link) ? (
 											<div className="events-card-meta-row">
 												<span className="events-card-meta-icon" aria-hidden>📍</span>
-												<span>{event.location || 'Online'}</span>
+												<span>{event.location || t('Online')}</span>
 											</div>
 										) : null}
 										<div className="events-card-meta-row">
@@ -223,8 +226,11 @@ const EventsPage = () => {
 											<div className="events-card-meta-row">
 												<span className="events-card-meta-icon" aria-hidden>👥</span>
 												<span>
-													{event.registrations_count || 0} / {event.max_capacity} înscriși
-													{!history && isFull ? <span className="events-card-full"> • PLIN</span> : null}
+													{t('{count} / {capacity} înscriși', {
+														count: event.registrations_count || 0,
+														capacity: event.max_capacity,
+													})}
+													{!history && isFull ? <span className="events-card-full"> • {t('PLIN')}</span> : null}
 												</span>
 											</div>
 										) : null}
@@ -235,13 +241,13 @@ const EventsPage = () => {
 												className="lms-btn-primary"
 												onClick={(e) => handleRegister(event.id, e)}
 											>
-												Înscrie-te
+												{t('Înscrie-te')}
 											</button>
 										)}
 										{event.user_registered && (
 											<>
 												<button className="lms-btn-secondary" disabled>
-													✓ Înscris
+													✓ {t('Înscris')}
 												</button>
 												{!history && event.status !== 'cancelled' && event.status !== 'completed' ? (
 													<button
@@ -249,7 +255,7 @@ const EventsPage = () => {
 														className="lms-btn-secondary events-card-cancel-btn"
 														onClick={(e) => handleCancelRegistrationClick(event, e)}
 													>
-														Anulează înscrierea
+														{t('Anulează înscrierea')}
 													</button>
 												) : null}
 											</>
@@ -264,7 +270,7 @@ const EventsPage = () => {
 													setQuestionTarget(event);
 												}}
 											>
-												Întrebare
+												{t('Întrebare')}
 											</button>
 										) : null}
 									</div>
@@ -276,8 +282,8 @@ const EventsPage = () => {
 			) : (
 				<EmptyState
 					icon={<CalendarBlank size={30} weight="bold" />}
-					title={history ? 'Istoricul este gol' : 'Nu există evenimente'}
-					text={history ? 'Evenimentele încheiate vor apărea aici.' : 'Nu sunt programate evenimente momentan.'}
+					title={history ? t('Istoricul este gol') : t('Nu există evenimente')}
+					text={history ? t('Evenimentele încheiate vor apărea aici.') : t('Nu sunt programate evenimente momentan.')}
 				/>
 			))}
 			{!error && (
@@ -291,10 +297,10 @@ const EventsPage = () => {
 				open={Boolean(cancelTarget)}
 				onClose={() => !cancelLoading && setCancelTarget(null)}
 				onConfirm={handleConfirmCancelRegistration}
-				title="Anulare înscriere"
-				message={cancelTarget ? `Sigur dorești să anulezi înscrierea la „${cancelTarget.title}”?` : ''}
-				confirmLabel="Anulează înscrierea"
-				cancelLabel="Rămân"
+				title={t('Anulare înscriere')}
+				message={cancelTarget ? t('Sigur dorești să anulezi înscrierea la „{title}”?', { title: cancelTarget.title }) : ''}
+				confirmLabel={t('Anulează înscrierea')}
+				cancelLabel={t('Rămân')}
 				variant="danger"
 				loading={cancelLoading}
 			/>
@@ -307,7 +313,7 @@ const EventsPage = () => {
 				closeOnEscape
 			>
 				<div className="modal-header">
-					<h2 id="event-question-title" className="modal-title">Întrebare la tema evenimentului</h2>
+					<h2 id="event-question-title" className="modal-title">{t('Întrebare la tema evenimentului')}</h2>
 				</div>
 				<form
 					className="modal-body events-question-form"
@@ -318,7 +324,7 @@ const EventsPage = () => {
 				>
 					<p className="events-question-event">{questionTarget?.title}</p>
 					<label htmlFor="event-question-body">
-						Întrebarea ta
+						{t('Întrebarea ta')}
 						<textarea
 							id="event-question-body"
 							data-modal-initial-focus
@@ -326,7 +332,7 @@ const EventsPage = () => {
 							maxLength={2000}
 							value={questionText}
 							onChange={(e) => setQuestionText(e.target.value)}
-							placeholder="Scrie întrebarea despre tema evenimentului"
+							placeholder={t('Scrie întrebarea despre tema evenimentului')}
 						/>
 					</label>
 					<div className="modal-footer">
@@ -336,10 +342,10 @@ const EventsPage = () => {
 							disabled={questionSending}
 							onClick={() => setQuestionTarget(null)}
 						>
-							Renunță
+							{t('Renunță')}
 						</button>
 						<button type="submit" className="lms-btn-primary" disabled={questionSending}>
-							{questionSending ? 'Se trimite…' : 'Trimite'}
+							{questionSending ? t('Se trimite…') : t('Trimite')}
 						</button>
 					</div>
 				</form>

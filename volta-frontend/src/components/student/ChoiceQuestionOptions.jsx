@@ -1,4 +1,5 @@
 import React from 'react';
+import { useT } from '../../contexts/LanguageContextShared.js';
 import {
 	getChoiceTypeLabel,
 	isMultiSelectChoiceQuestion,
@@ -13,16 +14,17 @@ export default function ChoiceQuestionOptions({
 	onChange,
 	disabled = false,
 }) {
+	const t = useT();
 	const multi = isMultiSelectChoiceQuestion(question);
 	const inputType = multi ? 'checkbox' : 'radio';
 
 	return (
 		<div className="student-exam-choice-block">
 			<p className="student-exam-choice-hint">
-				<span className="student-exam-choice-type">{getChoiceTypeLabel(question)}</span>
-				{multi ? ' — poți selecta mai multe variante' : ' — selectează o singură variantă'}
+				<span className="student-exam-choice-type">{t(getChoiceTypeLabel(question))}</span>
+				{multi ? t(' — poți selecta mai multe variante') : t(' — selectează o singură variantă')}
 			</p>
-			<div className="student-exam-answer-options" role={multi ? 'group' : 'radiogroup'} aria-label="Variante de răspuns">
+			<div className="student-exam-answer-options" role={multi ? 'group' : 'radiogroup'} aria-label={t('Variante de răspuns')}>
 				{question.options.map((opt, i) => {
 					const isSelected = isChoiceOptionSelected(question, value, i);
 

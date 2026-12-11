@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContextShared.js';
 import { isLearningExemptRole } from '../constants/staffRoles';
 
 import { useToast } from '../contexts/ToastContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 
 import { handleApiError } from '../utils/errorHandler';
 import StructuredQuestionRenderer from '../components/student/StructuredQuestionRenderer';
@@ -95,6 +96,7 @@ function questionSolutionsHidden(question) {
 }
 
 const ExamPage = () => {
+	const t = useT();
 	const params = useParams();
 	const courseId = params.courseId ?? null;
 	const examId = params.examId;
@@ -412,28 +414,29 @@ const ExamPage = () => {
 		} catch (err) {
 			if (err?.response?.data?.questions_changed) {
 				await fetchExamData();
-				showWarning('Întrebările s-au actualizat. Verifică răspunsurile înainte de trimitere.');
+				showWarning(t('Întrebările s-au actualizat. Verifică răspunsurile înainte de trimitere.'));
 				return;
 			}
 			const errorMessage = handleApiError(err, 'submitExam');
+			const keptAnswers = t('Răspunsurile tale sunt păstrate. Poți trimite din nou.');
 			setError(errorMessage
-				? `${errorMessage} Răspunsurile tale sunt păstrate. Poți trimite din nou.`
-				: 'Eroare la trimiterea testului. Răspunsurile tale sunt păstrate. Poți trimite din nou.');
+				? `${errorMessage} ${keptAnswers}`
+				: t('Eroare la trimiterea testului. Răspunsurile tale sunt păstrate. Poți trimite din nou.'));
 		} finally {
             submitInFlightRef.current = false;
             setSubmitting(false);
         }
-	}, [examId, answers, exam, courseId, examKind, user?.id, submitted, startTime, persistProgress, fetchExamData, showWarning]);
+	}, [examId, answers, exam, courseId, examKind, user?.id, submitted, startTime, persistProgress, fetchExamData, showWarning, t]);
     latestSubmitRef.current = handleSubmit;
 
 	// Handle retry
 	const handleRetry = useCallback(async () => {
 		if (!exam?.can_retake) {
-			showWarning('Ai atins numărul maxim de încercări pentru acest test.');
+			showWarning(t('Ai atins numărul maxim de încercări pentru acest test.'));
 			return;
 		}
 		await fetchExamData({ forceFreshAttempt: true });
-	}, [exam, fetchExamData, showWarning]);
+	}, [exam, fetchExamData, showWarning, t]);
 
 	// Format time
 	const formatTime = useCallback((seconds) => {
@@ -628,7 +631,7 @@ const ExamPage = () => {
 			<div className="student-exam-page">
 				<div className="student-exam-loading">
 					<div className="student-loading-spinner"></div>
-					<p>Se încarcă testul...</p>
+					<p>{t('Se încarcă testul...')}</p>
 				</div>
 			</div>
 		);
@@ -639,10 +642,10 @@ const ExamPage = () => {
 			<div className="student-exam-page">
 				<div className="student-exam-error">
 					<WarningCircle size={28} weight="duotone" aria-hidden />
-					<h2>{errorLocked ? 'Test blocat' : 'Testul nu poate fi deschis'}</h2>
-					<p>{error || 'Testul nu a fost găsit'}</p>
+					<h2>{errorLocked ? t('Test blocat') : t('Testul nu poate fi deschis')}</h2>
+					<p>{t(error || 'Testul nu a fost găsit')}</p>
 					<Link to={back.to} className="student-exam-btn lms-btn-primary">
-						{back.label}
+						{t(back.label)}
 					</Link>
 				</div>
 			</div>
@@ -658,28 +661,28 @@ const ExamPage = () => {
 					<h1 id="exam-start-title" className="student-exam-start-title">{exam.title}</h1>
 					{exam.description ? <p className="student-exam-start-description">{exam.description}</p> : null}
 					<dl className="student-exam-start-facts">
-						<div><dt>Întrebări</dt><dd>{exam.question_count ?? '—'}</dd></div>
-						<div><dt>Timp</dt><dd>{minutes > 0 ? `${minutes} min` : 'Fără limită'}</dd></div>
-						<div><dt>Încercări rămase</dt><dd>{remaining == null ? 'Nelimitate' : remaining}</dd></div>
-						<div><dt>Promovare</dt><dd>{formatPercent(exam.passing_score ?? 70)}</dd></div>
+						<div><dt>{t('Întrebări')}</dt><dd>{exam.question_count ?? '—'}</dd></div>
+						<div><dt>{t('Timp')}</dt><dd>{minutes > 0 ? t('{count} min', { count: minutes }) : t('Fără limită')}</dd></div>
+						<div><dt>{t('Încercări rămase')}</dt><dd>{remaining == null ? t('Nelimitate') : remaining}</dd></div>
+						<div><dt>{t('Promovare')}</dt><dd>{formatPercent(exam.passing_score ?? 70)}</dd></div>
 					</dl>
 					{minutes > 0 ? (
 						<p className="student-exam-start-note">
-							Cronometrul pornește când apeși „Începe testul” și nu se oprește dacă ieși din pagină.
+							{t('Cronometrul pornește când apeși „Începe testul” și nu se oprește dacă ieși din pagină.')}
 						</p>
 					) : null}
 					{remaining === 1 ? (
-						<p className="student-exam-start-note student-exam-start-note--warn">Ai o singură încercare.</p>
+						<p className="student-exam-start-note student-exam-start-note--warn">{t('Ai o singură încercare.')}</p>
 					) : null}
-					{error ? <p role="alert" className="student-exam-start-error">{error}</p> : null}
+					{error ? <p role="alert" className="student-exam-start-error">{t(error)}</p> : null}
 					<div className="student-exam-start-actions">
-						<Link to={back.to} className="student-exam-btn student-exam-btn-secondary">{back.label}</Link>
+						<Link to={back.to} className="student-exam-btn student-exam-btn-secondary">{t(back.label)}</Link>
 						<button
 							type="button"
 							className="student-exam-btn lms-btn-primary"
 							onClick={() => fetchExamData({ start: true })}
 						>
-							Începe testul
+							{t('Începe testul')}
 						</button>
 					</div>
 				</section>
@@ -707,8 +710,8 @@ const ExamPage = () => {
 		const matchingUserValues = Array.isArray(userAnswer) ? userAnswer : [];
 		const orderingUserValues = Array.isArray(userAnswer) ? userAnswer : [];
 		const statusLabel = isCorrect === null
-			? (hasOptions || isStructured ? 'Răspuns trimis' : 'Tip fără opțiuni')
-			: (isCorrect ? '✓ Corect' : '✗ Incorect');
+			? (hasOptions || isStructured ? t('Răspuns trimis') : t('Tip fără opțiuni'))
+			: (isCorrect ? t('✓ Corect') : t('✗ Incorect'));
 		const feedbackToneClass = isCorrect === null ? 'submitted' : (isCorrect ? 'correct' : 'incorrect');
 		// rezumatul din antet e text simplu (întrebarea poate fi HTML din editor)
 		const questionPlain = stripRichTextToPlain(typeof q.text === 'string' ? q.text : '');
@@ -729,8 +732,8 @@ const ExamPage = () => {
 							return (
 								<div key={left.id} className="student-exam-feedback-item-answer">
 									<div><strong>{left.text}</strong></div>
-									<div>Răspunsul tău: {selectedItem?.text || '—'}</div>
-									{canShowCorrectAnswers && !isCorrect && <div>Răspuns corect: {correctItem?.text || '—'}</div>}
+									<div>{t('Răspunsul tău:')} {selectedItem?.text || '—'}</div>
+									{canShowCorrectAnswers && !isCorrect && <div>{t('Răspuns corect:')} {correctItem?.text || '—'}</div>}
 								</div>
 							);
 						})}
@@ -743,15 +746,15 @@ const ExamPage = () => {
 							const correctChoice = q.imageMatching.correctMap?.[pairIndex];
 							const selectedItem = q.imageMatching.rightItems?.find((option) => String(option.id) === String(userChoice));
 							const correctItem = q.imageMatching.rightItems?.find((option) => String(option.id) === String(correctChoice));
-							return <div key={left.id} className="student-exam-feedback-item-answer"><div><strong>{left.text}</strong></div><div>Imaginea ta: {selectedItem ? <img src={toImageUrl(selectedItem.image_url) || selectedItem.image_url} alt={selectedItem.alt || ''} style={{ display: 'block', maxWidth: 160, maxHeight: 110, objectFit: 'cover', borderRadius: 6 }} /> : '—'}</div>{canShowCorrectAnswers && !isCorrect && <div>Imaginea corectă: {correctItem ? <img src={toImageUrl(correctItem.image_url) || correctItem.image_url} alt={correctItem.alt || ''} style={{ display: 'block', maxWidth: 160, maxHeight: 110, objectFit: 'cover', borderRadius: 6 }} /> : '—'}</div>}</div>;
+							return <div key={left.id} className="student-exam-feedback-item-answer"><div><strong>{left.text}</strong></div><div>{t('Imaginea ta:')} {selectedItem ? <img src={toImageUrl(selectedItem.image_url) || selectedItem.image_url} alt={selectedItem.alt || ''} style={{ display: 'block', maxWidth: 160, maxHeight: 110, objectFit: 'cover', borderRadius: 6 }} /> : '—'}</div>{canShowCorrectAnswers && !isCorrect && <div>{t('Imaginea corectă:')} {correctItem ? <img src={toImageUrl(correctItem.image_url) || correctItem.image_url} alt={correctItem.alt || ''} style={{ display: 'block', maxWidth: 160, maxHeight: 110, objectFit: 'cover', borderRadius: 6 }} /> : '—'}</div>}</div>;
 						})}
 					</div>
 				)}
 				{hasOrdering && q.ordering && (
 					<div className="student-exam-feedback-item-answers">
-						<div>Ordinea ta: {orderingUserValues.map((id) => q.ordering.items?.find((item) => String(item.id) === String(id))?.text).filter(Boolean).join(' • ')}</div>
+						<div>{t('Ordinea ta:')} {orderingUserValues.map((id) => q.ordering.items?.find((item) => String(item.id) === String(id))?.text).filter(Boolean).join(' • ')}</div>
 						{canShowCorrectAnswers && !isCorrect && (
-							<div>Ordinea corectă: {(q.ordering.correctOrder || []).map((id) => q.ordering.items?.find((item) => String(item.id) === String(id))?.text).filter(Boolean).join(' • ')}</div>
+							<div>{t('Ordinea corectă:')} {(q.ordering.correctOrder || []).map((id) => q.ordering.items?.find((item) => String(item.id) === String(id))?.text).filter(Boolean).join(' • ')}</div>
 						)}
 					</div>
 				)}
@@ -759,13 +762,13 @@ const ExamPage = () => {
 					<div className="student-exam-feedback-item-answers">
 						{userAnswerIndices.length > 0 && (
 							<div className="student-exam-feedback-item-user">
-								<strong>Răspunsul tău:</strong>{' '}
+								<strong>{t('Răspunsul tău:')}</strong>{' '}
 								{userAnswerIndices.map((i) => q.options?.[i]).filter(Boolean).join('; ') || '—'}
 							</div>
 						)}
 						{canShowCorrectAnswers && !isCorrect && correctIndices.length > 0 && (
 							<div className="student-exam-feedback-item-correct">
-								<strong>Răspuns corect:</strong>{' '}
+								<strong>{t('Răspuns corect:')}</strong>{' '}
 								{correctIndices.map((i) => q.options?.[i]).filter(Boolean).join('; ')}
 							</div>
 						)}
@@ -823,15 +826,15 @@ const ExamPage = () => {
                 });
                 if (index >= 0) setCurrentQuestionIndex(index);
             }}>
-                {error && <p role="alert" className="student-exam-error">{error}</p>}
+                {error && <p role="alert" className="student-exam-error">{t(error)}</p>}
 			{isPreviewMode ? (
 				<p className="student-exam-preview-note" role="note">
-					Previzualizare: parcurgi testul ca un cursant, dar răspunsurile și rezultatul nu se salvează.
+					{t('Previzualizare: parcurgi testul ca un cursant, dar răspunsurile și rezultatul nu se salvează.')}
 				</p>
 			) : null}
 			{submitted ? (
 				<Link to={back.to} className="student-exam-back-link student-exam-back-link--accent">
-					← {back.label}
+					← {t(back.label)}
 				</Link>
 			) : null}
 
@@ -850,7 +853,7 @@ const ExamPage = () => {
 				{mobileSingleQuestion && exam.questions.length > 0 ? (
 					<div className="student-exam-mobile-progress">
 						<span className="student-exam-mobile-progress-label">
-							Întrebarea {currentQuestionIndex + 1} din {exam.questions.length}
+							{t('Întrebarea {current} din {total}', { current: currentQuestionIndex + 1, total: exam.questions.length })}
 						</span>
 						<div className="student-exam-mobile-progress-track" aria-hidden>
 							<div
@@ -869,10 +872,10 @@ const ExamPage = () => {
 					{!isMobile ? (
 					<details className="exam-question-overview" open>
 					<summary>
-						Întrebări
+						{t('Întrebări')}
 					</summary>
-					<aside className="student-exam-nav" aria-label="Navigare întrebări">
-						<div className="student-exam-nav-title">Întrebări</div>
+					<aside className="student-exam-nav" aria-label={t('Navigare întrebări')}>
+						<div className="student-exam-nav-title">{t('Întrebări')}</div>
 						<div className="student-exam-nav-list">
 							{exam.questions.map((q, idx) => {
 								const status = getQuestionStatus(q.id, idx);
@@ -886,8 +889,13 @@ const ExamPage = () => {
 										type="button"
 										onClick={() => canJumpToQuestion && scrollToQuestion(idx)}
 										className={`student-exam-nav-item ${status === 'current' ? 'current' : ''} ${status === 'answered' ? 'answered' : ''}`}
-										title={`Întrebarea ${idx + 1}`}
-										aria-label={`Întrebarea ${idx + 1}, ${isChoiceAnswered(q, answers[q.id]) ? 'completată' : 'fără răspuns'}`}
+										title={t('Întrebarea {number}', { number: idx + 1 })}
+										aria-label={t(
+											isChoiceAnswered(q, answers[q.id])
+												? 'Întrebarea {number}, completată'
+												: 'Întrebarea {number}, fără răspuns',
+											{ number: idx + 1 },
+										)}
 										aria-current={status === 'current' ? 'true' : undefined}
 										disabled={!canJumpToQuestion}
 									>
@@ -926,7 +934,7 @@ const ExamPage = () => {
 										<RichTextHtml
 											html={q.text}
 											className="student-exam-question-text"
-											fallback={<div className="student-exam-question-text">Întrebare fără conținut</div>}
+											fallback={<div className="student-exam-question-text">{t('Întrebare fără conținut')}</div>}
 										/>
 										{(q.comment || q.explanation) && !submitted ? (
 											<RichTextHtml
@@ -954,7 +962,7 @@ const ExamPage = () => {
 								) : (
 									<div className="student-exam-answer-options">
 										<span className="student-exam-answer-option default">
-											<span>Tip de întrebare fără opțiuni afișabile</span>
+											<span>{t('Tip de întrebare fără opțiuni afișabile')}</span>
 										</span>
 									</div>
 								)}
@@ -973,30 +981,33 @@ const ExamPage = () => {
 						<div className="student-exam-result-icon">{needsManualReview ? '⏳' : (result.passed ? '✓' : '✗')}</div>
 						<div className="student-exam-result-title">
 							{needsManualReview
-								? 'În curs de corectare'
-								: `${resultPercent} ${result.passed ? 'Promovat' : 'Nepromovat'}`}
+								? t('În curs de corectare')
+								: `${resultPercent} ${result.passed ? t('Promovat') : t('Nepromovat')}`}
 						</div>
 						{needsManualReview ? (
 							<div className="student-exam-result-subtitle">
-								Rezultatul final vine după evaluarea instructorului.
+								{t('Rezultatul final vine după evaluarea instructorului.')}
 							</div>
 						) : (!result.passed && allowedAttempts > 1 && exam.remaining_attempts > 0) ? (
 							<div className="student-exam-result-subtitle">
-								{exam.remaining_attempts}/{allowedAttempts} încercări rămase
+								{t('{remaining}/{allowed} încercări rămase', {
+									remaining: exam.remaining_attempts,
+									allowed: allowedAttempts,
+								})}
 							</div>
 						) : null}
 					</div>
 
 					{showsPartialManualReview && (
 						<p className="student-exam-result-notice">
-							Rezultat provizoriu: vezi partea evaluată automat acum, iar răspunsurile deschise rămân în verificare manuală.
+							{t('Rezultat provizoriu: vezi partea evaluată automat acum, iar răspunsurile deschise rămân în verificare manuală.')}
 						</p>
 					)}
 					{canShowInstantResults && (
 					<>
 					<div className="student-exam-result-stats">
 						<div className="student-exam-result-stat">
-							<div className="student-exam-result-stat-label">Scor</div>
+							<div className="student-exam-result-stat-label">{t('Scor')}</div>
 							<div className="student-exam-result-stat-value">
 								{result.score} / {result.total_points}
 							</div>
@@ -1009,7 +1020,7 @@ const ExamPage = () => {
 					{canShowInstantResults && exam.questions.length > 0 && (
 					<>
 						{isMobile && (
-							<h2 className="student-exam-feedback-section-title">Detalii răspunsuri</h2>
+							<h2 className="student-exam-feedback-section-title">{t('Detalii răspunsuri')}</h2>
 						)}
 						<div className="student-exam-final-feedback">
 							{exam.questions.map((q, idx) => renderExamFeedbackItem(q, idx))}
@@ -1027,8 +1038,8 @@ const ExamPage = () => {
                     setConfirmSubmitOpen(false);
                     handleSubmit();
                 }}
-                title="Trimiți testul?"
-                message="După trimitere nu mai poți modifica răspunsurile."
+                title={t('Trimiți testul?')}
+                message={t('După trimitere nu mai poți modifica răspunsurile.')}
                 confirmLabel="Trimite testul"
                 cancelLabel="Mai verific"
                 variant="primary"
@@ -1042,13 +1053,13 @@ const ExamPage = () => {
                 homeLabel="Pagina principală"
                 canSubmit={timeRemaining === 0 || unansweredCount === 0}
                 submitHint={unansweredCount > 0 && timeRemaining !== 0
-                    ? `Răspunde la toate întrebările ca să trimiți testul (${unansweredCount} fără răspuns).`
+                    ? t('Răspunde la toate întrebările ca să trimiți testul ({count} fără răspuns).', { count: unansweredCount })
                     : ''}
                 canGoBack={canGoBack}
                 canGoNext={canGoNext}>
                 {submitted && result && exam.can_retake && !result.passed && !needsManualReview && (
                     <button type="button" onClick={handleRetry} className="lms-btn-primary">
-                        Reîncearcă
+                        {t('Reîncearcă')}
                     </button>
                 )}
             </TestAttemptFooter>

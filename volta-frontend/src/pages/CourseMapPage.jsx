@@ -30,6 +30,7 @@ import { courseMapsService, adminService } from '../services/api';
 import { courseCoverSrc } from '../utils/imageUrl';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 
 import { useToast } from '../contexts/ToastContextShared.js';
 import { CourseShowcaseCard } from '../components/ui/course-showcase-card';
@@ -44,33 +45,34 @@ import { courseDeadlineLabel } from '../utils/courseDeadline';
 /**
  * Pagina unei mape de cursuri (folder).
  */
-function formatDuration(minutes) {
+function formatDuration(minutes, t) {
 	if (!minutes || minutes < 1) return '—';
-	if (minutes < 60) return `${minutes} min`;
+	if (minutes < 60) return t('{minutes} min', { minutes });
 	const h = Math.floor(minutes / 60);
 	const m = minutes % 60;
-	return m ? `${h} h ${m} min` : `${h} h`;
+	return m ? t('{hours} h {minutes} min', { hours: h, minutes: m }) : t('{hours} h', { hours: h });
 }
 
 function sortableCourseId(courseId) {
 	return `course-map-page-course-${courseId}`;
 }
 
-function courseMapCourseSubtitle(course, fmtDur, { staff = false } = {}) {
+function courseMapCourseSubtitle(course, fmtDur, { staff = false, t } = {}) {
 	const dur = fmtDur(course.estimated_duration_minutes);
 	const prog = course.progress_percentage ?? 0;
 	const parts = [];
 	if (dur && dur !== '—') parts.push(dur);
 	// personalul nu parcurge cursurile: progresul lui nu spune nimic despre curs
 	if (staff) return parts.join(' · ') || null;
-	if (Number(prog) >= 100) parts.push('Finalizat');
-	else if (Number(prog) > 0) parts.push(`Progres ${courseProgressLabel(prog)}`);
+	if (Number(prog) >= 100) parts.push(t('Finalizat'));
+	else if (Number(prog) > 0) parts.push(t('Progres {progress}', { progress: courseProgressLabel(prog) }));
 	// fără progres: starea spune mai mult decât eticheta generică „Curs”
-	else parts.push('Neînceput');
+	else parts.push(t('Neînceput'));
 	return parts.join(' · ');
 }
 
 function CourseMapCourseCard({ course, fmtDur, onNavigateCourse, themeHsl }) {
+	const t = useT();
 	const coverSrc = courseCoverSrc(course);
 	const imageUrl = coverSrc || COURSE_SHOWCASE_FALLBACK_IMAGE;
 	return (
@@ -78,7 +80,7 @@ function CourseMapCourseCard({ course, fmtDur, onNavigateCourse, themeHsl }) {
 			<CourseShowcaseCard
 				imageUrl={imageUrl}
 				title={course.title}
-				subtitle={courseMapCourseSubtitle(course, fmtDur)}
+				subtitle={courseMapCourseSubtitle(course, fmtDur, { t })}
 				deadlineLabel={courseDeadlineLabel(course)}
 				progress={course.progress_percentage ?? 0}
 				themeHsl={themeHsl}
@@ -101,6 +103,7 @@ function SortableCourseMapCourseCard({
 	onEdit,
 	statusBusy,
 }) {
+	const t = useT();
 	const sid = sortableCourseId(course.id);
 	const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: sid });
 	const style = {
@@ -112,7 +115,7 @@ function SortableCourseMapCourseCard({
 	const coverSrc = courseCoverSrc(course);
 	const imageUrl = coverSrc || COURSE_SHOWCASE_FALLBACK_IMAGE;
 	const dragHandle = (
-		<DragHandle attributes={attributes} listeners={listeners} label="Trage pentru a reordona cursul în mapă" />
+		<DragHandle attributes={attributes} listeners={listeners} label={t('Trage pentru a reordona cursul în mapă')} />
 	);
 	return (
 		<div
@@ -123,7 +126,7 @@ function SortableCourseMapCourseCard({
 			<CourseShowcaseCard
 				imageUrl={imageUrl}
 				title={course.title}
-				subtitle={courseMapCourseSubtitle(course, fmtDur, { staff: true })}
+				subtitle={courseMapCourseSubtitle(course, fmtDur, { staff: true, t })}
 				progress={null}
 				themeHsl={themeHsl}
 				showAccentRibbon
@@ -151,6 +154,7 @@ const CourseMapPage = () => {
 	const location = useLocation();
 	const { user, canMutateInAdminArea, canEditCoursesAsStaff } = useAuth();
 	const { showToast } = useToast();
+	const t = useT();
 	const isAdminRoute = location.pathname.startsWith('/admin/');
 	const canShowMapHeaderEdit = canEditCoursesAsStaff && isAdminRoute;
 	const isAdmin = user?.role === 'admin' || user?.role === 'instructor';
@@ -161,14 +165,14 @@ const CourseMapPage = () => {
 		: '/courses';
 	const mapsListShortLabel = isAdmin
 		? user?.actualRole === 'instructor'
-			? 'Înapoi la cursuri'
-			: 'Înapoi la mape'
-		: 'Înapoi la Cursuri';
+			? t('Înapoi la cursuri')
+			: t('Înapoi la mape')
+		: t('Înapoi la Cursuri');
 	const mapsListAriaLabel = isAdmin
 		? user?.actualRole === 'instructor'
-			? 'Înapoi la lista de cursuri din admin'
-			: 'Înapoi la lista de mape de curs'
-		: 'Înapoi la lista de cursuri și mape';
+			? t('Înapoi la lista de cursuri din admin')
+			: t('Înapoi la lista de mape de curs')
+		: t('Înapoi la lista de cursuri și mape');
 	const [map, setMap] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState(null);
@@ -222,9 +226,9 @@ const CourseMapPage = () => {
 			const order = next.map((c, i) => ({ course_id: c.id, order: i }));
 			const updated = await adminService.reorderCourseMapCourses(map.id, order);
 			setMap(updated);
-			showToast('Ordinea cursurilor în mapă a fost salvată.', 'success');
+			showToast(t('Ordinea cursurilor în mapă a fost salvată.'), 'success');
 		} catch (err) {
-			showToast(err?.response?.data?.message || 'Nu s-a putut salva ordinea cursurilor', 'error');
+			showToast(t(err?.response?.data?.message || 'Nu s-a putut salva ordinea cursurilor'), 'error');
 			setOrderedCourses(map.courses ? [...map.courses] : []);
 		}
 	};
@@ -262,7 +266,7 @@ const CourseMapPage = () => {
 			<div className="course-map-page">
 				<div className="course-map-page-loading">
 					<div className="course-map-page-spinner" />
-					<p>Se încarcă...</p>
+					<p>{t('Se încarcă...')}</p>
 				</div>
 			</div>
 		);
@@ -272,7 +276,7 @@ const CourseMapPage = () => {
 		return (
 			<div className="course-map-page">
 				<div className="course-map-page-error">
-					<p>{error || 'Nu s-a putut încărca mapa.'}</p>
+					<p>{t(error || 'Nu s-a putut încărca mapa.')}</p>
 					<button type="button" className="lms-btn-primary course-map-page-btn" onClick={() => navigate(mapsListPath)}>
 						<ArrowLeft size={18} weight="bold" aria-hidden="true" />
 						{mapsListShortLabel}
@@ -315,13 +319,13 @@ const CourseMapPage = () => {
 							title={mapsListShortLabel}
 						>
 							<ArrowLeft size={20} weight="bold" aria-hidden="true" />
-							<span className="course-map-page-back-label">Înapoi</span>
+							<span className="course-map-page-back-label">{t('Înapoi')}</span>
 						</button>
 						<div className="course-map-page-title-block">
 							<div className="course-map-page-title-row">
 								<h1 className="course-map-page-title">{name}</h1>
 								{isVirtualMap && isAdmin ? (
-									<span className="course-map-page-virtual-badge">Mapă virtuală</span>
+									<span className="course-map-page-virtual-badge">{t('Mapă virtuală')}</span>
 								) : null}
 							</div>
 							{description && <p className="course-map-page-description">{description}</p>}
@@ -335,8 +339,8 @@ const CourseMapPage = () => {
 					<p className="course-map-page-dnd-hint" role="note">
 						<Info size={18} weight="bold" aria-hidden />
 						<span>
-							Trage cursurile de <strong>butonul de mutare</strong> din colțul cardului ca să le reordonezi. Poți{' '}
-							<strong>adăuga sau schimba imaginea</strong> din zona copertei pe fiecare card.
+							{t('Trage cursurile de')} <strong>{t('butonul de mutare')}</strong> {t('din colțul cardului ca să le reordonezi.')} {t('Poți')}{' '}
+							<strong>{t('adăuga sau schimba imaginea')}</strong> {t('din zona copertei pe fiecare card.')}
 						</span>
 					</p>
 				)}
@@ -349,7 +353,7 @@ const CourseMapPage = () => {
 										<SortableCourseMapCourseCard
 											key={course.id}
 											course={course}
-											fmtDur={formatDuration}
+											fmtDur={(minutes) => formatDuration(minutes, t)}
 											onNavigateCourse={navigateToCourse}
 											themeHsl={mapThemeHsl}
 											canMutate={canMutateInAdminArea}
@@ -368,7 +372,7 @@ const CourseMapPage = () => {
 								<CourseMapCourseCard
 									key={course.id}
 									course={course}
-									fmtDur={formatDuration}
+									fmtDur={(minutes) => formatDuration(minutes, t)}
 									onNavigateCourse={navigateToCourse}
 									themeHsl={mapThemeHsl}
 								/>
@@ -376,7 +380,7 @@ const CourseMapPage = () => {
 						</div>
 					)
 				) : (
-					<EmptyState icon={<Books size={30} weight="bold" />} title="Nu există cursuri în această mapă">
+					<EmptyState icon={<Books size={30} weight="bold" />} title={t('Nu există cursuri în această mapă')}>
 						<button type="button" className="course-map-page-btn" onClick={() => navigate(mapsListPath)}>
 							<ArrowLeft size={18} weight="bold" aria-hidden="true" />
 							{mapsListShortLabel}

@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 import { profileService, adminService } from '../services/api';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 
 import { useToast } from '../contexts/ToastContextShared.js';
 import ConfirmModal from '../components/common/ConfirmModal';
@@ -85,6 +86,7 @@ const ProfilePage = () => {
 	const navigate = useNavigate();
 	const { user: currentUser, checkAuth } = useAuth();
 	const { showToast } = useToast();
+	const t = useT();
 	const fileInputRef = useRef(null);
 	const [profileData, setProfileData] = useState(null);
 	const [loading, setLoading] = useState(true);
@@ -141,14 +143,14 @@ const ProfilePage = () => {
 		try {
 			if (course?.manually_completed) {
 				await adminService.unmarkCourseCompleted(userId, courseId);
-				showToast('Cursul a fost resetat la 0%', 'success');
+				showToast(t('Cursul a fost resetat la 0%'), 'success');
 			} else {
 				await adminService.markCourseCompleted(userId, courseId);
-				showToast('Curs marcat ca finalizat', 'success');
+				showToast(t('Curs marcat ca finalizat'), 'success');
 			}
 			await fetchData();
 		} catch (err) {
-			showToast(err?.response?.data?.message || 'Nu s-a putut modifica finalizarea cursului', 'error');
+			showToast(err?.response?.data?.message || t('Nu s-a putut modifica finalizarea cursului'), 'error');
 		} finally {
 			setCompletingCourseId(null);
 			setResetCourseId(null);
@@ -161,10 +163,10 @@ const ProfilePage = () => {
 		setGrantingAttemptKey(key);
 		try {
 			const granted = await adminService.grantTestExtraAttempt(userId, testId, courseId);
-			showToast(granted?.message || 'A fost adăugată 1 încercare', 'success');
+			showToast(granted?.message || t('A fost adăugată 1 încercare'), 'success');
 			await fetchData();
 		} catch (err) {
-			showToast(err?.response?.data?.message || 'Nu s-a putut adăuga încercarea', 'error');
+			showToast(err?.response?.data?.message || t('Nu s-a putut adăuga încercarea'), 'error');
 		} finally {
 			setGrantingAttemptKey(null);
 		}
@@ -178,12 +180,12 @@ const ProfilePage = () => {
 	const handleAvatarChange = (e) => {
 		const file = e.target?.files?.[0];
 		if (!file || !file.type.startsWith('image/')) {
-			showToast('Alege o imagine (JPG, PNG, GIF sau WebP)', 'error');
+			showToast(t('Alege o imagine (JPG, PNG, GIF sau WebP)'), 'error');
 			if (fileInputRef.current) fileInputRef.current.value = '';
 			return;
 		}
 		if (file.size > 2 * 1024 * 1024) {
-			showToast('Imaginea trebuie să aibă maxim 2 MB', 'error');
+			showToast(t('Imaginea trebuie să aibă maxim 2 MB'), 'error');
 			return;
 		}
 		setAvatarEditorState({
@@ -201,10 +203,10 @@ const ProfilePage = () => {
 				setProfileData((prev) => prev ? { ...prev, user: { ...prev.user, avatar: data.user.avatar } } : prev);
 				await checkAuth();
 				setAvatarEditorState(null);
-				showToast('Poza de profil a fost actualizată', 'success');
+				showToast(t('Poza de profil a fost actualizată'), 'success');
 			}
 		} catch (err) {
-			showToast(err?.response?.data?.message || 'Eroare la încărcarea pozei', 'error');
+			showToast(err?.response?.data?.message || t('Eroare la încărcarea pozei'), 'error');
 		} finally {
 			setUploadingAvatar(false);
 			if (fileInputRef.current) fileInputRef.current.value = '';
@@ -222,9 +224,9 @@ const ProfilePage = () => {
 			setShowRemoveAvatarConfirm(false);
 			setProfileData((prev) => prev ? { ...prev, user: { ...prev.user, avatar: null } } : prev);
 			await checkAuth();
-			showToast('Poza de profil a fost ștearsă', 'success');
+			showToast(t('Poza de profil a fost ștearsă'), 'success');
 		} catch  {
-			showToast('Eroare la ștergerea pozei', 'error');
+			showToast(t('Eroare la ștergerea pozei'), 'error');
 		} finally {
 			setUploadingAvatar(false);
 		}
@@ -236,7 +238,7 @@ const ProfilePage = () => {
 		return (
 			<div className="va-profile-container">
 				<div className="va-profile-error">
-					{error || 'Eroare la încărcarea profilului'}
+					{error ? t(error) : t('Eroare la încărcarea profilului')}
 				</div>
 			</div>
 		);
@@ -258,8 +260,8 @@ const ProfilePage = () => {
 	})();
 
 	const roleLabel = isViewingOtherUser
-		? ({ admin: 'Administrator', instructor: 'Instructor', analyst: 'Analist' }[profileData.user.role] || 'Utilizator')
-		: 'Utilizator';
+		? ({ admin: t('Administrator'), instructor: t('Instructor'), analyst: t('Analist') }[profileData.user.role] || t('Utilizator'))
+		: t('Utilizator');
 	const needle = normalizeSearch(courseQuery);
 	const visibleCourses = needle
 		? filteredCourses.filter((course) => normalizeSearch([
@@ -274,31 +276,31 @@ const ProfilePage = () => {
 	const courseTestsNote = (course) => {
 		const tests = Array.isArray(course.tests) ? course.tests : [];
 		if (tests.length === 0) return null;
-		if (tests.every((test) => test.status === 'passed')) return tests.length === 1 ? 'Test: promovat ✓' : 'Teste: promovate ✓';
-		if (tests.some((test) => test.status === 'pending')) return 'Test: în corectare';
-		if (tests.some((test) => test.status === 'failed')) return 'Test: nepromovat';
-		if (tests.some((test) => test.status === 'in_progress')) return 'Test: în progres';
-		return 'Test: neînceput';
+		if (tests.every((test) => test.status === 'passed')) return tests.length === 1 ? t('Test: promovat ✓') : t('Teste: promovate ✓');
+		if (tests.some((test) => test.status === 'pending')) return t('Test: în corectare');
+		if (tests.some((test) => test.status === 'failed')) return t('Test: nepromovat');
+		if (tests.some((test) => test.status === 'in_progress')) return t('Test: în progres');
+		return t('Test: neînceput');
 	};
 
 	const renderTestResult = (test) => {
-		if (test.status === 'passed') return { label: `${formatPercent(test.percentage)} · Promovat`, tone: 'passed' };
-		if (test.status === 'pending') return { label: 'În corectare', tone: 'pending' };
-		if (test.status === 'in_progress') return { label: 'În progres', tone: 'progress' };
-		if (test.status === 'failed') return { label: `${formatPercent(test.percentage)} · Nepromovat`, tone: 'failed' };
-		return { label: 'Neînceput', tone: 'idle' };
+		if (test.status === 'passed') return { label: t('{percent} · Promovat', { percent: formatPercent(test.percentage) }), tone: 'passed' };
+		if (test.status === 'pending') return { label: t('În corectare'), tone: 'pending' };
+		if (test.status === 'in_progress') return { label: t('În progres'), tone: 'progress' };
+		if (test.status === 'failed') return { label: t('{percent} · Nepromovat', { percent: formatPercent(test.percentage) }), tone: 'failed' };
+		return { label: t('Neînceput'), tone: 'idle' };
 	};
 
 	const renderCourseCard = (course) => {
 		const status = course.status || 'not_accessed';
 		const courseLink = isViewingOtherUser ? `/admin/courses/${course.id}` : `/courses/${course.id}`;
 		const actionLabel = isViewingOtherUser
-			? 'Deschide'
+			? t('Deschide')
 			: status === 'not_accessed'
-				? 'Începe cursul'
+				? t('Începe cursul')
 				: status === 'completed' || (course.progress || 0) >= 100
-					? 'Vezi cursul'
-					: 'Continuă';
+					? t('Vezi cursul')
+					: t('Continuă');
 		const progress = Math.max(0, Math.min(100, Number(course.progress) || 0));
 		const deadlineLabel = courseDeadlineLabel(course);
 
@@ -307,7 +309,7 @@ const ProfilePage = () => {
 				<div className="va-up-card-head">
 					<h3 className="va-up-card-title" title={course.title}>{course.title}</h3>
 					<span className={`va-up-status is-${status}`}>
-						{status === 'completed' ? 'Finalizat' : status === 'failed' ? 'Nepromovat' : status === 'in_progress' ? 'În curs' : 'Neaccesat'}
+						{status === 'completed' ? t('Finalizat') : status === 'failed' ? t('Nepromovat') : status === 'in_progress' ? t('În curs') : t('Neaccesat')}
 					</span>
 				</div>
 				{course.description ? <p className="va-up-card-desc">{course.description}</p> : null}
@@ -320,7 +322,7 @@ const ProfilePage = () => {
 						</div>
 						<span className="va-up-progress-label">
 							{courseProgressText(course, { status, progress })}
-							{course.totalModules ? ` · ${course.completedModules ?? 0}/${course.totalModules} module` : ''}
+							{course.totalModules ? ` · ${t('{done}/{total} module', { done: course.completedModules ?? 0, total: course.totalModules })}` : ''}
 						</span>
 					</div>
 				) : null}
@@ -329,7 +331,7 @@ const ProfilePage = () => {
 				) : null}
 				{status === 'not_accessed' ? (
 					<p className="va-up-card-note">
-						{isViewingOtherUser ? 'Nu a deschis încă acest curs.' : 'Nu ai deschis încă acest curs.'}
+						{isViewingOtherUser ? t('Nu a deschis încă acest curs.') : t('Nu ai deschis încă acest curs.')}
 					</p>
 				) : null}
 
@@ -351,14 +353,14 @@ const ProfilePage = () => {
 												<button
 													type="button"
 													className="lms-btn-secondary lms-btn-sm va-up-test-answers"
-													aria-label={`Vezi răspunsurile la ${test.title} din ${course.title}`}
+													aria-label={t('Vezi răspunsurile la {test} din {course}', { test: test.title, course: course.title })}
 													onClick={() => setSelectedAttempt({
 														id: test.result_id,
 														title: test.title,
 														user: profileData.user,
 													})}
 												>
-													Vezi răspunsurile
+													{t('Vezi răspunsurile')}
 												</button>
 											)}
 											{canGrant && (
@@ -368,7 +370,7 @@ const ProfilePage = () => {
 													disabled={grantingAttemptKey === grantKey}
 													onClick={() => handleGrantExtraAttempt(course.id, test.id)}
 												>
-													{grantingAttemptKey === grantKey ? 'Se adaugă…' : '+1 încercare'}
+													{grantingAttemptKey === grantKey ? t('Se adaugă…') : t('+1 încercare')}
 												</button>
 											)}
 										</div>
@@ -391,8 +393,8 @@ const ProfilePage = () => {
 							onClick={() => handleMarkCourseCompleted(course.id)}
 						>
 							{completingCourseId === course.id
-								? 'Se procesează…'
-								: course.manually_completed ? 'Anulează finalizarea' : 'Marchează finalizat'}
+								? t('Se procesează…')
+								: course.manually_completed ? t('Anulează finalizarea') : t('Marchează finalizat')}
 						</button>
 					) : null}
 				</div>
@@ -410,7 +412,7 @@ const ProfilePage = () => {
 						className="va-btn-back admin-back-btn"
 					>
 						<ArrowLeft size={18} aria-hidden />
-						<span>Înapoi la Utilizatori</span>
+						<span>{t('Înapoi la Utilizatori')}</span>
 					</button>
 				</div>
 			)}
@@ -435,9 +437,9 @@ const ProfilePage = () => {
 						) : null}
 					</div>
 				</div>
-				<div className="va-up-progress-summary" aria-label="Progres general">
+				<div className="va-up-progress-summary" aria-label={t('Progres general')}>
 					<strong>{courseStats.completed ?? 0}<span>/{courseStats.total_assigned ?? 0}</span></strong>
-					<span>cursuri finalizate</span>
+					<span>{t('cursuri finalizate')}</span>
 				</div>
 				{!isViewingOtherUser ? (
 					<div className="va-up-hero-actions">
@@ -450,16 +452,16 @@ const ProfilePage = () => {
 							disabled={uploadingAvatar}
 						/>
 						<button type="button" className="lms-btn-secondary lms-btn-sm" onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar}>
-							{uploadingAvatar ? 'Se încarcă...' : 'Schimbă poza'}
+							{uploadingAvatar ? t('Se încarcă...') : t('Schimbă poza')}
 						</button>
 						{profileData.user.avatar ? (
 							<button type="button" className="lms-btn-secondary lms-btn-sm va-btn-delete" onClick={handleRemoveAvatarClick} disabled={uploadingAvatar}>
-								Șterge poza
+								{t('Șterge poza')}
 							</button>
 						) : null}
-						<Link to="/settings" className="lms-btn-secondary lms-btn-sm">Setări</Link>
+						<Link to="/settings" className="lms-btn-secondary lms-btn-sm">{t('Setări')}</Link>
 						{currentUser?.role === 'admin' || currentUser?.actualRole === 'admin' ? (
-							<Link to="/profile/activity" className="lms-btn-secondary lms-btn-sm">Vezi activitatea</Link>
+							<Link to="/profile/activity" className="lms-btn-secondary lms-btn-sm">{t('Vezi activitatea')}</Link>
 						) : null}
 					</div>
 				) : null}
@@ -467,19 +469,19 @@ const ProfilePage = () => {
 
 			<section className="va-up-courses" aria-labelledby="va-up-courses-title">
 				<div className="va-up-courses-head">
-					<h2 id="va-up-courses-title" className="va-up-courses-title">Cursuri</h2>
+					<h2 id="va-up-courses-title" className="va-up-courses-title">{t('Cursuri')}</h2>
 					<label className="va-up-search">
 						<MagnifyingGlass size={17} aria-hidden />
 						<input
 							type="search"
 							value={courseQuery}
 							onChange={(event) => setCourseQuery(event.target.value)}
-							placeholder="Caută curs sau test"
-							aria-label="Caută curs sau test"
+							placeholder={t('Caută curs sau test')}
+							aria-label={t('Caută curs sau test')}
 						/>
 					</label>
 				</div>
-				<div className="va-up-tabs" role="group" aria-label="Filtru cursuri">
+				<div className="va-up-tabs" role="group" aria-label={t('Filtru cursuri')}>
 					{COURSE_FILTERS.map(({ id, label, statKey }) => (
 						<button
 							key={id}
@@ -488,7 +490,7 @@ const ProfilePage = () => {
 							onClick={() => setCourseFilter(id)}
 							aria-pressed={courseFilter === id}
 						>
-							<span>{label}</span>
+							<span>{t(label)}</span>
 							<span className="va-up-tab-count">{courseStats[statKey] ?? 0}</span>
 						</button>
 					))}
@@ -502,13 +504,13 @@ const ProfilePage = () => {
 					<EmptyState
 						icon={<Books size={30} weight="bold" />}
 						title={needle
-								? `Niciun curs pentru „${courseQuery.trim()}”.`
+								? t('Niciun curs pentru „{query}”.', { query: courseQuery.trim() })
 								: courseFilter === 'all'
-									? (isViewingOtherUser ? 'Niciun curs atribuit acestui utilizator.' : 'Nu ai cursuri atribuite momentan.')
-									: 'Niciun curs în această categorie.'}
+									? (isViewingOtherUser ? t('Niciun curs atribuit acestui utilizator.') : t('Nu ai cursuri atribuite momentan.'))
+									: t('Niciun curs în această categorie.')}
 					>
 						{!isViewingOtherUser && courseFilter === 'all' && !needle ? (
-							<Link to="/courses" className="lms-btn-secondary lms-btn-sm">Explorează cursuri</Link>
+							<Link to="/courses" className="lms-btn-secondary lms-btn-sm">{t('Explorează cursuri')}</Link>
 						) : null}
 					</EmptyState>
 				)}
@@ -527,10 +529,10 @@ const ProfilePage = () => {
 				open={showRemoveAvatarConfirm}
 				onClose={() => setShowRemoveAvatarConfirm(false)}
 				onConfirm={handleConfirmRemoveAvatar}
-				title="Șterge poza de profil"
-				message="Ștergi poza de profil?"
-				confirmLabel="Șterge"
-				cancelLabel="Anulare"
+				title={t('Șterge poza de profil')}
+				message={t('Ștergi poza de profil?')}
+				confirmLabel={t('Șterge')}
+				cancelLabel={t('Anulare')}
 				variant="danger"
 				loading={uploadingAvatar}
 			/>
@@ -538,10 +540,10 @@ const ProfilePage = () => {
 				open={resetCourseId !== null}
 				onClose={() => setResetCourseId(null)}
 				onConfirm={() => handleMarkCourseCompleted(resetCourseId, { confirmed: true })}
-				title="Anulează finalizarea"
-				message="Cursul revine la 0%: se șterg lecțiile parcurse și rezultatele la testele cursului, iar cursantul îl ia de la capăt."
-				confirmLabel="Resetează la 0%"
-				cancelLabel="Renunță"
+				title={t('Anulează finalizarea')}
+				message={t('Cursul revine la 0%: se șterg lecțiile parcurse și rezultatele la testele cursului, iar cursantul îl ia de la capăt.')}
+				confirmLabel={t('Resetează la 0%')}
+				cancelLabel={t('Renunță')}
 				variant="danger"
 				loading={completingCourseId !== null}
 			/>
@@ -561,6 +563,7 @@ const ProfilePage = () => {
 };
 
 const AvatarEditorModal = ({ open, imageUrl, fileName, busy, onClose, onSave }) => {
+	const t = useT();
 	const [imageElement, setImageElement] = useState(null);
 	const [zoom, setZoom] = useState(1);
 	const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -672,10 +675,10 @@ const AvatarEditorModal = ({ open, imageUrl, fileName, busy, onClose, onSave }) 
 			<div className="va-avatar-editor-modal" onClick={(e) => e.stopPropagation()}>
 				<div className="va-avatar-editor-header">
 					<div>
-						<h3>Poziționează poza de profil</h3>
-						<p>Mută imaginea și ajustează zoom-ul până arată exact cum vrei.</p>
+						<h3>{t('Poziționează poza de profil')}</h3>
+						<p>{t('Mută imaginea și ajustează zoom-ul până arată exact cum vrei.')}</p>
 					</div>
-					<button type="button" className="va-avatar-editor-close va-close-btn" onClick={onClose} disabled={busy} aria-label="Închide"><X size={18} weight="bold" aria-hidden="true" /></button>
+					<button type="button" className="va-avatar-editor-close va-close-btn" onClick={onClose} disabled={busy} aria-label={t('Închide')}><X size={18} weight="bold" aria-hidden="true" /></button>
 				</div>
 				<div className="va-avatar-editor-stage-wrap">
 					<div
@@ -688,7 +691,7 @@ const AvatarEditorModal = ({ open, imageUrl, fileName, busy, onClose, onSave }) 
 						{imageElement ? (
 							<img
 								src={imageUrl}
-								alt="Previzualizare avatar"
+								alt={t('Previzualizare avatar')}
 								className="va-avatar-editor-image"
 								style={{ transform: `translate(calc(-50% + ${position.x}px), calc(-50% + ${position.y}px)) scale(${zoom})` }}
 							/>
@@ -697,7 +700,7 @@ const AvatarEditorModal = ({ open, imageUrl, fileName, busy, onClose, onSave }) 
 					</div>
 				</div>
 				<div className="va-avatar-editor-controls">
-					<label htmlFor="va-avatar-editor-zoom">Zoom</label>
+					<label htmlFor="va-avatar-editor-zoom">{t('Zoom')}</label>
 					<input
 						id="va-avatar-editor-zoom"
 						type="range"
@@ -710,9 +713,9 @@ const AvatarEditorModal = ({ open, imageUrl, fileName, busy, onClose, onSave }) 
 					/>
 				</div>
 				<div className="va-avatar-editor-actions">
-					<button type="button" className="va-profile-avatar-btn" onClick={onClose} disabled={busy}>Anulează</button>
+					<button type="button" className="va-profile-avatar-btn" onClick={onClose} disabled={busy}>{t('Anulează')}</button>
 					<button type="button" className="va-profile-avatar-btn va-avatar-editor-save" onClick={handleSave} disabled={!imageElement || busy}>
-						{busy ? 'Se salvează...' : 'Salvează poza'}
+						{busy ? t('Se salvează...') : t('Salvează poza')}
 					</button>
 				</div>
 			</div>

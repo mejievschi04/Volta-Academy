@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useT } from '../../contexts/LanguageContextShared.js';
 import './EventDescriptionExpandable.css';
 
 /** Peste acest număr de caractere apare butonul de extindere. */
@@ -15,6 +16,7 @@ export default function EventDescriptionExpandable({
 	expandLabel = 'Afișează descrierea completă',
 	collapseLabel = 'Ascunde descrierea',
 }) {
+	const t = useT();
 	const content = typeof text === 'string' ? text.trim() : '';
 	const [expanded, setExpanded] = useState(false);
 
@@ -44,7 +46,7 @@ export default function EventDescriptionExpandable({
 					onClick={() => setExpanded((v) => !v)}
 					aria-expanded={expanded}
 				>
-					{expanded ? collapseLabel : expandLabel}
+					{expanded ? t(collapseLabel) : t(expandLabel)}
 				</button>
 			) : null}
 		</div>

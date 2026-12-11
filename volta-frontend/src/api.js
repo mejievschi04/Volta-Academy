@@ -1,4 +1,5 @@
 import axios from "axios";
+import { t } from "./i18n/translate.js";
 import { logger } from "./utils/logger";
 import { withResponseCache, clearApiCache } from "./utils/apiResponseCache.js";
 
@@ -191,7 +192,7 @@ api.interceptors.response.use(
     ) {
       sessionExpiredAnnounced = true;
       try {
-        apiErrorNotifier?.('Sesiunea a expirat. Autentifică-te din nou.', 'warning', 6000);
+        apiErrorNotifier?.(t('Sesiunea a expirat. Autentifică-te din nou.'), 'warning', 6000);
       } catch {
         /* fără toast */
       }
@@ -213,15 +214,15 @@ api.interceptors.response.use(
 
     // Show toast for 5xx or network errors so user gets feedback
     if (apiErrorNotifier && (is5xx || isNetwork)) {
-      let message = 'Eroare la comunicarea cu serverul.';
+      let message = t('Eroare la comunicarea cu serverul.');
       if (error.code === 'ECONNABORTED') {
-        message = 'Serverul nu răspunde la timp. Încearcă din nou.';
+        message = t('Serverul nu răspunde la timp. Încearcă din nou.');
       } else if (error.code === 'ERR_NETWORK') {
-        message = 'Eroare de rețea. Verifică conexiunea sau dacă serverul rulează.';
+        message = t('Eroare de rețea. Verifică conexiunea sau dacă serverul rulează.');
       } else if (is5xx && (error.response?.data?.message || error.response?.data?.error)) {
         message = error.response.data.message || error.response.data.error;
       } else if (is5xx) {
-        message = `Eroare server (${status}). Încearcă mai târziu.`;
+        message = t('Eroare server ({status}). Încearcă mai târziu.', { status });
       }
       try {
         apiErrorNotifier(message, 'error', 6000);

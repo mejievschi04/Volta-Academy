@@ -5,11 +5,14 @@ import {
 	IdentificationBadge,
 	PaintBrush,
 	ShieldCheck,
+	Translate,
 } from '@phosphor-icons/react';
 import StudentFeedback from '../components/student/StudentFeedback';
 import ThemePreferenceControl from '../components/ThemePreferenceControl';
 import { profileService } from '../services/api';
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
+import LanguagePreferenceControl from '../components/LanguagePreferenceControl';
 import { useToast } from '../contexts/ToastContextShared.js';
 import { toImageUrl } from '../utils/imageUrl';
 import '../styles/student-settings.css';
@@ -20,6 +23,7 @@ const emptyFieldErrors = { name: '', email: '', bio: '' };
 const StudentSettingsPage = () => {
 	const { user, loading: authLoading, checkAuth } = useAuth();
 	const { showToast } = useToast();
+	const t = useT();
 	const [name, setName] = useState('');
 	const [email, setEmail] = useState('');
 	const [bio, setBio] = useState('');
@@ -47,7 +51,7 @@ const StudentSettingsPage = () => {
 				: { name: name.trim(), email: email.trim(), bio: bio.trim() || '' };
 			await profileService.updateProfile(payload);
 			await checkAuth();
-			showToast('Datele au fost salvate', 'success');
+			showToast(t('Datele au fost salvate'), 'success');
 		} catch (err) {
 			const res = err?.response;
 			if (res?.status === 422 && res.data?.errors) {
@@ -56,9 +60,9 @@ const StudentSettingsPage = () => {
 					if (res.data.errors[key]?.[0]) next[key] = res.data.errors[key][0];
 				}
 				setFieldErrors(next);
-				showToast(res.data.message || 'Verifică câmpurile marcate', 'error');
+				showToast(t(res.data.message || 'Verifică câmpurile marcate'), 'error');
 			} else {
-				showToast(res?.data?.message || 'Nu s-au putut salva datele', 'error');
+				showToast(t(res?.data?.message || 'Nu s-au putut salva datele'), 'error');
 			}
 		} finally {
 			setSaving(false);
@@ -68,7 +72,7 @@ const StudentSettingsPage = () => {
 	if (authLoading || !user) {
 		return (
 			<div className="student-settings-page">
-				<p className="va-muted">Se încarcă...</p>
+				<p className="va-muted">{t('Se încarcă...')}</p>
 			</div>
 		);
 	}
@@ -76,12 +80,12 @@ const StudentSettingsPage = () => {
 	return (
 		<div className="student-settings-page">
 			<header className="student-settings-header">
-				<h1 className="va-page-title student-settings-title">Setări</h1>
+				<h1 className="va-page-title student-settings-title">{t('Setări')}</h1>
 			</header>
 
 			<div className="student-settings-grid">
 				<div className="student-settings-rail">
-					<aside className="student-settings-account-card" aria-label="Rezumat cont">
+					<aside className="student-settings-account-card" aria-label={t('Rezumat cont')}>
 						<div className="student-settings-account-top">
 							<div className="student-settings-avatar" aria-hidden>
 								{user.avatar ? (
@@ -91,24 +95,44 @@ const StudentSettingsPage = () => {
 								)}
 							</div>
 							<div className="student-settings-account-copy">
-								<h2>{user.name || 'Utilizator'}</h2>
+								<h2>{user.name || t('Utilizator')}</h2>
 								<p>{user.email}</p>
 							</div>
 						</div>
 						<div className="student-settings-account-meta">
 							<span className="student-settings-chip">
 								<ShieldCheck size={16} weight="duotone" aria-hidden />
-								{isStudent ? 'Utilizator' : (user?.role === 'admin' ? 'Administrator' : user?.role === 'instructor' ? 'Instructor' : 'Utilizator')}
+								{isStudent ? t('Utilizator') : (user?.role === 'admin' ? t('Administrator') : user?.role === 'instructor' ? t('Instructor') : t('Utilizator'))}
 							</span>
 							<span className="student-settings-chip">
 								<EnvelopeSimple size={16} weight="duotone" aria-hidden />
-								Email activ
+								{t('Email activ')}
 							</span>
 						</div>
 					</aside>
 
 					<section
 						className="student-settings-section student-settings-appearance-card"
+						aria-labelledby="student-settings-language"
+					>
+						<div className="student-settings-section-header">
+							<span className="student-settings-section-icon">
+								<Translate size={18} weight="duotone" aria-hidden />
+							</span>
+							<div>
+								<h2 id="student-settings-language" className="student-settings-section-title">
+									{t('Limbă')}
+								</h2>
+								<p className="student-settings-section-hint">{t('Alege limba interfeței.')}</p>
+							</div>
+						</div>
+						<div className="student-settings-theme">
+							<LanguagePreferenceControl className="student-settings-theme-control" />
+						</div>
+					</section>
+
+					<section
+						className="student-settings-section"
 						aria-labelledby="student-settings-appearance"
 					>
 						<div className="student-settings-section-header">
@@ -117,9 +141,9 @@ const StudentSettingsPage = () => {
 							</span>
 							<div>
 								<h2 id="student-settings-appearance" className="student-settings-section-title">
-									Aspect
+									{t('Aspect')}
 								</h2>
-								<p className="student-settings-section-hint">Alege modul luminos sau întunecat.</p>
+								<p className="student-settings-section-hint">{t('Alege modul luminos sau întunecat.')}</p>
 							</div>
 						</div>
 						<div className="student-settings-theme">
@@ -139,7 +163,7 @@ const StudentSettingsPage = () => {
 					</span>
 					<div>
 						<h2 id="student-settings-personal" className="student-settings-section-title">
-							Date personale
+							{t('Date personale')}
 						</h2>
 					</div>
 				</div>
@@ -147,7 +171,7 @@ const StudentSettingsPage = () => {
 					<div className="student-settings-form-grid">
 						<div className="student-settings-field">
 							<label className="va-input-label" htmlFor="settings-name">
-								Nume
+								{t('Nume')}
 							</label>
 							<input
 								id="settings-name"
@@ -182,7 +206,7 @@ const StudentSettingsPage = () => {
 					</div>
 					<div className="student-settings-field">
 						<label className="va-input-label" htmlFor="settings-bio">
-							Despre mine <span className="student-settings-label-note">(opțional)</span>
+							{t('Despre mine')} <span className="student-settings-label-note">{t('(opțional)')}</span>
 						</label>
 						<textarea
 							id="settings-bio"
@@ -198,7 +222,7 @@ const StudentSettingsPage = () => {
 					<div className="student-settings-actions">
 						<button type="submit" className="lms-btn-primary va-btn-save student-settings-save-btn" disabled={saving}>
 							<FloppyDisk size={17} weight="duotone" aria-hidden />
-							{saving ? 'Se salvează...' : 'Salvează'}
+							{saving ? t('Se salvează...') : t('Salvează')}
 						</button>
 					</div>
 				</form>

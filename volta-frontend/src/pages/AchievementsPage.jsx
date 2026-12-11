@@ -6,13 +6,15 @@ import { useRegisterPageRefresh } from '../contexts/PageRefreshContext';
 
 
 import { useToast } from '../contexts/ToastContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
+import { dateLocale } from '../i18n/languageStore.js';
 import { logger } from '../utils/logger';
 
 /** Sub o oră, minutele („0h” la câteva minute de învățare părea că timpul nu se înregistrează). */
-function formatLearningTime(achievements) {
+function formatLearningTime(achievements, t) {
 	const minutes = Number(achievements?.learning_minutes);
-	if (Number.isFinite(minutes) && minutes < 60) return `${Math.max(0, minutes)} min`;
-	return `${achievements?.learning_hours || 0}h`;
+	if (Number.isFinite(minutes) && minutes < 60) return t('{count} min', { count: Math.max(0, minutes) });
+	return t('{count}h', { count: achievements?.learning_hours || 0 });
 }
 import { BookOpenText, GraduationCap, Medal, RocketLaunch, Star, Target, Timer } from '@phosphor-icons/react';
 
@@ -27,6 +29,7 @@ function MilestoneIcon({ emoji }) {
 const AchievementsPage = () => {
 
 	const { error: showError } = useToast();
+	const t = useT();
 	const [achievements, setAchievements] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState(null);
@@ -41,7 +44,7 @@ const AchievementsPage = () => {
 			if (!silent) {
 				const errorMessage = 'Nu s-au putut încărca realizările';
 				setError(errorMessage);
-				showError(errorMessage);
+				showError(t(errorMessage));
 			}
 		} finally {
 			if (!silent) setLoading(false);
@@ -59,7 +62,7 @@ const AchievementsPage = () => {
 			<div className="student-achievements-page">
 				<div className="student-achievements-loading">
 					<div className="student-loading-spinner"></div>
-					<p>Se încarcă realizările...</p>
+					<p>{t('Se încarcă realizările...')}</p>
 				</div>
 			</div>
 		);
@@ -69,7 +72,7 @@ const AchievementsPage = () => {
 		return (
 			<div className="student-achievements-page">
 				<div className="student-achievements-error">
-					<p>{error}</p>
+					<p>{t(error)}</p>
 				</div>
 			</div>
 		);
@@ -78,7 +81,7 @@ const AchievementsPage = () => {
 	return (
 		<div className="student-achievements-page">
 			<div className="student-achievements-header">
-				<h1 className="student-achievements-title">Istoric Realizări</h1>
+				<h1 className="student-achievements-title">{t('Istoric Realizări')}</h1>
 			</div>
 
 			{/* Statistics */}
@@ -88,21 +91,21 @@ const AchievementsPage = () => {
 						<div className="student-achievements-stat-icon"><GraduationCap size={26} weight="bold" aria-hidden /></div>
 						<div className="student-achievements-stat-content">
 							<div className="student-achievements-stat-value">{achievements.completed_courses || 0}</div>
-							<div className="student-achievements-stat-label">Cursuri finalizate</div>
+							<div className="student-achievements-stat-label">{t('Cursuri finalizate')}</div>
 						</div>
 					</div>
 					<div className="student-achievements-stat-card">
 						<div className="student-achievements-stat-icon"><BookOpenText size={26} weight="bold" aria-hidden /></div>
 						<div className="student-achievements-stat-content">
 							<div className="student-achievements-stat-value">{achievements.completed_lessons || 0}</div>
-							<div className="student-achievements-stat-label">Lecții finalizate</div>
+							<div className="student-achievements-stat-label">{t('Lecții finalizate')}</div>
 						</div>
 					</div>
 					<div className="student-achievements-stat-card">
 						<div className="student-achievements-stat-icon"><Timer size={26} weight="bold" aria-hidden /></div>
 						<div className="student-achievements-stat-content">
-							<div className="student-achievements-stat-value">{formatLearningTime(achievements)}</div>
-							<div className="student-achievements-stat-label">Timp de învățare</div>
+							<div className="student-achievements-stat-value">{formatLearningTime(achievements, t)}</div>
+							<div className="student-achievements-stat-label">{t('Timp de învățare')}</div>
 						</div>
 					</div>
 				</div>
@@ -113,7 +116,7 @@ const AchievementsPage = () => {
 				<div className="student-achievements-section">
 					<h2 className="student-achievements-section-title">
 						<span className="student-achievements-section-icon"><Target size={20} weight="bold" aria-hidden /></span>
-						<span>Etape atinse</span>
+						<span>{t('Etape atinse')}</span>
 					</h2>
 					<div className="student-milestones-timeline">
 						{achievements.milestones.map((milestone, index) => (
@@ -123,7 +126,7 @@ const AchievementsPage = () => {
 									<div className="student-milestone-title">{milestone.title}</div>
 									<div className="student-milestone-description">{milestone.description}</div>
 									<div className="student-milestone-date">
-										{new Date(milestone.achieved_at).toLocaleDateString('ro-RO')}
+										{new Date(milestone.achieved_at).toLocaleDateString(dateLocale())}
 									</div>
 								</div>
 							</div>

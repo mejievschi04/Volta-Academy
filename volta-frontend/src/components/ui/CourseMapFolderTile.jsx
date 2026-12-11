@@ -4,6 +4,7 @@ import { toImageUrl } from '../../utils/imageUrl';
 import { useCoverImage } from '../../hooks/useCoverImage';
 import './CourseMapFolderTile.css';
 import { courseProgressLabel } from '../../utils/courseProgressLabel.js';
+import { useT } from '../../contexts/LanguageContextShared.js';
 
 const CourseMapFolderTile = ({
 	title,
@@ -20,6 +21,7 @@ const CourseMapFolderTile = ({
 	className = '',
 	style,
 }) => {
+	const t = useT();
 	const normalizedProgress = Number.isFinite(Number(progress))
 		? Math.min(100, Math.max(0, Number(progress)))
 		: null;
@@ -32,7 +34,7 @@ const CourseMapFolderTile = ({
 		normalizedProgress !== null ? (
 			<span className="course-map-folder-tile__paper-value">{courseProgressLabel(normalizedProgress)}</span>
 		) : null,
-		<span className="course-map-folder-tile__paper-label">Mapa</span>,
+		<span className="course-map-folder-tile__paper-label">{t('Mapa')}</span>,
 	];
 
 	const handleKeyDown = (event) => {
@@ -52,13 +54,13 @@ const CourseMapFolderTile = ({
 				tabIndex={0}
 				onClick={onOpen}
 				onKeyDown={handleKeyDown}
-				aria-label={ctaLabel}
+				aria-label={t(ctaLabel)}
 			>
 				<div className="course-map-folder-tile__stage">
 					{topLeftSlot ? <span className="course-map-folder-tile__tl">{topLeftSlot}</span> : null}
 					{topRightSlot ? <span className="course-map-folder-tile__tr">{topRightSlot}</span> : null}
 					<span className="course-map-folder-tile__count" hidden aria-hidden>
-						{courseCount} {courseCount === 1 ? 'curs' : 'cursuri'}
+						{courseCount === 1 ? t('{count} curs', { count: courseCount }) : t('{count} cursuri', { count: courseCount })}
 					</span>
 					<div className="course-map-folder-tile__visual" aria-hidden>
 						<Folder size={2.72} color={color} items={itemNodes} frontImage={folderImage} onFrontImageError={cover.onError} coverFocus={coverFocus} interactive={false} />
@@ -66,7 +68,7 @@ const CourseMapFolderTile = ({
 				</div>
 
 				<div className="course-map-folder-tile__meta">
-					<h3 className="course-map-folder-tile__title">{title || 'Mapa'}</h3>
+					<h3 className="course-map-folder-tile__title">{title || t('Mapa')}</h3>
 					{subtitle ? <p className="course-map-folder-tile__subtitle">{subtitle}</p> : null}
 					<div
 						className={`course-map-folder-tile__progress${normalizedProgress === null ? ' course-map-folder-tile__progress--empty' : ''}${normalizedProgress === 0 ? ' course-map-folder-tile__progress--zero' : ''}`}
@@ -75,7 +77,7 @@ const CourseMapFolderTile = ({
 						<span style={{ width: normalizedProgress !== null ? `${normalizedProgress}%` : '0%' }} />
 					</div>
 					<div className="course-map-folder-tile__footer" aria-hidden>
-						<span>{ctaLabel}</span>
+						<span>{t(ctaLabel)}</span>
 						<span>-&gt;</span>
 					</div>
 				</div>

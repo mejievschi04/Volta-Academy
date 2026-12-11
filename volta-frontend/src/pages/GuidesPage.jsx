@@ -3,6 +3,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { guidesService } from '../services/api';
 
 import { useToast } from '../contexts/ToastContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
 import Modal from '../components/common/Modal';
@@ -44,6 +45,7 @@ function formatLinkHost(url) {
 const GuidesPage = () => {
 	const { user } = useAuth();
 	const { success: showSuccess, error: showError } = useToast();
+	const t = useT();
 	const [items, setItems] = useState([]);
 	const [meta, setMeta] = useState(null);
 	const [page, setPage] = useState(1);
@@ -150,7 +152,7 @@ const GuidesPage = () => {
 	const onSubmit = async (e) => {
 		e.preventDefault();
 		if (!form.title.trim() || !form.url.trim()) {
-			showError('Titlul și linkul sunt obligatorii.');
+			showError(t('Titlul și linkul sunt obligatorii.'));
 			return;
 		}
 		setSaving(true);
@@ -164,31 +166,31 @@ const GuidesPage = () => {
 			};
 			if (editingItem) {
 				await guidesService.updateItem(editingItem.id, payload);
-				showSuccess('Ghidul a fost actualizat.');
+				showSuccess(t('Ghidul a fost actualizat.'));
 			} else {
 				await guidesService.createItem(payload);
-				showSuccess('Ghidul a fost adăugat.');
+				showSuccess(t('Ghidul a fost adăugat.'));
 			}
 			closeModal();
 			await load(editingItem ? page : 1);
 		} catch (err) {
 			logger.error('Guides save', err);
-			showError(err.response?.data?.message || 'Salvarea a eșuat.');
+			showError(err.response?.data?.message || t('Salvarea a eșuat.'));
 		} finally {
 			setSaving(false);
 		}
 	};
 
 	const onDelete = async (item) => {
-		if (!window.confirm(`Elimini „${item.title}” din ghiduri?`)) return;
+		if (!window.confirm(t('Elimini „{title}” din ghiduri?', { title: item.title }))) return;
 		setDeletingId(item.id);
 		try {
 			await guidesService.deleteItem(item.id);
-			showSuccess('Ghid eliminat.');
+			showSuccess(t('Ghid eliminat.'));
 			await load(page);
 		} catch (err) {
 			logger.error('Guides delete', err);
-			showError(err.response?.data?.message || 'Ștergerea a eșuat.');
+			showError(err.response?.data?.message || t('Ștergerea a eșuat.'));
 		} finally {
 			setDeletingId(null);
 		}
@@ -198,7 +200,7 @@ const GuidesPage = () => {
 		<div className="va-main library-page guides-page">
 			<header className="library-page-header">
 				<div className="library-page-header-copy">
-					<h1 className="library-page-title">Ghiduri</h1>
+					<h1 className="library-page-title">{t('Ghiduri')}</h1>
 				</div>
 				{canManage && (
 					<div className="library-page-header-actions">
@@ -208,22 +210,22 @@ const GuidesPage = () => {
 							onClick={openCreateModal}
 						>
 							<Plus size={18} weight="bold" aria-hidden />
-							Adaugă ghid
+							{t('Adaugă ghid')}
 						</button>
 					</div>
 				)}
 			</header>
 
-			{error && <div className="library-error" role="alert">{error}</div>}
+			{error && <div className="library-error" role="alert">{t(error)}</div>}
 
 			<section aria-labelledby="guides-list-heading">
 				<h2 id="guides-list-heading" className="library-section-title">
-					Ghiduri disponibile
+					{t('Ghiduri disponibile')}
 				</h2>
 				{loading ? (
-					<p className="library-empty">Se încarcă...</p>
+					<p className="library-empty">{t('Se încarcă...')}</p>
 				) : items.length === 0 ? (
-					<EmptyState icon={<Compass size={30} weight="bold" />} title="Nu există încă ghiduri" text="Când apar ghiduri noi, le găsești aici." />
+					<EmptyState icon={<Compass size={30} weight="bold" />} title={t('Nu există încă ghiduri')} text={t('Când apar ghiduri noi, le găsești aici.')} />
 				) : (
 					<ul className="library-book-grid">
 						{items.map((item) => {
@@ -269,7 +271,7 @@ const GuidesPage = () => {
 												<div className="library-book-cover-grain" aria-hidden />
 												<span className="library-book-ribbon" aria-hidden />
 												<div className="library-book-cover-body">
-													<span className="library-book-cover-type">Link</span>
+													<span className="library-book-cover-type">{t('Link')}</span>
 													<h3 className="library-book-cover-title">{item.title}</h3>
 												</div>
 												<div className="library-book-cover-footer" aria-hidden />
@@ -291,7 +293,7 @@ const GuidesPage = () => {
 														onOpenLink(item);
 													}}
 												>
-													Deschide link
+													{t('Deschide link')}
 												</button>
 												{canDeleteItem(item) && (
 													<>
@@ -302,8 +304,8 @@ const GuidesPage = () => {
 																e.stopPropagation();
 																openEditModal(item);
 															}}
-															title="Editează ghidul"
-															aria-label="Editează ghidul"
+															title={t('Editează ghidul')}
+															aria-label={t('Editează ghidul')}
 														>
 															✎
 														</button>
@@ -315,8 +317,8 @@ const GuidesPage = () => {
 																e.stopPropagation();
 																onDelete(item);
 															}}
-															title="Șterge ghidul"
-															aria-label="Șterge ghidul"
+															title={t('Șterge ghidul')}
+															aria-label={t('Șterge ghidul')}
 														>
 															{deletingId === item.id ? '…' : '✕'}
 														</button>
@@ -338,10 +340,10 @@ const GuidesPage = () => {
 							disabled={page <= 1 || loading}
 							onClick={() => load(page - 1)}
 						>
-							Înapoi
+							{t('Înapoi')}
 						</button>
 						<span className="library-item-meta" style={{ alignSelf: 'center' }}>
-							Pagina {meta.current_page} din {meta.last_page}
+							{t('Pagina {page} din {total}', { page: meta.current_page, total: meta.last_page })}
 						</span>
 						<button
 							type="button"
@@ -349,7 +351,7 @@ const GuidesPage = () => {
 							disabled={page >= meta.last_page || loading}
 							onClick={() => load(page + 1)}
 						>
-							Înainte
+							{t('Înainte')}
 						</button>
 					</div>
 				)}
@@ -364,48 +366,48 @@ const GuidesPage = () => {
 				<div className="library-upload-modal guides-modal">
 					<header className="library-upload-modal-header">
 						<div>
-							<h2 id="guides-modal-title">{editingItem ? 'Editează ghid' : 'Adaugă ghid'}</h2>
-							<p>Completează titlul și linkul. Poți adăuga o descriere scurtă și o imagine de copertă opțională.</p>
+							<h2 id="guides-modal-title">{editingItem ? t('Editează ghid') : t('Adaugă ghid')}</h2>
+							<p>{t('Completează titlul și linkul. Poți adăuga o descriere scurtă și o imagine de copertă opțională.')}</p>
 						</div>
-						<button type="button" className="library-upload-modal-close va-close-btn" onClick={closeModal} aria-label="Închide">
+						<button type="button" className="library-upload-modal-close va-close-btn" onClick={closeModal} aria-label={t('Închide')}>
 							<X size={18} weight="bold" aria-hidden="true" />
 						</button>
 					</header>
 					<form onSubmit={onSubmit} className="library-upload-modal-form">
 						<div className="library-form-row">
-							<label htmlFor="guide-title">Titlu</label>
+							<label htmlFor="guide-title">{t('Titlu')}</label>
 							<input
 								id="guide-title"
 								type="text"
 								required
-								placeholder="Ex: Ghid onboarding"
+								placeholder={t('Ex: Ghid onboarding')}
 								value={form.title}
 								onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
 							/>
 						</div>
 						<div className="library-form-row">
-							<label htmlFor="guide-url">Link</label>
+							<label htmlFor="guide-url">{t('Link')}</label>
 							<input
 								id="guide-url"
 								type="url"
 								required
-								placeholder="https://exemplu.ro/ghid"
+								placeholder={t('https://exemplu.ro/ghid')}
 								value={form.url}
 								onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
 							/>
 						</div>
 						<div className="library-form-row">
-							<label htmlFor="guide-description">Descriere (opțional)</label>
+							<label htmlFor="guide-description">{t('Descriere (opțional)')}</label>
 							<textarea
 								id="guide-description"
 								rows={3}
-								placeholder="Scurtă descriere a resursei"
+								placeholder={t('Scurtă descriere a resursei')}
 								value={form.description}
 								onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
 							/>
 						</div>
 						<div className="library-form-row">
-							<span className="library-form-label" id="guide-cover-label">Copertă (opțional)</span>
+							<span className="library-form-label" id="guide-cover-label">{t('Copertă (opțional)')}</span>
 							<input
 								ref={coverInputRef}
 								id="guide-cover"
@@ -424,9 +426,9 @@ const GuidesPage = () => {
 								</div>
 								<div className="guides-cover-picker-copy">
 									<strong>
-										{form.cover ? form.cover.name : coverPreview ? 'Copertă curentă' : 'Nicio copertă aleasă'}
+										{form.cover ? form.cover.name : coverPreview ? t('Copertă curentă') : t('Nicio copertă aleasă')}
 									</strong>
-									<span>JPG, PNG sau WEBP</span>
+									<span>{t('JPG, PNG sau WEBP')}</span>
 								</div>
 								<div className="guides-cover-picker-actions">
 									<button
@@ -434,7 +436,7 @@ const GuidesPage = () => {
 										className="library-btn library-btn--secondary"
 										onClick={() => coverInputRef.current?.click()}
 									>
-										{coverPreview ? 'Schimbă' : 'Alege imagine'}
+										{coverPreview ? t('Schimbă') : t('Alege imagine')}
 									</button>
 									{coverPreview ? (
 										<button
@@ -442,7 +444,7 @@ const GuidesPage = () => {
 											className="library-btn va-btn-delete library-btn--danger"
 											onClick={clearCover}
 										>
-											Elimină
+											{t('Elimină')}
 										</button>
 									) : null}
 								</div>
@@ -450,10 +452,10 @@ const GuidesPage = () => {
 						</div>
 						<div className="library-upload-modal-actions">
 							<button type="button" className="library-btn library-btn--secondary" onClick={closeModal} disabled={saving}>
-								Renunță
+								{t('Renunță')}
 							</button>
 							<button type="submit" className="va-btn-save library-btn lms-btn-primary library-btn--primary" disabled={saving}>
-								{saving ? 'Se salvează...' : editingItem ? 'Salvează' : 'Adaugă ghid'}
+								{saving ? t('Se salvează...') : editingItem ? t('Salvează') : t('Adaugă ghid')}
 							</button>
 						</div>
 					</form>

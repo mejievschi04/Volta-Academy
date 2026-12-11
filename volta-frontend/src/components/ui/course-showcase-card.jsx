@@ -7,6 +7,7 @@ import { useCoverImage } from '../../hooks/useCoverImage';
 import '../../assets/course-map-placeholder.svg';
 import './course-showcase-card.css';
 import { courseProgressLabel } from '../../utils/courseProgressLabel.js';
+import { useT } from '../../contexts/LanguageContextShared.js';
 
 /** Copertă implicită când lipsește URL-ul sau încărcarea eșuează. */
 
@@ -47,6 +48,7 @@ const CourseShowcaseCard = React.forwardRef(
 		},
 		ref
 	) => {
+		const t = useT();
 		const resolved = React.useMemo(() => resolveCardImageUrl(imageUrl), [imageUrl]);
 		// miniatura de 640 px, cu revenire la original și apoi la imaginea implicită
 		const cover = useCoverImage(resolved);
@@ -83,7 +85,7 @@ const CourseShowcaseCard = React.forwardRef(
 							onOpen();
 						}
 					}}
-					aria-label={ctaLabel}
+					aria-label={t(ctaLabel)}
 				>
 					{showAccentRibbon ? <span className="course-showcase-card__accent-ribbon" aria-hidden /> : null}
 					<div className="course-showcase-card__media va-card-media-16x9">
@@ -121,7 +123,7 @@ const CourseShowcaseCard = React.forwardRef(
 								<div className="course-showcase-card__footer-extra">{footerExtraSlot}</div>
 							) : null}
 							<div className="course-showcase-card__footer-cta">
-								<span className="course-showcase-card__cta-label va-card-cta-label">{ctaLabel}</span>
+								<span className="course-showcase-card__cta-label va-card-cta-label">{t(ctaLabel)}</span>
 								<ArrowRight size={18} weight="bold" className="course-showcase-card__cta-icon va-card-cta-icon" aria-hidden />
 							</div>
 						</div>

@@ -10,6 +10,8 @@ import {
 	getPrimiteFromApi,
 	getIstoricList,
 } from '../../utils/notificationInboxStorage';
+import { useT } from '../../contexts/LanguageContextShared.js';
+import { dateLocale } from '../../i18n/languageStore.js';
 import './NotificationsDrawer.css';
 
 function StudentRowIcon({ type }) {
@@ -36,6 +38,7 @@ function AdminRowIcon() {
 }
 
 const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLocalStateChange, onRefresh }) => {
+	const t = useT();
 	const isStudent = variant === 'student';
 	const navigate = useNavigate();
 	const [tab, setTab] = useState('primite');
@@ -114,26 +117,26 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 	const handleClearHistoric = useCallback(() => {
 		if (
 			!window.confirm(
-				'Sigur vrei să golești istoricul? Toate intrările vor fi eliminate și nu vor mai apărea la Primite.'
+				t('Sigur vrei să golești istoricul? Toate intrările vor fi eliminate și nu vor mai apărea la Primite.')
 			)
 		) {
 			return;
 		}
 		clearAllHistoric(variant);
 		bump();
-	}, [variant, bump]);
+	}, [variant, bump, t]);
 
 	if (!open) return null;
 
 	const portalTarget = typeof document !== 'undefined' ? document.body : null;
 	if (!portalTarget) return null;
 
-	const title = 'Notificări';
-	const subtitle = isStudent ? 'Primite și istoric' : 'Alerte și mesaje pentru echipă';
+	const title = t('Notificări');
+	const subtitle = isStudent ? t('Primite și istoric') : t('Alerte și mesaje pentru echipă');
 
 	const content = (
 		<>
-			<button type="button" className="va-notif-drawer-backdrop" aria-label="Închide" onClick={onClose} />
+			<button type="button" className="va-notif-drawer-backdrop" aria-label={t('Închide')} onClick={onClose} />
 			<div
 				className="va-notif-drawer-panel"
 				role="dialog"
@@ -147,7 +150,7 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 						</h2>
 						<p className="va-notif-drawer-sub">{subtitle}</p>
 					</div>
-					<button type="button" className="va-notif-drawer-close va-close-btn" onClick={onClose} aria-label="Închide">
+					<button type="button" className="va-notif-drawer-close va-close-btn" onClick={onClose} aria-label={t('Închide')}>
 						<X size={18} weight="bold" aria-hidden="true" />
 					</button>
 				</header>
@@ -160,7 +163,7 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 						className={`va-notif-drawer-tab ${tab === 'primite' ? 'is-active' : ''}`}
 						onClick={() => setTab('primite')}
 					>
-						Primite
+						{t('Primite')}
 						{primite.length > 0 && <span className="va-notif-drawer-tab-count">{primite.length}</span>}
 					</button>
 					<button
@@ -170,24 +173,24 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 						className={`va-notif-drawer-tab ${tab === 'istoric' ? 'is-active' : ''}`}
 						onClick={() => setTab('istoric')}
 					>
-						Istoric
+						{t('Istoric')}
 						{istoric.length > 0 && <span className="va-notif-drawer-tab-count va-notif-drawer-tab-count--muted">{istoric.length}</span>}
 					</button>
 				</div>
 
 				<div className="va-notif-drawer-body">
 					{loading ? (
-						<p className="va-notif-drawer-empty">Se încarcă…</p>
+						<p className="va-notif-drawer-empty">{t('Se încarcă…')}</p>
 					) : tab === 'primite' ? (
 						primite.length === 0 ? (
 							<p className="va-notif-drawer-empty">
-								{isStudent ? 'Nu ai notificări noi în primite.' : 'Nu există notificări noi în primite.'}
+								{isStudent ? t('Nu ai notificări noi în primite.') : t('Nu există notificări noi în primite.')}
 							</p>
 						) : (
 							<>
 							<div className="va-notif-drawer-toolbar">
 								<button type="button" className="va-notif-drawer-toolbar-btn" onClick={handleMarkAllRead}>
-									Marchează toate ca citite
+									{t('Marchează toate ca citite')}
 								</button>
 							</div>
 							<ul className="va-notif-drawer-list">
@@ -201,7 +204,7 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 													{notif.message ? <div className="va-notif-drawer-row-meta">{notif.message}</div> : null}
 													{notif.created_at ? (
 														<div className="va-notif-drawer-row-time">
-															{new Date(notif.created_at).toLocaleString('ro-RO', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+															{new Date(notif.created_at).toLocaleString(dateLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
 														</div>
 													) : null}
 												</div>
@@ -229,7 +232,7 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 												) : null}
 												{notif.created_at ? (
 													<div className="va-notif-drawer-row-time">
-														{new Date(notif.created_at).toLocaleString('ro-RO')}
+														{new Date(notif.created_at).toLocaleString(dateLocale())}
 													</div>
 												) : null}
 											</div>
@@ -252,7 +255,7 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 						)
 					) : istoric.length === 0 ? (
 						<p className="va-notif-drawer-empty">
-							Istoricul este gol. După ce citești notificările din Primite, apar aici; le poți șterge manual sau goli tot istoricul.
+							{t('Istoricul este gol. După ce citești notificările din Primite, apar aici; le poți șterge manual sau goli tot istoricul.')}
 						</p>
 					) : (
 						<>
@@ -262,7 +265,7 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 								className="va-notif-drawer-toolbar-btn va-notif-drawer-toolbar-btn--danger"
 								onClick={handleClearHistoric}
 							>
-								Golește istoricul
+								{t('Golește istoricul')}
 							</button>
 						</div>
 						<ul className="va-notif-drawer-list">
@@ -274,14 +277,14 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 											<div className="va-notif-drawer-row-title">{entry.title}</div>
 											{entry.subtitle ? <div className="va-notif-drawer-row-meta">{entry.subtitle}</div> : null}
 											<div className="va-notif-drawer-row-time">
-												Citită: {entry.readAt ? new Date(entry.readAt).toLocaleString('ro-RO') : '—'}
+												{t('Citită: {when}', { when: entry.readAt ? new Date(entry.readAt).toLocaleString(dateLocale()) : '—' })}
 											</div>
 										</div>
 									</div>
 									<div className="va-notif-drawer-historic-actions">
 										{entry.link ? (
 											<Link to={entry.link} className="va-notif-drawer-link" onClick={onClose}>
-												Deschide
+												{t('Deschide')}
 											</Link>
 										) : null}
 										<button
@@ -289,7 +292,7 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 											className="va-notif-drawer-delete"
 											onClick={() => handleDeleteHistoric(entry.id)}
 										>
-											Șterge
+											{t('Șterge')}
 										</button>
 									</div>
 								</li>

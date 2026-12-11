@@ -1,24 +1,26 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpenText, Broadcast, FileText, Timer, VideoCamera } from '@phosphor-icons/react';
+import { useT } from '../../contexts/LanguageContextShared.js';
 
-function resumeMetaLine(nextLesson) {
+function resumeMetaLine(nextLesson, t) {
 	const parts = [];
 	const number = Number(nextLesson.lesson_number);
 	const count = Number(nextLesson.lesson_count);
 	if (Number.isFinite(number) && number > 0 && Number.isFinite(count) && count > 0) {
-		parts.push(`Lecția ${number} din ${count}`);
+		parts.push(t('Lecția {number} din {count}', { number, count }));
 	} else if (nextLesson.module_title) {
 		parts.push(nextLesson.module_title);
 	}
 	if (nextLesson.duration_minutes) {
-		parts.push(`aproximativ ${nextLesson.duration_minutes} minute`);
+		parts.push(t('aproximativ {minutes} minute', { minutes: nextLesson.duration_minutes }));
 	}
 	return parts.join(' · ');
 }
 
 const ResumeLearningWidget = ({ nextLesson, variant = 'dashboard' }) => {
 	const navigate = useNavigate();
+	const t = useT();
 	const isBanner = variant === 'banner';
 
 	if (!nextLesson) {
@@ -26,10 +28,10 @@ const ResumeLearningWidget = ({ nextLesson, variant = 'dashboard' }) => {
 		return (
 			<div className="student-widget student-resume-widget">
 				<div className="student-widget-header">
-					<h3>Continuă învățarea</h3>
+					<h3>{t('Continuă învățarea')}</h3>
 				</div>
 				<div className="student-widget-content">
-					<p className="student-widget-empty">Nu există lecții disponibile momentan.</p>
+					<p className="student-widget-empty">{t('Nu există lecții disponibile momentan.')}</p>
 				</div>
 			</div>
 		);
@@ -40,21 +42,21 @@ const ResumeLearningWidget = ({ nextLesson, variant = 'dashboard' }) => {
 		navigate(`/courses/${nextLesson.course_id}?lesson=${nextLesson.id}`);
 	};
 
-	const meta = resumeMetaLine(nextLesson);
+	const meta = resumeMetaLine(nextLesson, t);
 
 	if (isBanner) {
 		return (
-			<section className="courses-page-resume" aria-label="Continuă învățarea">
+			<section className="courses-page-resume" aria-label={t('Continuă învățarea')}>
 				<div className="courses-page-resume-copy">
-					<p className="courses-page-resume-kicker">Continuă</p>
-					<h2 className="courses-page-resume-title">{nextLesson.course_title || 'Cursul tău'}</h2>
+					<p className="courses-page-resume-kicker">{t('Continuă')}</p>
+					<h2 className="courses-page-resume-title">{nextLesson.course_title || t('Cursul tău')}</h2>
 					{meta ? <p className="courses-page-resume-meta">{meta}</p> : null}
 					{nextLesson.title ? (
 						<p className="courses-page-resume-lesson">{nextLesson.title}</p>
 					) : null}
 				</div>
 				<button type="button" className="courses-page-btn lms-btn-primary courses-page-btn-primary" onClick={handleResume}>
-					Continuă lecția
+					{t('Continuă lecția')}
 				</button>
 			</section>
 		);
@@ -63,7 +65,7 @@ const ResumeLearningWidget = ({ nextLesson, variant = 'dashboard' }) => {
 	return (
 		<div className="student-widget student-resume-widget">
 			<div className="student-widget-header">
-				<h3>Continuă învățarea</h3>
+				<h3>{t('Continuă învățarea')}</h3>
 			</div>
 			<div className="student-widget-content">
 				<div className="student-resume-info">
@@ -82,7 +84,7 @@ const ResumeLearningWidget = ({ nextLesson, variant = 'dashboard' }) => {
 						<div className="student-resume-duration">{meta}</div>
 					) : nextLesson.duration_minutes ? (
 						<div className="student-resume-duration">
-							<Timer size={16} weight="bold" aria-hidden /> {nextLesson.duration_minutes} min
+							<Timer size={16} weight="bold" aria-hidden /> {t('{minutes} min', { minutes: nextLesson.duration_minutes })}
 						</div>
 					) : null}
 				</div>
@@ -91,7 +93,7 @@ const ResumeLearningWidget = ({ nextLesson, variant = 'dashboard' }) => {
 					className="student-btn lms-btn-primary student-btn-primary student-btn-resume"
 					onClick={handleResume}
 				>
-					Continuă lecția →
+					{t('Continuă lecția →')}
 				</button>
 			</div>
 		</div>

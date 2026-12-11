@@ -4,9 +4,11 @@ import { useBadges } from '../../utils/badges';
 import { countPrimite } from '../../utils/notificationInboxStorage';
 import NotificationsDrawer from '../common/NotificationsDrawer';
 import { Bell } from '@phosphor-icons/react';
+import { useT } from '../../contexts/LanguageContextShared.js';
 
 
 const StudentTopNavNotifications = () => {
+	const t = useT();
 	const [apiItems, setApiItems] = useState([]);
 	const [loading, setLoading] = useState(false);
 	const [drawerOpen, setDrawerOpen] = useState(false);
@@ -42,7 +44,7 @@ const StudentTopNavNotifications = () => {
 				type="button"
 				className="admin-topnav-notification-btn"
 				onClick={() => setDrawerOpen(true)}
-				aria-label="Deschide notificările"
+				aria-label={t('Deschide notificările')}
 				aria-expanded={drawerOpen}
 			>
 				<Bell size={20} weight="duotone" aria-hidden />

@@ -4,6 +4,8 @@ import { BrowserRouter as Router, Routes, Route, NavLink, Link, Navigate, useNav
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuth, AuthContext } from './contexts/AuthContextShared.js';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { LanguageProvider } from './contexts/LanguageContext';
+import { useT } from './contexts/LanguageContextShared.js';
 import { ToastProvider } from './contexts/ToastContext';
 import AdminRoute from './components/AdminRoute';
 import UserRoute from './components/UserRoute';
@@ -142,19 +144,19 @@ function RedirectDetailToCourse() {
 }
 
 /** Rolul afișat în badge-ul din topnav (cont real, nu modul de vizualizare admin/student). */
-function getTopnavStaffRoleLabel(user, isStudentPreviewMode) {
+function getTopnavStaffRoleLabel(user, isStudentPreviewMode, t) {
 	if (!user) return '';
-	if (isStudentPreviewMode) return 'Utilizator';
+	if (isStudentPreviewMode) return t('Utilizator');
 	const ar = user.actualRole ?? user.role ?? 'student';
 	switch (ar) {
 		case 'analyst':
-			return 'Analist';
+			return t('Analist');
 		case 'instructor':
-			return 'Instructor';
+			return t('Instructor');
 		case 'admin':
-			return 'Administrator';
+			return t('Administrator');
 		case 'student':
-			return 'Utilizator';
+			return t('Utilizator');
 		default:
 			return ar;
 	}
@@ -172,6 +174,7 @@ function Layout({ children }) {
 
 function AuthenticatedLayout({ children, authContext }) {
 	const { user, logout, setAdminViewMode } = authContext;
+	const t = useT();
 	const navigate = useNavigate();
 	const location = useLocation();
 	const isAdminContentSubmenuChildActive = React.useCallback(
@@ -452,7 +455,7 @@ function AuthenticatedLayout({ children, authContext }) {
 	// Student preview mode: admin viewing as student - no admin UI, 100% student experience
 	const isStudentPreviewMode = isTrueAdminAccount && showUserLayout && sessionStorage.getItem('studentPreviewFromAdmin') === 'true';
 
-	const topnavStaffRoleLabel = getTopnavStaffRoleLabel(user, isStudentPreviewMode);
+	const topnavStaffRoleLabel = getTopnavStaffRoleLabel(user, isStudentPreviewMode, t);
 
 	const handleAdminViewSwitch = useCallback(() => {
 		if (isUserPage) {
@@ -512,38 +515,38 @@ function AuthenticatedLayout({ children, authContext }) {
 	const navItems = [
 		{
 			path: '/courses',
-			label: 'Cursuri',
-			title: 'Mape și cursuri. Testele din curs se deschid din curs.',
+			label: t('Cursuri'),
+			title: t('Mape și cursuri. Testele din curs se deschid din curs.'),
 			icon: (
 				<BookOpenText size={20} weight="duotone" aria-hidden />
 			)
 		},
 		{
 			path: '/monthly-tests',
-			label: 'Teste lunare',
-			mobileLabel: 'Teste',
-			title: 'Testele lunare pe care le poți susține',
+			label: t('Teste lunare'),
+			mobileLabel: t('Teste'),
+			title: t('Testele lunare pe care le poți susține'),
 			icon: (
 				<ClipboardText size={20} weight="duotone" aria-hidden />
 			)
 		},
 		{
 			path: '/events',
-			label: 'Evenimente',
+			label: t('Evenimente'),
 			icon: (
 				<CalendarDots size={20} weight="duotone" aria-hidden />
 			)
 		},
 		{
 			path: '/messages',
-			label: 'Mesagerie',
+			label: t('Mesagerie'),
 			icon: (
 				<ChatsCircle size={20} weight="duotone" aria-hidden />
 			)
 		},
 		{
 			path: '/profile',
-			label: 'Profil',
+			label: t('Profil'),
 			icon: (
 				<UserCircle size={20} weight="duotone" aria-hidden />
 			)
@@ -553,24 +556,24 @@ function AuthenticatedLayout({ children, authContext }) {
 	const moreNavItems = [
 		{
 			path: '/exam-results',
-			label: 'Rezultate teste',
+			label: t('Rezultate teste'),
 			icon: <CheckCircle size={20} weight="duotone" aria-hidden />,
 		},
 		{
 			path: '/library',
-			label: 'Bibliotecă',
-			title: 'Materiale partajate: cărți, PDF-uri și documente',
+			label: t('Bibliotecă'),
+			title: t('Materiale partajate: cărți, PDF-uri și documente'),
 			icon: <Books size={20} weight="duotone" aria-hidden />,
 		},
 		{
 			path: '/guides',
-			label: 'Ghiduri',
-			title: 'Linkuri utile și resurse externe recomandate',
+			label: t('Ghiduri'),
+			title: t('Linkuri utile și resurse externe recomandate'),
 			icon: <Compass size={20} weight="duotone" aria-hidden />,
 		},
 		{
 			path: '/settings',
-			label: 'Setări',
+			label: t('Setări'),
 			icon: <GearSix size={20} weight="duotone" aria-hidden />,
 		},
 	];
@@ -587,7 +590,7 @@ function AuthenticatedLayout({ children, authContext }) {
 		location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
 	));
 
-	const mobileTopnavTitle = React.useMemo(() => {
+	const mobileTopnavTitle = (() => {
 		const pathname = location.pathname;
 		const navMatch = navItems.find((item) => {
 			if (item.path === '/courses') {
@@ -596,17 +599,17 @@ function AuthenticatedLayout({ children, authContext }) {
 			return pathname === item.path || pathname.startsWith(`${item.path}/`);
 		});
 		if (navMatch) return navMatch.label;
-		if (pathname.startsWith('/lessons') || /\/lesson(s)?(\/|$)/.test(pathname) || /^\/courses\/[^/]+$/.test(pathname)) return 'Lecții';
-		if (pathname.startsWith('/monthly-tests')) return 'Teste lunare';
-		if (pathname.startsWith('/exam-results')) return 'Rezultate teste';
-		if (pathname.startsWith('/library')) return 'Bibliotecă';
-		if (pathname.startsWith('/guides')) return 'Ghiduri';
-		if (pathname.startsWith('/settings')) return 'Setări';
-		if (pathname.startsWith('/exams/') || /^\/courses\/[^/]+\/exams\//.test(pathname)) return 'Test';
-		if (pathname.startsWith('/achievements')) return 'Realizări';
-		if (pathname.startsWith('/completed-courses')) return 'Cursuri finalizate';
+		if (pathname.startsWith('/lessons') || /\/lesson(s)?(\/|$)/.test(pathname) || /^\/courses\/[^/]+$/.test(pathname)) return t('Lecții');
+		if (pathname.startsWith('/monthly-tests')) return t('Teste lunare');
+		if (pathname.startsWith('/exam-results')) return t('Rezultate teste');
+		if (pathname.startsWith('/library')) return t('Bibliotecă');
+		if (pathname.startsWith('/guides')) return t('Ghiduri');
+		if (pathname.startsWith('/settings')) return t('Setări');
+		if (pathname.startsWith('/exams/') || /^\/courses\/[^/]+\/exams\//.test(pathname)) return t('Test');
+		if (pathname.startsWith('/achievements')) return t('Realizări');
+		if (pathname.startsWith('/completed-courses')) return t('Cursuri finalizate');
 		return 'Volta Academy';
-	}, [location.pathname]);
+	})();
 
 	/* Admin: același flux ca Pro — conținut & evenimente sus, apoi oameni, activitate, mesagerie, analize, setări */
 	const adminNavItemsAll = [
@@ -756,7 +759,7 @@ function AuthenticatedLayout({ children, authContext }) {
 				<span className={placement === 'desktop' ? 'modern-topnav-item-icon va-topnav-icon' : 'student-mobile-tab-icon'}>
 					<DotsThree size={placement === 'desktop' ? 20 : 23} weight="bold" aria-hidden />
 				</span>
-				<span className={placement === 'desktop' ? 'modern-topnav-item-label va-topnav-label' : 'student-mobile-tab-label'}>Mai multe</span>
+				<span className={placement === 'desktop' ? 'modern-topnav-item-label va-topnav-label' : 'student-mobile-tab-label'}>{t('Mai multe')}</span>
 			</button>
 			{moreMenuOpen ? (
 				<div className="student-more-menu" role="menu">
@@ -785,7 +788,7 @@ function AuthenticatedLayout({ children, authContext }) {
 							}}
 						>
 							<SignOut size={20} weight="bold" aria-hidden />
-							<span>Deconectare</span>
+							<span>{t('Deconectare')}</span>
 						</button>
 					) : null}
 				</div>
@@ -1160,14 +1163,14 @@ function AuthenticatedLayout({ children, authContext }) {
 					)}
 
 					{/* Student Sidebar — mobil (drawer) */}
-					<aside id="student-mobile-menu" role={isMobile && isSidebarExpanded ? 'dialog' : undefined} aria-modal={isMobile && isSidebarExpanded ? true : undefined} aria-label="Meniu principal" inert={isMobile && !isSidebarExpanded ? '' : undefined} className={`modern-sidebar va-sidebar student-sidebar ${isSidebarExpanded ? 'expanded open' : ''}`}>
+					<aside id="student-mobile-menu" role={isMobile && isSidebarExpanded ? 'dialog' : undefined} aria-modal={isMobile && isSidebarExpanded ? true : undefined} aria-label={t('Meniu principal')} inert={isMobile && !isSidebarExpanded ? '' : undefined} className={`modern-sidebar va-sidebar student-sidebar ${isSidebarExpanded ? 'expanded open' : ''}`}>
 						<div className="sidebar-mobile-header">
 							<button
 								type="button"
 								className="sidebar-mobile-close va-close-btn"
 								onClick={() => setIsSidebarExpanded(false)}
-								title="Închide meniul"
-								aria-label="Închide meniul"
+								title={t('Închide meniul')}
+								aria-label={t('Închide meniul')}
 							>
 								<X size={18} weight="bold" aria-hidden="true" />
 							</button>
@@ -1222,11 +1225,11 @@ function AuthenticatedLayout({ children, authContext }) {
 										type="button"
 										onClick={logout}
 										className="sidebar-mobile-logout-btn"
-										title="Deconectare"
-										aria-label="Deconectare"
+										title={t('Deconectare')}
+										aria-label={t('Deconectare')}
 									>
 										<SignOut size={18} weight="bold" aria-hidden />
-										<span className="sidebar-mobile-logout-label">Deconectare</span>
+										<span className="sidebar-mobile-logout-label">{t('Deconectare')}</span>
 									</button>
 								)}
 							</div>
@@ -1291,14 +1294,14 @@ function AuthenticatedLayout({ children, authContext }) {
 											)}
 										</div>
 										<div className="admin-topnav-user-info">
-											<p className="admin-topnav-user-name">{user.name || 'Utilizator'}</p>
+											<p className="admin-topnav-user-name">{user.name || t('Utilizator')}</p>
 										<p className="admin-topnav-user-role">{topnavStaffRoleLabel}</p>
 										</div>
 										<button
 											onClick={logout}
 											className="admin-topnav-logout"
-											title="Deconectare"
-											aria-label="Deconectare"
+											title={t('Deconectare')}
+											aria-label={t('Deconectare')}
 										>
 											<SignOut size={18} weight="bold" aria-hidden />
 										</button>
@@ -1312,12 +1315,12 @@ function AuthenticatedLayout({ children, authContext }) {
 						<button
 							type="button"
 							className="student-more-menu-backdrop"
-							aria-label="Închide meniul"
+							aria-label={t('Închide meniul')}
 							onClick={() => setMoreMenuOpen(false)}
 						/>
 					) : null}
 					{isStudentTabs && (
-						<nav className="student-mobile-tabs" aria-label="Navigare principală">
+						<nav className="student-mobile-tabs" aria-label={t('Navigare principală')}>
 							{navItems.filter((item) => item.path !== '/profile').map((item) => (
 								<NavLink
 									key={item.path}
@@ -1356,8 +1359,8 @@ function AuthenticatedLayout({ children, authContext }) {
 								setAdminViewMode('admin');
 								navigate('/admin/courses', { replace: true });
 							}}
-							title="Înapoi la Admin"
-							aria-label="Înapoi la Admin"
+							title={t('Înapoi la Admin')}
+							aria-label={t('Înapoi la Admin')}
 						>
 							Admin
 						</BackButton>
@@ -1399,6 +1402,7 @@ function App() {
 
 	return (
 		<ThemeProvider>
+			<LanguageProvider>
 			<ToastProvider>
 				<AuthProvider>
 					<Router>
@@ -1988,6 +1992,7 @@ function App() {
 			</Router>
 		</AuthProvider>
 		</ToastProvider>
+			</LanguageProvider>
 		</ThemeProvider>
 	);
 }

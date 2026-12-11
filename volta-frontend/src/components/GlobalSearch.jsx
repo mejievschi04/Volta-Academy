@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 
 import { coursesService } from '../services/api';
+import { useT } from '../contexts/LanguageContextShared.js';
 import { Backspace, Books, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useScrollResetOnOpen } from '../hooks/useScrollResetOnOpen';
 import './GlobalSearch.css';
@@ -29,6 +30,7 @@ const nextSelectableIndex = (items, from, step) => {
  */
 const GlobalSearch = ({ isOpen, onClose }) => {
 	const navigate = useNavigate();
+	const t = useT();
 
 	const [query, setQuery] = useState('');
 	const [results, setResults] = useState([]);
@@ -171,7 +173,7 @@ const GlobalSearch = ({ isOpen, onClose }) => {
 			lesson: 'Lecții',
 			user: 'Utilizatori',
 		};
-		return labels[type] || type;
+		return t(labels[type] || type);
 	};
 
 	const handleSelectResult = (result) => {
@@ -188,7 +190,7 @@ const GlobalSearch = ({ isOpen, onClose }) => {
 				className="global-search-modal"
 				role="dialog"
 				aria-modal="true"
-				aria-label="Căutare"
+				aria-label={t('Căutare')}
 				onClick={(e) => e.stopPropagation()}
 			>
 				{/* Search Input */}
@@ -198,7 +200,7 @@ const GlobalSearch = ({ isOpen, onClose }) => {
 						ref={inputRef}
 						type="text"
 						className="global-search-input"
-						placeholder="Caută cursuri..."
+						placeholder={t('Caută cursuri...')}
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 					/>
@@ -211,8 +213,8 @@ const GlobalSearch = ({ isOpen, onClose }) => {
 								setResults([]);
 								inputRef.current?.focus();
 							}}
-							aria-label="Golește căutarea"
-							title="Golește"
+							aria-label={t('Golește căutarea')}
+							title={t('Golește')}
 						>
 							<Backspace size={18} weight="bold" aria-hidden />
 						</button>
@@ -221,7 +223,7 @@ const GlobalSearch = ({ isOpen, onClose }) => {
 						type="button"
 						className="global-search-close va-close-btn"
 						onClick={onClose}
-						aria-label="Închide căutarea"
+						aria-label={t('Închide căutarea')}
 					>
 						<X size={18} weight="bold" aria-hidden="true" />
 					</button>
@@ -242,7 +244,7 @@ const GlobalSearch = ({ isOpen, onClose }) => {
 							</div>
 						) : results.length === 0 ? (
 							<div className="global-search-empty">
-								<p>Nu s-au găsit rezultate pentru "{query}"</p>
+								<p>{t('Nu s-au găsit rezultate pentru "{query}"', { query })}</p>
 							</div>
 						) : (
 							results.map((result, index) => {
@@ -277,20 +279,20 @@ const GlobalSearch = ({ isOpen, onClose }) => {
 				{/* Empty State */}
 				{!query && (
 					<div className="global-search-empty-state">
-						<p>Începe să scrii pentru a căuta...</p>
+						<p>{t('Începe să scrii pentru a căuta...')}</p>
 						<div className="global-search-hints">
 							<div className="global-search-hint">
 								<kbd>↑</kbd>
 								<kbd>↓</kbd>
-								<span>Navigare</span>
+								<span>{t('Navigare')}</span>
 							</div>
 							<div className="global-search-hint">
 								<kbd>↵</kbd>
-								<span>Selectare</span>
+								<span>{t('Selectare')}</span>
 							</div>
 							<div className="global-search-hint">
 								<kbd>Esc</kbd>
-								<span>Închidere</span>
+								<span>{t('Închidere')}</span>
 							</div>
 						</div>
 					</div>

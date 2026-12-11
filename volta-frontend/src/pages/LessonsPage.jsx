@@ -16,6 +16,7 @@ import {
 import { coursesService, courseProgressService, lessonsService } from '../services/api';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 import { isLearningExemptRole } from '../constants/staffRoles';
 
 import { useToast } from '../contexts/ToastContextShared.js';
@@ -41,15 +42,15 @@ import { courseDeadlineLabel } from '../utils/courseDeadline';
 import { useLessonBarsHidden } from '../hooks/useLessonBarsHidden.js';
 import { resolveCourseBackTarget } from '../utils/courseBackTarget.js';
 
-const renderTestStatusIcon = (passed, locked = false) => {
+const renderTestStatusIcon = (passed, locked = false, t) => {
 	if (passed) return <Check size={14} weight="bold" aria-hidden />;
-	if (locked) return <LockSimple size={14} weight="bold" aria-label="Blocat" />;
+	if (locked) return <LockSimple size={14} weight="bold" aria-label={t('Blocat')} />;
 	return <NotePencil size={14} weight="duotone" aria-hidden />;
 };
 
-const renderLessonIndexIcon = (index, completed, locked = false) => (
+const renderLessonIndexIcon = (index, completed, locked = false, t) => (
 	<div className={`lessons-page-sidebar-lesson-icon${completed ? ' has-check' : ''}`}>
-		{locked && !completed ? <LockSimple size={12} weight="bold" aria-label="Blocată" /> : <span>{index + 1}</span>}
+		{locked && !completed ? <LockSimple size={12} weight="bold" aria-label={t('Blocată')} /> : <span>{index + 1}</span>}
 		{completed ? <Check className="lessons-page-sidebar-lesson-check" size={11} weight="bold" aria-hidden /> : null}
 	</div>
 );
@@ -70,8 +71,9 @@ const LessonsPage = () => {
 	// La previzualizare, staff-ul vede și testele ciornă atașate (marcate „Ciornă”), ca să le poată deschide.
 	const courseFetchParams = isPlayerStaff ? { include_draft_tests: 1 } : {};
 	const isTestVisibleInPlayer = (status) => isPlayerStaff || isPublishedTestStatus(status);
-	const testDraftSuffix = (status) => (isPublishedTestStatus(status) ? '' : ' · Ciornă');
 	const { showToast } = useToast();
+	const t = useT();
+	const testDraftSuffix = (status) => (isPublishedTestStatus(status) ? '' : t(' · Ciornă'));
 	const contentRef = useRef(null);
 	const completedLessonIdsRef = useRef(new Set());
 	const lessonLoadSeq = useRef(0);
@@ -215,7 +217,7 @@ const LessonsPage = () => {
 	const readFirstLabel = (
 		<>
 			<ArrowDown size={20} weight="bold" aria-hidden />
-			<span>Derulează</span>
+			<span>{t('Derulează')}</span>
 		</>
 	);
 
@@ -239,7 +241,7 @@ const LessonsPage = () => {
 		} catch (err) {
 			console.error('Error fetching course:', err);
 			setError('Nu s-a putut încărca cursul');
-			showToast('Eroare la încărcarea cursului', 'error');
+			showToast(t('Eroare la încărcarea cursului'), 'error');
 		} finally {
 			setLoading(false);
 		}
@@ -261,7 +263,7 @@ const LessonsPage = () => {
 			if (seq !== lessonLoadSeq.current) return;
 			console.error('Error loading lesson:', err);
 			const locked = err?.response?.status === 403 && err?.response?.data?.locked;
-			showToast(locked ? (err.response.data.message || 'Lecția este blocată.') : 'Eroare la încărcarea lecției', 'error');
+			showToast(t(locked ? (err.response.data.message || 'Lecția este blocată.') : 'Eroare la încărcarea lecției'), 'error');
 		} finally {
 			if (seq === lessonLoadSeq.current) setCurrentLessonLoading(false);
 		}
@@ -291,7 +293,7 @@ const LessonsPage = () => {
 				setIsCompleted(user?.id ? isLessonMarkedComplete(progressData, selectedLessonId) : false);
 			}
 		} catch {
-			showToast('Nu s-a putut actualiza lecția', 'error');
+			showToast(t('Nu s-a putut actualiza lecția'), 'error');
 		}
 	};
 
@@ -372,12 +374,12 @@ const LessonsPage = () => {
 		} catch (err) {
 			completedLessonIdsRef.current.delete(Number(selectedLessonId));
 			const msg = err?.response?.data?.message || err?.message || 'Nu s-a putut marca lecția ca finalizată.';
-			showToast(msg, 'error');
+			showToast(t(msg), 'error');
 			return false;
 		} finally {
 			setIsCompleting(false);
 		}
-	}, [selectedLessonId, isCompleted, user?.id, refreshCourseProgress, showToast]);
+	}, [selectedLessonId, isCompleted, user?.id, refreshCourseProgress, showToast, t]);
 
 	const rememberCompletedLesson = (lessonId) => {
 		const id = Number(lessonId);
@@ -425,7 +427,7 @@ const LessonsPage = () => {
 		// lecția curentă terminată fără s-o fi citit și o deschidea pe cea blocată; lecția curentă se
 		// termină doar cu „Următoarea”.
 		if (!isLessonUnlockedForPlayer(lessonId, lesson)) {
-			showToast('Lecția este blocată. Completează lecțiile anterioare.', 'error');
+			showToast(t('Lecția este blocată. Completează lecțiile anterioare.'), 'error');
 			return;
 		}
 		setSelectedLessonId(lessonId);
@@ -459,7 +461,7 @@ const LessonsPage = () => {
 	const isTestLockedForPlayer = (testProgress) => !isPlayerStaff && !testProgress?.passed && testProgress?.unlocked === false;
 	const openCourseTest = (testId, testProgress) => {
 		if (isTestLockedForPlayer(testProgress)) {
-			showToast('Testul se deblochează după ce termini lecțiile dinaintea lui.', 'error');
+			showToast(t('Testul se deblochează după ce termini lecțiile dinaintea lui.'), 'error');
 			return;
 		}
 		navigate(`/courses/${courseId}/exams/${testId}`);
@@ -550,7 +552,7 @@ const LessonsPage = () => {
 			setShowCourseCongrats(true);
 		} catch (err) {
 			console.error('Finalize course:', err);
-			showToast('Nu s-a putut finaliza cursul. Încearcă din nou.', 'error');
+			showToast(t('Nu s-a putut finaliza cursul. Încearcă din nou.'), 'error');
 		} finally {
 			setFinalizingCourse(false);
 		}
@@ -566,7 +568,7 @@ const LessonsPage = () => {
 			<div className="lessons-page-modern">
 				<div className="lessons-page-loading">
 					<div className="lessons-page-spinner"></div>
-					<p>Se încarcă cursul...</p>
+					<p>{t('Se încarcă cursul...')}</p>
 				</div>
 			</div>
 		);
@@ -579,13 +581,13 @@ const LessonsPage = () => {
 					<div className="lessons-page-error-icon">
 						<WarningCircle size={24} weight="duotone" aria-hidden />
 					</div>
-					<h2>Eroare</h2>
-					<p>{error || 'Cursul nu a fost găsit'}</p>
+					<h2>{t('Eroare')}</h2>
+					<p>{t(error || 'Cursul nu a fost găsit')}</p>
 					<button
 						className="lessons-page-btn lms-btn-primary lessons-page-btn-primary"
 						onClick={() => navigate('/courses')}
 					>
-						Înapoi la cursuri
+						{t('Înapoi la cursuri')}
 					</button>
 				</div>
 			</div>
@@ -626,12 +628,12 @@ const LessonsPage = () => {
 							onClick={() => navigate(backTarget)}
 						>
 							<ArrowLeft size={20} weight="bold" aria-hidden />
-							<span>Înapoi</span>
+							<span>{t('Înapoi')}</span>
 						</button>
 						<button 
 							className="lessons-page-sidebar-close-btn va-close-btn"
 							onClick={() => setSidebarOpen(false)}
-							aria-label="Închide meniul"
+							aria-label={t('Închide meniul')}
 						>
 							<X size={18} weight="bold" aria-hidden="true" />
 						</button>
@@ -646,7 +648,7 @@ const LessonsPage = () => {
 								></div>
 							</div>
 							<span className="lessons-page-sidebar-progress-text">
-								{Number(progress.progress_percentage) >= 100 ? 'Finalizat' : `${courseProgressLabel(progress.progress_percentage)} completat`}
+								{Number(progress.progress_percentage) >= 100 ? t('Finalizat') : t('{progress} completat', { progress: courseProgressLabel(progress.progress_percentage) })}
 							</span>
 						</div>
 					)}
@@ -669,7 +671,7 @@ const LessonsPage = () => {
 													className={`lessons-page-sidebar-lesson ${isActive ? 'active' : ''} ${isCompleted ? 'completed' : ''} ${!isLessonUnlockedForPlayer(lesson.id, lesson) ? 'locked' : ''}`}
 													onClick={() => handleLessonClick(lesson.id, lesson)}
 												>
-													{renderLessonIndexIcon(lessonIndex, isCompleted, !isLessonUnlockedForPlayer(lesson.id, lesson))}
+													{renderLessonIndexIcon(lessonIndex, isCompleted, !isLessonUnlockedForPlayer(lesson.id, lesson), t)}
 													<span className="lessons-page-sidebar-lesson-title">{lesson.title}</span>
 												</button>
 												{lessonTests.map((ct) => {
@@ -685,10 +687,10 @@ const LessonsPage = () => {
 															className={`lessons-page-sidebar-lesson lessons-page-sidebar-test lessons-page-sidebar-nested-test ${passed ? 'completed' : ''}${locked ? ' locked' : ''}`}
 															onClick={() => openCourseTest(testId, tp)}
 														>
-															<div className="lessons-page-sidebar-lesson-icon">{renderTestStatusIcon(passed, locked)}</div>
+															<div className="lessons-page-sidebar-lesson-icon">{renderTestStatusIcon(passed, locked, t)}</div>
 															<span className="lessons-page-sidebar-lesson-title">
-																{ct.test?.title || 'Test'}
-																{' · Obligatoriu'}
+																{ct.test?.title || t('Test')}
+																{t(' · Obligatoriu')}
 																{testDraftSuffix(ct.test?.status ?? ct.status)}
 															</span>
 														</button>
@@ -742,7 +744,7 @@ const LessonsPage = () => {
 																className={`lessons-page-sidebar-lesson ${isActive ? 'active' : ''} ${isCompleted ? 'completed' : ''} ${!isLessonUnlockedForPlayer(lesson.id, lesson) ? 'locked' : ''}`}
 																onClick={() => handleLessonClick(lesson.id, lesson)}
 															>
-																{renderLessonIndexIcon(lessonIndex, isCompleted, !isLessonUnlockedForPlayer(lesson.id, lesson))}
+																{renderLessonIndexIcon(lessonIndex, isCompleted, !isLessonUnlockedForPlayer(lesson.id, lesson), t)}
 																<span className="lessons-page-sidebar-lesson-title">{lesson.title}</span>
 															</button>
 															{lessonTests.map((ct) => {
@@ -758,10 +760,10 @@ const LessonsPage = () => {
 																		className={`lessons-page-sidebar-lesson lessons-page-sidebar-test lessons-page-sidebar-nested-test ${passed ? 'completed' : ''}${locked ? ' locked' : ''}`}
 																		onClick={() => openCourseTest(testId, tp)}
 																	>
-																		<div className="lessons-page-sidebar-lesson-icon">{renderTestStatusIcon(passed, locked)}</div>
+																		<div className="lessons-page-sidebar-lesson-icon">{renderTestStatusIcon(passed, locked, t)}</div>
 																		<span className="lessons-page-sidebar-lesson-title">
-																			{ct.test?.title || 'Test'}
-																			{' · Obligatoriu'}
+																			{ct.test?.title || t('Test')}
+																			{t(' · Obligatoriu')}
 																			{testDraftSuffix(ct.test?.status ?? ct.status)}
 																		</span>
 																	</button>
@@ -784,10 +786,10 @@ const LessonsPage = () => {
 															className={`lessons-page-sidebar-lesson lessons-page-sidebar-test ${passed ? 'completed' : ''}${locked ? ' locked' : ''}`}
 															onClick={() => openCourseTest(testId, tp)}
 														>
-															<div className="lessons-page-sidebar-lesson-icon">{renderTestStatusIcon(passed, locked)}</div>
+															<div className="lessons-page-sidebar-lesson-icon">{renderTestStatusIcon(passed, locked, t)}</div>
 															<span className="lessons-page-sidebar-lesson-title">
-																{ct.test?.title || 'Test'}
-																{' · Obligatoriu'}
+																{ct.test?.title || t('Test')}
+																{t(' · Obligatoriu')}
 																{testDraftSuffix(ct.test?.status ?? ct.status)}
 															</span>
 														</button>
@@ -801,14 +803,14 @@ const LessonsPage = () => {
 						</div>
 					) : (
 						<div className="lessons-page-sidebar-empty">
-							<p>Nu există lecții disponibile</p>
+							<p>{t('Nu există lecții disponibile')}</p>
 						</div>
 					)}
 					{/* Course-level tests */}
 					{Array.isArray(course?.exams) &&
 						course.exams.filter((e) => !e.module_id && isTestVisibleInPlayer(e?.status)).length > 0 && (
 						<div className="lessons-page-sidebar-tests-section">
-							<div className="lessons-page-sidebar-tests-header">Testele cursului</div>
+							<div className="lessons-page-sidebar-tests-header">{t('Testele cursului')}</div>
 							{course.exams.filter((e) => !e.module_id && isTestVisibleInPlayer(e?.status)).map((exam) => {
 								const tp = getCourseLevelTestProgress(exam.id);
 								const passed = Boolean(tp?.passed);
@@ -820,10 +822,10 @@ const LessonsPage = () => {
 										className={`lessons-page-sidebar-lesson lessons-page-sidebar-test ${passed ? 'completed' : ''}${locked ? ' locked' : ''}`}
 										onClick={() => openCourseTest(exam.id, tp)}
 									>
-										<div className="lessons-page-sidebar-lesson-icon">{renderTestStatusIcon(passed, locked)}</div>
+										<div className="lessons-page-sidebar-lesson-icon">{renderTestStatusIcon(passed, locked, t)}</div>
 										<span className="lessons-page-sidebar-lesson-title">
-											{exam.title || 'Test'}
-											{' · Obligatoriu'}
+											{exam.title || t('Test')}
+											{t(' · Obligatoriu')}
 											{testDraftSuffix(exam.status)}
 										</span>
 									</button>
@@ -842,20 +844,20 @@ const LessonsPage = () => {
 						type="button"
 						className="lessons-page-sidebar-toggle"
 						onClick={() => setSidebarOpen(true)}
-						aria-label="Deschide meniul lecțiilor"
+						aria-label={t('Deschide meniul lecțiilor')}
 					>
 						<List size={20} weight="bold" aria-hidden />
-						<span>Lecții</span>
+						<span>{t('Lecții')}</span>
 					</button>
 					{lessonPosition ? (
 						<div className="lessons-page-context-progress">
 							<span className="lessons-page-context-progress-label">
-								Lecția {lessonPosition.index} din {lessonPosition.total}
+								{t('Lecția {index} din {total}', { index: lessonPosition.index, total: lessonPosition.total })}
 							</span>
 							<div
 								className="lessons-page-context-progress-track"
 								role="progressbar"
-								aria-label="Poziția în curs"
+								aria-label={t('Poziția în curs')}
 								aria-valuemin={1}
 								aria-valuemax={lessonPosition.total}
 								aria-valuenow={lessonPosition.index}
@@ -872,7 +874,7 @@ const LessonsPage = () => {
 				{currentLessonLoading ? (
 					<div className="lessons-page-lesson-loading">
 						<div className="lessons-page-spinner"></div>
-						<p>Se încarcă lecția...</p>
+						<p>{t('Se încarcă lecția...')}</p>
 					</div>
 				) : currentLesson ? (
 					<div className="lessons-page-lesson-viewer">
@@ -915,8 +917,8 @@ const LessonsPage = () => {
 										<div className="lessons-page-empty-icon">
 											<FileText size={64} weight="duotone" aria-hidden />
 										</div>
-										<h3>Lecția nu are conținut configurat</h3>
-										<p>Conținutul lecției va fi disponibil în curând.</p>
+										<h3>{t('Lecția nu are conținut configurat')}</h3>
+										<p>{t('Conținutul lecției va fi disponibil în curând.')}</p>
 									</div>
 								);
 							})()}
@@ -939,26 +941,26 @@ const LessonsPage = () => {
 										className="lessons-page-nav-btn va-btn-back lessons-page-nav-btn--prev"
 										disabled={!hasPreviousLesson || isCompleting || finalizingCourse}
 										onClick={handlePreviousLesson}
-										aria-label="Lecția anterioară"
-										title="Lecția anterioară"
+										aria-label={t('Lecția anterioară')}
+										title={t('Lecția anterioară')}
 									>
-										<ArrowLeft size={22} weight="bold" aria-hidden /><span>Anterioară</span>
+										<ArrowLeft size={22} weight="bold" aria-hidden /><span>{t('Anterioară')}</span>
 									</button>
 									{isLastLessonInCourse ? (
 										<button
 											className="lessons-page-btn lms-btn-primary lessons-page-btn-primary lessons-page-lesson-cta lessons-page-lesson-cta--finalize"
 											type="button"
 											disabled={finalizingCourse || isCompleting || !canAdvanceLesson}
-											title={canAdvanceLesson ? undefined : 'Derulează până la finalul lecției'}
+											title={canAdvanceLesson ? undefined : t('Derulează până la finalul lecției')}
 									data-read-first={canAdvanceLesson ? undefined : true}
 											onClick={handleFinalizeCourse}
 										>
 											{!canAdvanceLesson && !finalizingCourse ? readFirstLabel : finalizingCourse ? (
-												<span>Se procesează…</span>
+												<span>{t('Se procesează…')}</span>
 											) : (
 												<>
 													<Check size={16} weight="bold" aria-hidden />
-													<span>Urmează testul</span>
+													<span>{t('Urmează testul')}</span>
 												</>
 											)}
 										</button>
@@ -968,12 +970,12 @@ const LessonsPage = () => {
 											className="lessons-page-nav-btn lms-btn-primary lessons-page-nav-btn--next"
 											disabled={!hasNextLesson || isCompleting || finalizingCourse || !canAdvanceLesson}
 											onClick={handleNextLesson}
-											aria-label={canAdvanceLesson ? 'Lecția următoare' : 'Derulează până la finalul lecției'}
-											title={canAdvanceLesson ? 'Lecția următoare' : 'Derulează până la finalul lecției'}
+											aria-label={canAdvanceLesson ? t('Lecția următoare') : t('Derulează până la finalul lecției')}
+											title={canAdvanceLesson ? t('Lecția următoare') : t('Derulează până la finalul lecției')}
 											data-read-first={canAdvanceLesson ? undefined : true}
 										>
 											{canAdvanceLesson ? (
-												<><span>Următoarea</span><ArrowRight size={22} weight="bold" aria-hidden /></>
+												<><span>{t('Următoarea')}</span><ArrowRight size={22} weight="bold" aria-hidden /></>
 											) : readFirstLabel}
 										</button>
 									)}
@@ -983,16 +985,16 @@ const LessonsPage = () => {
 									className="lessons-page-btn lms-btn-primary lessons-page-btn-primary lessons-page-lesson-cta"
 									type="button"
 									disabled={finalizingCourse || isCompleting || !canAdvanceLesson}
-									title={canAdvanceLesson ? undefined : 'Derulează până la finalul lecției'}
+									title={canAdvanceLesson ? undefined : t('Derulează până la finalul lecției')}
 									data-read-first={canAdvanceLesson ? undefined : true}
 									onClick={handleFinalizeCourse}
 								>
 									{!canAdvanceLesson && !finalizingCourse ? readFirstLabel : finalizingCourse ? (
-										<span>Se procesează…</span>
+										<span>{t('Se procesează…')}</span>
 									) : (
 										<>
 											<Check size={16} weight="bold" aria-hidden />
-											<span>Urmează testul</span>
+											<span>{t('Urmează testul')}</span>
 										</>
 									)}
 								</button>
@@ -1006,13 +1008,13 @@ const LessonsPage = () => {
 						</div>
 						{rootLessons.length > 0 || modules.length > 0 ? (
 							<>
-								<h3>Selectează o lecție</h3>
-								<p>Selectează o lecție din meniul din stânga pentru a începe.</p>
+								<h3>{t('Selectează o lecție')}</h3>
+								<p>{t('Selectează o lecție din meniul din stânga pentru a începe.')}</p>
 							</>
 						) : (
 							<>
-								<h3>Cursul nu are încă lecții</h3>
-								<p>Lecțiile vor apărea aici imediat ce sunt publicate.</p>
+								<h3>{t('Cursul nu are încă lecții')}</h3>
+								<p>{t('Lecțiile vor apărea aici imediat ce sunt publicate.')}</p>
 							</>
 						)}
 					</div>

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { libraryService } from '../services/api';
 
 import { useToast } from '../contexts/ToastContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
 import Modal from '../components/common/Modal';
@@ -66,6 +67,7 @@ const LibraryPage = () => {
 	const navigate = useNavigate();
 	const { user } = useAuth();
 	const { success: showSuccess, error: showError } = useToast();
+	const t = useT();
 	const [items, setItems] = useState([]);
 	const [meta, setMeta] = useState(null);
 	const [page, setPage] = useState(1);
@@ -190,7 +192,7 @@ const LibraryPage = () => {
 	const onSubmitUpload = async (e) => {
 		e.preventDefault();
 		if (!form.file) {
-			showError('Selectează un fișier.');
+			showError(t('Selectează un fișier.'));
 			return;
 		}
 		setUploading(true);
@@ -213,7 +215,7 @@ const LibraryPage = () => {
 				title: form.title.trim() || undefined,
 				cover: coverBlob || undefined,
 			});
-			showSuccess('Fișier încărcat în bibliotecă.');
+			showSuccess(t('Fișier încărcat în bibliotecă.'));
 			setForm({ title: '', file: null });
 			if (fileInputRef.current) {
 				fileInputRef.current.value = '';
@@ -226,10 +228,10 @@ const LibraryPage = () => {
 			const status = err?.response?.status;
 			if (status === 413) {
 				showError(
-					'Fișierul este prea mare pentru limita de upload a serverului. Încearcă un fișier mai mic sau mărește limita de upload pe server.',
+					t('Fișierul este prea mare pentru limita de upload a serverului. Încearcă un fișier mai mic sau mărește limita de upload pe server.'),
 				);
 			} else {
-				showError(err.response?.data?.message || 'Încărcarea a eșuat.');
+				showError(err.response?.data?.message || t('Încărcarea a eșuat.'));
 			}
 		} finally {
 			setUploading(false);
@@ -253,7 +255,7 @@ const LibraryPage = () => {
 			URL.revokeObjectURL(url);
 		} catch (err) {
 			logger.error('Library download', err);
-			showError(err.response?.data?.message || 'Descărcarea a eșuat.');
+			showError(err.response?.data?.message || t('Descărcarea a eșuat.'));
 		}
 	};
 
@@ -262,15 +264,15 @@ const LibraryPage = () => {
 	};
 
 	const onDelete = async (item) => {
-		if (!window.confirm(`Elimini „${item.title}” din bibliotecă?`)) return;
+		if (!window.confirm(t('Elimini „{title}” din bibliotecă?', { title: item.title }))) return;
 		setDeletingId(item.id);
 		try {
 			await libraryService.deleteItem(item.id);
-			showSuccess('Element eliminat.');
+			showSuccess(t('Element eliminat.'));
 			await load(page);
 		} catch (err) {
 			logger.error('Library delete', err);
-			showError(err.response?.data?.message || 'Ștergerea a eșuat.');
+			showError(err.response?.data?.message || t('Ștergerea a eșuat.'));
 		} finally {
 			setDeletingId(null);
 		}
@@ -280,7 +282,7 @@ const LibraryPage = () => {
 		<div className="va-main library-page">
 			<header className="library-page-header">
 				<div className="library-page-header-copy">
-					<h1 className="library-page-title">Bibliotecă</h1>
+					<h1 className="library-page-title">{t('Bibliotecă')}</h1>
 				</div>
 				{canUpload && (
 					<div className="library-page-header-actions">
@@ -289,29 +291,29 @@ const LibraryPage = () => {
 							className="library-btn library-btn--secondary library-upload-trigger"
 							onClick={() => navigate('/library/compose')}
 						>
-							Scrie material
+							{t('Scrie material')}
 						</button>
 						<button
 							type="button"
 							className="library-btn lms-btn-primary library-btn--primary library-upload-trigger"
 							onClick={() => setShowUploadModal(true)}
 						>
-							Încarcă material
+							{t('Încarcă material')}
 						</button>
 					</div>
 				)}
 			</header>
 
-			{error && <div className="library-error" role="alert">{error}</div>}
+			{error && <div className="library-error" role="alert">{t(error)}</div>}
 
 			<section aria-labelledby="library-list-heading">
 				<h2 id="library-list-heading" className="library-section-title">
-					Materiale disponibile
+					{t('Materiale disponibile')}
 				</h2>
 				{loading ? (
-					<p className="library-empty">Se încarcă...</p>
+					<p className="library-empty">{t('Se încarcă...')}</p>
 				) : items.length === 0 ? (
-					<EmptyState icon={<Books size={30} weight="bold" />} title="Nu există încă materiale" text="Când apar materiale noi, le găsești aici." />
+					<EmptyState icon={<Books size={30} weight="bold" />} title={t('Nu există încă materiale')} text={t('Când apar materiale noi, le găsești aici.')} />
 				) : (
 					<ul className="library-book-grid">
 						{items.map((item) => {
@@ -352,7 +354,7 @@ const LibraryPage = () => {
 												<div className="library-book-cover-grain" aria-hidden />
 												<span className="library-book-ribbon" aria-hidden />
 												<div className="library-book-cover-body">
-													<span className="library-book-cover-type">{getItemTypeLabel(item)}</span>
+													<span className="library-book-cover-type">{t(getItemTypeLabel(item))}</span>
 													<h3 className="library-book-cover-title">{item.title}</h3>
 												</div>
 												<div className="library-book-cover-footer" aria-hidden />
@@ -360,7 +362,7 @@ const LibraryPage = () => {
 										</div>
 										<div className="library-book-info">
 											<p className="library-book-filename" title={isTextItem(item) ? item.description || item.title : item.original_filename}>
-												{isTextItem(item) ? (item.description || 'Material scris') : item.original_filename}
+												{isTextItem(item) ? (item.description || t('Material scris')) : item.original_filename}
 											</p>
 											<div className="library-book-actions">
 												<button
@@ -375,7 +377,7 @@ const LibraryPage = () => {
 														}
 													}}
 												>
-													{isTextItem(item) ? 'Citește' : 'Descarcă'}
+													{isTextItem(item) ? t('Citește') : t('Descarcă')}
 												</button>
 												{canEditItem(item) && (
 													<button
@@ -385,8 +387,8 @@ const LibraryPage = () => {
 															e.stopPropagation();
 															navigate(`/library/compose/${item.id}`);
 														}}
-														title="Editează materialul"
-														aria-label="Editează materialul"
+														title={t('Editează materialul')}
+														aria-label={t('Editează materialul')}
 													>
 														✎
 													</button>
@@ -400,8 +402,8 @@ const LibraryPage = () => {
 															e.stopPropagation();
 															onDelete(item);
 														}}
-														title="Șterge din bibliotecă"
-														aria-label="Șterge din bibliotecă"
+														title={t('Șterge din bibliotecă')}
+														aria-label={t('Șterge din bibliotecă')}
 													>
 														{deletingId === item.id ? '…' : '✕'}
 													</button>
@@ -422,10 +424,10 @@ const LibraryPage = () => {
 							disabled={page <= 1 || loading}
 							onClick={() => load(page - 1)}
 						>
-							Înapoi
+							{t('Înapoi')}
 						</button>
 						<span className="library-item-meta" style={{ alignSelf: 'center' }}>
-							Pagina {meta.current_page} din {meta.last_page}
+							{t('Pagina {page} din {total}', { page: meta.current_page, total: meta.last_page })}
 						</span>
 						<button
 							type="button"
@@ -433,7 +435,7 @@ const LibraryPage = () => {
 							disabled={page >= meta.last_page || loading}
 							onClick={() => load(page + 1)}
 						>
-							Înainte
+							{t('Înainte')}
 						</button>
 					</div>
 				)}
@@ -448,17 +450,16 @@ const LibraryPage = () => {
 				<div className="library-upload-modal">
 					<header className="library-upload-modal-header">
 						<div>
-							<h2 id="library-upload-modal-title">Încarcă material</h2>
+							<h2 id="library-upload-modal-title">{t('Încarcă material')}</h2>
 							<p>
-								Adaugă un fișier nou în bibliotecă. La PDF, prima pagină devine copertă automat în browser — nu trebuie
-								instalat nimic pe server pentru asta.
+								{t('Adaugă un fișier nou în bibliotecă. La PDF, prima pagină devine copertă automat în browser — nu trebuie instalat nimic pe server pentru asta.')}
 							</p>
 						</div>
 						<button
 							type="button"
 							className="library-upload-modal-close va-close-btn"
 							onClick={() => setShowUploadModal(false)}
-							aria-label="Închide"
+							aria-label={t('Închide')}
 						>
 							<X size={18} weight="bold" aria-hidden="true" />
 						</button>
@@ -466,7 +467,7 @@ const LibraryPage = () => {
 					<form key={uploadFormKey} onSubmit={onSubmitUpload} className="library-upload-modal-form">
 						<div className="library-form-row library-form-row--dropzone">
 							<span className="library-form-label" id="library-file-label">
-								Fișier
+								{t('Fișier')}
 							</span>
 							<input
 								ref={fileInputRef}
@@ -502,15 +503,15 @@ const LibraryPage = () => {
 								aria-describedby="library-file-hint"
 								aria-label={
 									form.file
-										? `Fișier selectat: ${form.file.name}. Apasă pentru alt fișier.`
-										: 'Trage fișierul aici sau apasă pentru a alege din calculator'
+										? t('Fișier selectat: {name}. Apasă pentru alt fișier.', { name: form.file.name })
+										: t('Trage fișierul aici sau apasă pentru a alege din calculator')
 								}
 							>
 								<div className="library-dropzone__icon" aria-hidden>
 									<UploadSimple size={44} weight="duotone" />
 								</div>
 								<p className="library-dropzone__title">
-									{form.file ? form.file.name : 'Trage fișierul aici'}
+									{form.file ? form.file.name : t('Trage fișierul aici')}
 								</p>
 								<p className="library-dropzone__subtitle">
 									{form.file ? (
@@ -526,36 +527,36 @@ const LibraryPage = () => {
 													fileInputRef.current?.click();
 												}}
 											>
-												Schimbă fișierul
+												{t('Schimbă fișierul')}
 											</button>
 										</>
 									) : (
 										<>
-											sau <strong>apasă</strong> pentru a alege din calculator
+											{t('sau')} <strong>{t('apasă')}</strong> {t('pentru a alege din calculator')}
 										</>
 									)}
 								</p>
 							</div>
 							<p id="library-file-hint" className="library-hint">
-								{ALLOWED_FILES_HINT}
+								{t(ALLOWED_FILES_HINT)}
 							</p>
 						</div>
 						<div className="library-form-row">
-							<label htmlFor="library-title">Titlu (opțional)</label>
+							<label htmlFor="library-title">{t('Titlu (opțional)')}</label>
 							<input
 								id="library-title"
 								type="text"
-								placeholder="Lasă gol pentru a folosi numele fișierului"
+								placeholder={t('Lasă gol pentru a folosi numele fișierului')}
 								value={form.title}
 								onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
 							/>
 						</div>
 						<div className="library-upload-modal-actions">
 							<button type="button" className="library-btn library-btn--secondary" onClick={() => setShowUploadModal(false)} disabled={uploading}>
-								Renunță
+								{t('Renunță')}
 							</button>
 							<button type="submit" className="library-btn lms-btn-primary library-btn--primary" disabled={uploading}>
-								{uploading ? 'Se încarcă...' : 'Încarcă în bibliotecă'}
+								{uploading ? t('Se încarcă...') : t('Încarcă în bibliotecă')}
 							</button>
 						</div>
 					</form>

@@ -5,8 +5,10 @@ import LessonTipTapEditor from '../components/admin/lessons/LessonTipTapEditor';
 import { libraryService } from '../services/api';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 
 import { useToast } from '../contexts/ToastContextShared.js';
+import { t as translate } from '../i18n/translate.js';
 import { logger } from '../utils/logger';
 import { toImageUrl } from '../utils/imageUrl';
 import '../styles/library-compose-page.css';
@@ -24,6 +26,7 @@ const LibraryComposePage = () => {
 	const navigate = useNavigate();
 	const { user } = useAuth();
 	const { success: showSuccess, error: showError } = useToast();
+	const t = useT();
 	const isEditing = Boolean(itemId);
 	const coverInputRef = useRef(null);
 
@@ -64,7 +67,7 @@ const LibraryComposePage = () => {
 				const response = await libraryService.getItem(itemId);
 				const item = response?.item;
 				if (!item?.is_text) {
-					showError('Acest material nu poate fi editat ca text.');
+					showError(translate('Acest material nu poate fi editat ca text.'));
 					navigate(`/library/items/${itemId}`, { replace: true });
 					return;
 				}
@@ -72,7 +75,7 @@ const LibraryComposePage = () => {
 					actualRole === 'admin' ||
 					(actualRole === 'instructor' && item?.uploader?.id === user?.id);
 				if (!canEdit) {
-					showError('Nu poți edita acest material.');
+					showError(translate('Nu poți edita acest material.'));
 					navigate(`/library/items/${itemId}`, { replace: true });
 					return;
 				}
@@ -85,7 +88,7 @@ const LibraryComposePage = () => {
 				setCoverPreviewUrl(coverUrl);
 			} catch (err) {
 				logger.error('Library compose load', err);
-				showError(err?.response?.data?.message || 'Nu s-a putut încărca materialul.');
+				showError(err?.response?.data?.message || translate('Nu s-a putut încărca materialul.'));
 				navigate('/library', { replace: true });
 			} finally {
 				if (active) setLoading(false);
@@ -101,7 +104,7 @@ const LibraryComposePage = () => {
 	const assignCoverFile = (file) => {
 		if (!file) return;
 		if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '')) {
-			showError('Coperta trebuie să fie JPG, PNG sau WebP.');
+			showError(t('Coperta trebuie să fie JPG, PNG sau WebP.'));
 			return;
 		}
 		if (coverPreviewUrl.startsWith('blob:')) {
@@ -128,11 +131,11 @@ const LibraryComposePage = () => {
 		const plainBody = stripHtml(body);
 
 		if (!trimmedTitle) {
-			showError('Titlul este obligatoriu.');
+			showError(t('Titlul este obligatoriu.'));
 			return;
 		}
 		if (!plainBody) {
-			showError('Scrie conținutul materialului.');
+			showError(t('Scrie conținutul materialului.'));
 			return;
 		}
 
@@ -148,17 +151,17 @@ const LibraryComposePage = () => {
 
 			if (isEditing) {
 				await libraryService.updateTextItem(itemId, payload);
-				showSuccess('Materialul a fost actualizat.');
+				showSuccess(t('Materialul a fost actualizat.'));
 				navigate(`/library/items/${itemId}`);
 			} else {
 				const result = await libraryService.createTextItem(payload);
-				showSuccess('Materialul a fost publicat în bibliotecă.');
+				showSuccess(t('Materialul a fost publicat în bibliotecă.'));
 				const newId = result?.item?.id;
 				navigate(newId ? `/library/items/${newId}` : '/library');
 			}
 		} catch (err) {
 			logger.error('Library compose save', err);
-			showError(err?.response?.data?.message || 'Nu s-a putut salva materialul.');
+			showError(err?.response?.data?.message || t('Nu s-a putut salva materialul.'));
 		} finally {
 			setSaving(false);
 		}
@@ -171,7 +174,7 @@ const LibraryComposePage = () => {
 	if (loading) {
 		return (
 			<div className="va-main library-compose-page">
-				<p className="library-compose-loading">Se încarcă...</p>
+				<p className="library-compose-loading">{t('Se încarcă...')}</p>
 			</div>
 		);
 	}
@@ -179,50 +182,50 @@ const LibraryComposePage = () => {
 	const coverLabel = coverFile
 		? coverFile.name
 		: coverPreviewUrl
-			? 'Copertă setată'
-			: 'Fără copertă';
+		? t('Copertă setată')
+		: t('Fără copertă');
 
 	return (
 		<div className="va-main library-compose-page">
 			<header className="library-compose-header">
 				<div>
-					<h1 className="library-compose-title">{isEditing ? 'Editează material' : 'Scrie material'}</h1>
+					<h1 className="library-compose-title">{isEditing ? t('Editează material') : t('Scrie material')}</h1>
 					<p className="library-compose-lead">
-						Compune direct în bibliotecă — articole, note sau ghiduri formatate, cu copertă opțională.
+						{t('Compune direct în bibliotecă — articole, note sau ghiduri formatate, cu copertă opțională.')}
 					</p>
 				</div>
 				<button type="button" className="library-btn library-btn--secondary" onClick={() => navigate('/library')}>
-					Înapoi la bibliotecă
+					{t('Înapoi la bibliotecă')}
 				</button>
 			</header>
 
 			<form className="library-compose-form" onSubmit={handleSave}>
 				<div className="library-compose-field">
-					<label htmlFor="library-compose-title">Titlu</label>
+					<label htmlFor="library-compose-title">{t('Titlu')}</label>
 					<input
 						id="library-compose-title"
 						type="text"
 						value={title}
 						onChange={(e) => setTitle(e.target.value)}
-						placeholder="Ex: Ghid de onboarding"
+						placeholder={t('Ex: Ghid de onboarding')}
 						required
 					/>
 				</div>
 
 				<div className="library-compose-field">
-					<label htmlFor="library-compose-description">Descriere scurtă (opțional)</label>
+					<label htmlFor="library-compose-description">{t('Descriere scurtă (opțional)')}</label>
 					<textarea
 						id="library-compose-description"
 						value={description}
 						onChange={(e) => setDescription(e.target.value)}
-						placeholder="O propoziție despre material..."
+						placeholder={t('O propoziție despre material...')}
 						rows={2}
 					/>
 				</div>
 
 				<div className="library-compose-field">
 					<div className="library-compose-cover-head">
-						<label htmlFor="library-compose-cover">Copertă (opțional)</label>
+						<label htmlFor="library-compose-cover">{t('Copertă (opțional)')}</label>
 						<span className="library-compose-cover-chip">{coverLabel}</span>
 					</div>
 					<div className="library-compose-cover-card">
@@ -236,14 +239,14 @@ const LibraryComposePage = () => {
 							)}
 						</div>
 						<div className="library-compose-cover-copy">
-							<p>Imagine pentru cardul din bibliotecă — recomandat 3:4 (ex. 600×800 px).</p>
+							<p>{t('Imagine pentru cardul din bibliotecă — recomandat 3:4 (ex. 600×800 px).')}</p>
 							<div className="library-compose-cover-actions">
 								<button
 									type="button"
 									className="library-btn library-btn--secondary"
 									onClick={() => coverInputRef.current?.click()}
 								>
-									{coverPreviewUrl ? 'Schimbă coperta' : 'Alege imagine'}
+									{coverPreviewUrl ? t('Schimbă coperta') : t('Alege imagine')}
 								</button>
 								{coverPreviewUrl ? (
 									<button
@@ -251,7 +254,7 @@ const LibraryComposePage = () => {
 										className="library-btn library-btn--secondary"
 										onClick={handleRemoveCover}
 									>
-										Elimină
+										{t('Elimină')}
 									</button>
 								) : null}
 							</div>
@@ -268,24 +271,24 @@ const LibraryComposePage = () => {
 				</div>
 
 				<div className="library-compose-field library-compose-field--editor">
-					<span className="library-compose-label">Conținut</span>
+					<span className="library-compose-label">{t('Conținut')}</span>
 					<div className="library-compose-editor">
 						<LessonTipTapEditor
 							allowVideo={false}
 							value={body}
 							onChange={setBody}
 							uploadImage={libraryService.uploadImage}
-							placeholder="Scrie materialul aici..."
+							placeholder={t('Scrie materialul aici...')}
 						/>
 					</div>
 				</div>
 
 				<div className="library-compose-actions">
 					<button type="button" className="library-btn library-btn--secondary" onClick={() => navigate('/library')} disabled={saving}>
-						Anulează
+						{t('Anulează')}
 					</button>
 					<button type="submit" className="va-btn-save library-btn lms-btn-primary library-btn--primary" disabled={saving}>
-						{saving ? 'Se salvează...' : isEditing ? 'Salvează modificările' : 'Publică în bibliotecă'}
+						{saving ? t('Se salvează...') : isEditing ? t('Salvează modificările') : t('Publică în bibliotecă')}
 					</button>
 				</div>
 			</form>

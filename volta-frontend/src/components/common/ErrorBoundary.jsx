@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../../i18n/translate.js';
 import { logger } from '../../utils/logger';
 
 const CHUNK_RELOAD_KEY = 'va:chunk-reload';
@@ -27,13 +28,13 @@ function ErrorBoundaryFallback({ error, errorInfo, showDetails, onReset }) {
 		<div className="error-boundary">
 			<div className="error-boundary-card">
 				<div className="error-boundary-icon" aria-hidden>⚠️</div>
-				<h2 className="error-boundary-title">Ceva nu a mers bine</h2>
+				<h2 className="error-boundary-title">{t('Ceva nu a mers bine')}</h2>
 				<p className="error-boundary-message">
-					A apărut o eroare neașteptată. Te rugăm să reîncarci pagina sau să contactezi suportul dacă problema persistă.
+					{t('A apărut o eroare neașteptată. Te rugăm să reîncarci pagina sau să contactezi suportul dacă problema persistă.')}
 				</p>
 				{showDetails && error && (
 					<details className="error-boundary-details">
-						<summary className="error-boundary-details-summary">Detalii tehnice</summary>
+						<summary className="error-boundary-details-summary">{t('Detalii tehnice')}</summary>
 						<pre className="error-boundary-details-pre">
 							{error.toString()}
 							{errorInfo?.componentStack}
@@ -42,14 +43,14 @@ function ErrorBoundaryFallback({ error, errorInfo, showDetails, onReset }) {
 				)}
 				<div className="error-boundary-actions">
 					<button type="button" className="error-boundary-btn lms-btn-primary error-boundary-btn-primary" onClick={onReset}>
-						Încearcă din nou
+						{t('Încearcă din nou')}
 					</button>
 					<button
 						type="button"
 						className="error-boundary-btn error-boundary-btn-secondary"
 						onClick={() => window.location.reload()}
 					>
-						Reîncarcă pagina
+						{t('Reîncarcă pagina')}
 					</button>
 				</div>
 			</div>

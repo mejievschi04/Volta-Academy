@@ -1,4 +1,5 @@
-const deadlineDateFormat = new Intl.DateTimeFormat('ro-RO', { dateStyle: 'medium', timeStyle: 'short' });
+import { dateLocale } from '../i18n/languageStore.js';
+import { t } from '../i18n/translate.js';
 
 export function courseDeadlineInputValue(value) {
 	if (!value) return '';
@@ -13,6 +14,7 @@ export function courseDeadlineLabel(course, { completed = false, now = Date.now(
 	const deadline = new Date(course.deadline_at);
 	if (Number.isNaN(deadline.getTime())) return '';
 	const isComplete = completed || Boolean(course.completed_at) || course.status === 'completed';
-	const label = !isComplete && deadline.getTime() < now ? 'Termen depășit' : 'Termen-limită';
-	return `${label} · ${deadlineDateFormat.format(deadline)}`;
+	const label = !isComplete && deadline.getTime() < now ? t('Termen depășit') : t('Termen-limită');
+	const formatted = new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(deadline);
+	return `${label} · ${formatted}`;
 }

@@ -15,6 +15,7 @@ import { isVoltEnabled } from '../utils/voltAvailability';
 import { lessonsService, coursesService, courseProgressService } from '../services/api';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 import { isLearningExemptRole } from '../constants/staffRoles';
 
 import { useToast } from '../contexts/ToastContextShared.js';
@@ -42,11 +43,11 @@ const STUDY_TOOL_OPTIONS = [
 	{ id: 'study_plan', label: 'Plan recapitulare' },
 ];
 
-const getLessonTypeContent = (contentType) => {
+const getLessonTypeContent = (contentType, t) => {
 	if (contentType === 'video') return <><FilmSlate size={14} weight="duotone" aria-hidden /> Video</>;
 	if (contentType === 'text') return <><FileText size={14} weight="duotone" aria-hidden /> Text</>;
 	if (contentType === 'live') return <><WarningCircle size={14} weight="duotone" aria-hidden /> Live</>;
-	return <><Books size={14} weight="duotone" aria-hidden /> Lecție</>;
+	return <><Books size={14} weight="duotone" aria-hidden /> {t('Lecție')}</>;
 };
 
 const LessonPage = () => {
@@ -54,6 +55,7 @@ const LessonPage = () => {
 	const navigate = useNavigate();
 	const { user } = useAuth();
 	const { showToast } = useToast();
+	const t = useT();
 	const contentRef = useRef(null);
 	
 	const [lesson, setLesson] = useState(null);
@@ -89,10 +91,10 @@ const LessonPage = () => {
 			return true;
 		} catch (err) {
 			const msg = err?.response?.data?.message || err?.message || 'Nu s-a putut marca lecția ca finalizată.';
-			showToast(msg, 'error');
+			showToast(t(msg), 'error');
 			return false;
 		}
-	}, [lessonId, isCompleted, user?.id, showToast]);
+	}, [lessonId, isCompleted, user?.id, showToast, t]);
 
 	useEffect(() => {
 		if (lessonId && courseId) {
@@ -141,7 +143,7 @@ const LessonPage = () => {
 		} catch (err) {
 			console.error('Error fetching lesson:', err);
 			if (silent) {
-				showToast('Nu s-a putut actualiza lecția', 'error');
+				showToast(t('Nu s-a putut actualiza lecția'), 'error');
 				return;
 			}
 			const locked = err?.response?.status === 403 && err?.response?.data?.locked;
@@ -207,7 +209,7 @@ const LessonPage = () => {
 			setShowCourseCongrats(true);
 		} catch (err) {
 			console.error('Finalize course:', err);
-			showToast('Nu s-a putut finaliza cursul. Încearcă din nou.', 'error');
+			showToast(t('Nu s-a putut finaliza cursul. Încearcă din nou.'), 'error');
 		} finally {
 			setFinalizingCourse(false);
 		}
@@ -228,7 +230,7 @@ const LessonPage = () => {
 		} catch (err) {
 			const message = err?.response?.data?.error || err?.message || 'Nu s-a putut genera instrumentul de studiu.';
 			setStudyToolError(message);
-			showToast(message, 'error');
+			showToast(t(message), 'error');
 		} finally {
 			setStudyToolLoading('');
 		}
@@ -276,7 +278,7 @@ const LessonPage = () => {
 				<div className="lesson-study-plan">
 					{(result.steps || []).map((step, index) => (
 						<div className="lesson-study-plan-step" key={`${step.label}-${index}`}>
-							<span>{step.minutes ? `${step.minutes} min` : `${index + 1}`}</span>
+							<span>{step.minutes ? t('{minutes} min', { minutes: step.minutes }) : `${index + 1}`}</span>
 							<div>
 								<strong>{step.label}</strong>
 								<p>{step.instruction}</p>
@@ -285,7 +287,7 @@ const LessonPage = () => {
 					))}
 					{result.review_focus?.length ? (
 						<div className="lesson-study-list-section">
-							<strong>Focus recapitulare</strong>
+							<strong>{t('Focus recapitulare')}</strong>
 							<ul>{result.review_focus.map((item) => <li key={item}>{item}</li>)}</ul>
 						</div>
 					) : null}
@@ -297,22 +299,22 @@ const LessonPage = () => {
 			<div className="lesson-study-text-result">
 				{result.summary && <p>{result.summary}</p>}
 				{result.simple_explanation && <p>{result.simple_explanation}</p>}
-				{result.analogy && <p><strong>Analogic:</strong> {result.analogy}</p>}
+				{result.analogy && <p><strong>{t('Analogic:')}</strong> {result.analogy}</p>}
 				{result.key_points?.length ? (
 					<div className="lesson-study-list-section">
-						<strong>Idei cheie</strong>
+						<strong>{t('Idei cheie')}</strong>
 						<ul>{result.key_points.map((item) => <li key={item}>{item}</li>)}</ul>
 					</div>
 				) : null}
 				{result.steps?.length ? (
 					<div className="lesson-study-list-section">
-						<strong>Pași</strong>
+						<strong>{t('Pași')}</strong>
 						<ul>{result.steps.map((item) => <li key={item}>{item}</li>)}</ul>
 					</div>
 				) : null}
 				{result.common_confusions?.length ? (
 					<div className="lesson-study-list-section">
-						<strong>Confuzii comune</strong>
+						<strong>{t('Confuzii comune')}</strong>
 						<ul>{result.common_confusions.map((item) => <li key={item}>{item}</li>)}</ul>
 					</div>
 				) : null}
@@ -328,7 +330,7 @@ const LessonPage = () => {
 			<div className="lesson-page-modern">
 				<div className="lesson-page-loading">
 					<div className="lesson-page-spinner"></div>
-					<p>Se încarcă lecția...</p>
+					<p>{t('Se încarcă lecția...')}</p>
 				</div>
 			</div>
 		);
@@ -341,13 +343,13 @@ const LessonPage = () => {
 					<div className="lesson-page-error-icon">
 						<WarningCircle size={24} weight="duotone" aria-hidden />
 					</div>
-					<h2>{errorLocked ? 'Lecție blocată' : error ? 'Lecția nu s-a putut încărca' : 'Lecție negăsită'}</h2>
-					<p>{error || 'Lecția nu a fost găsită.'}</p>
+					<h2>{errorLocked ? t('Lecție blocată') : error ? t('Lecția nu s-a putut încărca') : t('Lecție negăsită')}</h2>
+					<p>{t(error || 'Lecția nu a fost găsită.')}</p>
 					<button
 						className="lesson-page-btn lms-btn-primary lesson-page-btn-primary"
 						onClick={() => navigate(`/courses/${courseId}`)}
 					>
-						Înapoi la curs
+						{t('Înapoi la curs')}
 					</button>
 				</div>
 			</div>
@@ -369,7 +371,7 @@ const LessonPage = () => {
 						onClick={() => navigate(`/courses/${courseId}`)}
 					>
 						<ArrowLeft size={20} weight="bold" aria-hidden />
-						<span>Înapoi la curs</span>
+						<span>{t('Înapoi la curs')}</span>
 					</button>
 					
 					{course && (
@@ -393,7 +395,7 @@ const LessonPage = () => {
 							{lesson.content_type && (
 								<div className="lesson-page-meta-item">
 									<span className="lesson-page-type-badge">
-										{getLessonTypeContent(lesson.content_type)}
+										{getLessonTypeContent(lesson.content_type, t)}
 									</span>
 								</div>
 							)}
@@ -429,8 +431,8 @@ const LessonPage = () => {
 									<div className="lesson-page-empty-icon">
 										<FileText size={64} weight="duotone" aria-hidden />
 									</div>
-									<h3>Lecția nu are conținut configurat</h3>
-									<p>Conținutul lecției va fi disponibil în curând.</p>
+									<h3>{t('Lecția nu are conținut configurat')}</h3>
+									<p>{t('Conținutul lecției va fi disponibil în curând.')}</p>
 								</div>
 							);
 						})()}
@@ -442,8 +444,8 @@ const LessonPage = () => {
 						<div className="lesson-study-header">
 							<div>
 								<span className="lesson-study-eyebrow">Volt Study Tools</span>
-								<h2>Învață mai ușor lecția</h2>
-								<p>Generează rezumat, explicații, flashcards, quiz sau plan de recapitulare din conținutul lecției.</p>
+								<h2>{t('Învață mai ușor lecția')}</h2>
+								<p>{t('Generează rezumat, explicații, flashcards, quiz sau plan de recapitulare din conținutul lecției.')}</p>
 							</div>
 						</div>
 
@@ -456,20 +458,20 @@ const LessonPage = () => {
 									onClick={() => handleStudyTool(option.id)}
 									disabled={Boolean(studyToolLoading)}
 								>
-									{studyToolLoading === option.id ? 'Se generează...' : option.label}
+									{studyToolLoading === option.id ? t('Se generează...') : t(option.label)}
 								</button>
 							))}
 						</div>
 
 						{studyToolError ? (
-							<div className="lesson-study-error" role="alert">{studyToolError}</div>
+							<div className="lesson-study-error" role="alert">{t(studyToolError)}</div>
 						) : null}
 
 						{studyToolResult?.result ? (
 							<div className="lesson-study-result">
 								<div className="lesson-study-result-header">
-									<h3>{studyToolResult.result.title || 'Rezultat Volt'}</h3>
-									<span>{STUDY_TOOL_OPTIONS.find((option) => option.id === studyToolResult.tool)?.label || 'Volt'}</span>
+									<h3>{studyToolResult.result.title || t('Rezultat Volt')}</h3>
+									<span>{t(STUDY_TOOL_OPTIONS.find((option) => option.id === studyToolResult.tool)?.label || 'Volt')}</span>
 								</div>
 								{renderStudyToolResult()}
 							</div>
@@ -477,33 +479,33 @@ const LessonPage = () => {
 					</section>
 					)}
 
-					<div className="lesson-page-actions" role="navigation" aria-label="Navigare lecții">
-						<button type="button" className="lesson-page-btn lesson-page-btn-secondary" disabled={previousLessonTarget == null || finalizingCourse} onClick={() => navigate(`/courses/${courseId}/lessons/${previousLessonTarget}`)}><ArrowLeft size={20} weight="bold" aria-hidden /><span>Anterioară</span></button>
+					<div className="lesson-page-actions" role="navigation" aria-label={t('Navigare lecții')}>
+						<button type="button" className="lesson-page-btn lesson-page-btn-secondary" disabled={previousLessonTarget == null || finalizingCourse} onClick={() => navigate(`/courses/${courseId}/lessons/${previousLessonTarget}`)}><ArrowLeft size={20} weight="bold" aria-hidden /><span>{t('Anterioară')}</span></button>
 						<button
 							type="button"
 							className="lesson-page-btn lms-btn-primary lesson-page-btn-primary"
 							disabled={finalizingCourse || !canAdvanceLesson}
-							title={canAdvanceLesson ? undefined : 'Derulează până la finalul lecției'}
+							title={canAdvanceLesson ? undefined : t('Derulează până la finalul lecției')}
 							data-read-first={canAdvanceLesson ? undefined : true}
 							onClick={isLastLessonInCourse ? handleFinalizeCourse : handleNext}
 						>
 							{!canAdvanceLesson && !finalizingCourse ? (
 								<>
 									<ArrowDown size={18} weight="bold" aria-hidden />
-									<span>Derulează</span>
+									<span>{t('Derulează')}</span>
 								</>
 							) : isLastLessonInCourse ? (
 								finalizingCourse ? (
-									<span>Se procesează…</span>
+									<span>{t('Se procesează…')}</span>
 								) : (
 									<>
 										<Check size={18} weight="bold" aria-hidden />
-										<span>Urmează testul</span>
+										<span>{t('Urmează testul')}</span>
 									</>
 								)
 							) : (
 								<>
-									<span>Următoarea lecție</span>
+									<span>{t('Următoarea lecție')}</span>
 									<ArrowRight size={18} weight="bold" aria-hidden />
 								</>
 							)}

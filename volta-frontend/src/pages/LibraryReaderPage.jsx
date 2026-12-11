@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { libraryService } from '../services/api';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 
 import { useToast } from '../contexts/ToastContextShared.js';
 import { scrollAppToTop } from '../utils/scrollToTop';
@@ -29,6 +30,7 @@ const LibraryReaderPage = () => {
 	const location = useLocation();
 	const { user } = useAuth();
 	const { error: showError } = useToast();
+	const t = useT();
 	const actualRole = user?.actualRole ?? user?.role ?? 'student';
 
 	const [item, setItem] = useState(location.state?.item ?? null);
@@ -143,7 +145,7 @@ const LibraryReaderPage = () => {
 			anchor.remove();
 			URL.revokeObjectURL(url);
 		} catch (err) {
-			showError(err?.response?.data?.message || 'Descărcarea a eșuat.');
+			showError(err?.response?.data?.message || t('Descărcarea a eșuat.'));
 		}
 	};
 
@@ -152,7 +154,7 @@ const LibraryReaderPage = () => {
 			<div className="library-reader-page library-reader-page--fullscreen">
 				<div className="library-reader-loading">
 					<div className="library-reader-spinner" />
-					<p>Se încarcă materialul...</p>
+					<p>{t('Se încarcă materialul...')}</p>
 				</div>
 			</div>
 		);
@@ -163,10 +165,10 @@ const LibraryReaderPage = () => {
 			<div className="library-reader-page library-reader-page--fullscreen">
 				<div className="library-reader-empty-state">
 					<div className="library-reader-empty-icon">PDF</div>
-					<h1>Material indisponibil</h1>
-					<p>{error || 'Materialul nu a fost găsit.'}</p>
+					<h1>{t('Material indisponibil')}</h1>
+					<p>{error ? t(error) : t('Materialul nu a fost găsit.')}</p>
 					<button type="button" className="library-reader-btn lms-btn-primary library-reader-btn-primary" onClick={() => navigate('/library')}>
-						Înapoi la bibliotecă
+						{t('Înapoi la bibliotecă')}
 					</button>
 				</div>
 			</div>
@@ -180,7 +182,7 @@ const LibraryReaderPage = () => {
 			<div className="library-reader-page library-reader-page--article">
 				<header className="library-reader-article-header">
 					<button type="button" className="library-reader-btn" onClick={() => navigate('/library')}>
-						← Bibliotecă
+						{t('← Bibliotecă')}
 					</button>
 					<div className="library-reader-article-actions">
 						{canEditItem ? (
@@ -189,11 +191,11 @@ const LibraryReaderPage = () => {
 								className="library-reader-btn"
 								onClick={() => navigate(`/library/compose/${item.id}`)}
 							>
-								Editează
+								{t('Editează')}
 							</button>
 						) : null}
 						<button type="button" className="library-reader-btn" onClick={handleDownload}>
-							Descarcă HTML
+							{t('Descarcă HTML')}
 						</button>
 					</div>
 				</header>
@@ -216,40 +218,40 @@ const LibraryReaderPage = () => {
 	return (
 		<div className="library-reader-page library-reader-page--fullscreen">
 			<main className="library-reader-stage">
-				<div className="library-reader-floating-actions" aria-label="Acțiuni rapide">
+				<div className="library-reader-floating-actions" aria-label={t('Acțiuni rapide')}>
 					<button type="button" className="library-reader-btn library-reader-floating-btn" onClick={() => navigate('/library')}>
-						← Bibliotecă
+						{t('← Bibliotecă')}
 					</button>
 					<button type="button" className="library-reader-btn library-reader-floating-btn" onClick={handleDownload}>
-						Descarcă
+						{t('Descarcă')}
 					</button>
 				</div>
 
 				{!isPdf ? (
 					<div className="library-reader-empty-state library-reader-empty-state--embedded">
 						<div className="library-reader-empty-icon">PDF</div>
-						<h1>Acest material nu este PDF</h1>
-						<p>Fișierul poate fi descărcat din bibliotecă.</p>
+						<h1>{t('Acest material nu este PDF')}</h1>
+						<p>{t('Fișierul poate fi descărcat din bibliotecă.')}</p>
 						<button type="button" className="library-reader-btn lms-btn-primary library-reader-btn-primary" onClick={handleDownload}>
-							Descarcă fișierul
+							{t('Descarcă fișierul')}
 						</button>
 					</div>
 				) : pdfLoading ? (
 					<div className="library-reader-loading library-reader-loading--embedded">
 						<div className="library-reader-spinner" />
-						<p>Se pregătește PDF-ul...</p>
+						<p>{t('Se pregătește PDF-ul...')}</p>
 					</div>
 				) : pdfError ? (
 					<div className="library-reader-empty-state library-reader-empty-state--embedded">
 						<div className="library-reader-empty-icon">PDF</div>
-						<h1>Nu am putut deschide PDF-ul</h1>
-						<p>{pdfError}</p>
+						<h1>{t('Nu am putut deschide PDF-ul')}</h1>
+						<p>{t(pdfError)}</p>
 						<button type="button" className="library-reader-btn lms-btn-primary library-reader-btn-primary" onClick={handleDownload}>
-							Descarcă documentul
+							{t('Descarcă documentul')}
 						</button>
 					</div>
 				) : (
-					<iframe className="library-reader-frame" src={pdfUrl} title={item.title || 'PDF reader'} />
+					<iframe className="library-reader-frame" src={pdfUrl} title={item.title || t('PDF reader')} />
 				)}
 			</main>
 		</div>

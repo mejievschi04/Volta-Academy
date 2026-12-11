@@ -6,6 +6,8 @@
         try {
           var t = localStorage.getItem('volta-ui-theme');
           document.documentElement.setAttribute('data-theme', t === 'dark' || t === 'light' ? t : 'light');
+          var lang = localStorage.getItem('volta-ui-language');
+          document.documentElement.lang = lang === 'ru' ? 'ru' : 'ro';
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'light');
         }
@@ -129,6 +131,14 @@
         </div>
         <p class="va-loader__label">Se încarcă</p>
       </div>
+      <script>
+        try {
+          if (localStorage.getItem('volta-ui-language') === 'ru') {
+            var bootLabel = document.querySelector('#root .va-loader__label');
+            if (bootLabel) bootLabel.textContent = 'Загрузка';
+          }
+        } catch (e) {}
+      </script>
     </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { TextB, TextItalic, TextUnderline } from '@phosphor-icons/react';
 import { hasInlineFormatting } from '../../utils/messageFormatting';
+import { useT } from '../../contexts/LanguageContextShared.js';
 import './ChatMessageEditor.css';
 
 const FORMAT_BUTTONS = [
@@ -22,6 +23,7 @@ const ChatMessageEditor = forwardRef(function ChatMessageEditor(
 	{ initialHtml = '', placeholder = '', ariaLabel, disabled = false, autoFocus = false, onSubmit, onCancel, onEmptyChange, onHtmlChange, className = '' },
 	ref,
 ) {
+	const t = useT();
 	// TipTap reține extensiile la creare; callback-urile actuale le citim dintr-un ref
 	const callbacks = useRef({ onSubmit, onCancel, onEmptyChange, onHtmlChange });
 	useEffect(() => {
@@ -111,17 +113,18 @@ const ChatMessageEditor = forwardRef(function ChatMessageEditor(
 	return (
 		<div className={`chat-editor${disabled ? ' is-disabled' : ''} ${className}`.trim()}>
 			<EditorContent editor={editor} className="chat-editor__scroll" />
-			<div className="chat-editor__toolbar" role="toolbar" aria-label="Formatare text">
+			<div className="chat-editor__toolbar" role="toolbar" aria-label={t('Formatare text')}>
 				{FORMAT_BUTTONS.map(({ mark, label, shortcut, Icon, toggle }) => {
 					const active = !!editor?.isActive(mark);
+					const formatLabel = t(label);
 					return (
 						<button
 							key={mark}
 							type="button"
 							className={`chat-editor__format-btn${active ? ' is-active' : ''}`}
-							aria-label={label}
+							aria-label={formatLabel}
 							aria-pressed={active}
-							title={`${label} (${shortcut})`}
+							title={`${formatLabel} (${shortcut})`}
 							disabled={disabled || !editor}
 							onMouseDown={(e) => e.preventDefault()}
 							onClick={() => editor && toggle(editor.chain().focus()).run()}

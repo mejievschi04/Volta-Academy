@@ -13,6 +13,7 @@ import {
 } from '@phosphor-icons/react';
 
 import { useAuth } from '../contexts/AuthContextShared.js';
+import { useT } from '../contexts/LanguageContextShared.js';
 import { isStaffAdminRole } from '../constants/staffRoles';
 import { prefetchRoute } from '../utils/prefetch';
 import logoShort from '../assets/Volta Logo 2@300x 1.png';
@@ -24,6 +25,7 @@ const LoginPage = () => {
 	const [error, setError] = useState('');
 	const [loading, setLoading] = useState(false);
 	const { login } = useAuth();
+	const t = useT();
 	const navigate = useNavigate();
 	const location = useLocation();
 	const successMessage = location.state?.message;
@@ -78,9 +80,9 @@ const LoginPage = () => {
 						<div className="modern-auth-logo">
 							<img src={logoShort} alt="Volta Academy" className="modern-auth-logo-img" />
 						</div>
-						<h1 className="modern-auth-title">Bine ai revenit</h1>
+						<h1 className="modern-auth-title">{t('Bine ai revenit')}</h1>
 						<p className="modern-auth-subtitle">
-							Autentifică-te pentru a continua călătoria ta de învățare
+							{t('Autentifică-te pentru a continua călătoria ta de învățare')}
 						</p>
 					</div>
 
@@ -95,7 +97,7 @@ const LoginPage = () => {
 						{error && (
 							<div className="modern-auth-error">
 								<WarningCircle size={20} weight="duotone" aria-hidden />
-								<span>{error}</span>
+								<span>{t(error)}</span>
 							</div>
 						)}
 
@@ -112,7 +114,7 @@ const LoginPage = () => {
 									value={email}
 									onChange={(e) => setEmail(e.target.value)}
 									required
-									placeholder="Adresa de email"
+									placeholder={t('Adresa de email')}
 									autoComplete="email"
 								/>
 							</div>
@@ -120,7 +122,7 @@ const LoginPage = () => {
 
 						<div className="modern-form-group">
 							<label htmlFor="password" className="modern-form-label">
-								Parolă
+								{t('Parolă')}
 							</label>
 							<div className="modern-form-input-wrapper">
 								<Lock className="modern-form-icon" size={20} weight="duotone" aria-hidden />
@@ -138,7 +140,7 @@ const LoginPage = () => {
 									type="button"
 									onClick={() => setShowPassword(!showPassword)}
 									className="modern-password-toggle"
-									aria-label={showPassword ? 'Ascunde parola' : 'Arată parola'}
+									aria-label={showPassword ? t('Ascunde parola') : t('Arată parola')}
 								>
 									{showPassword ? (
 										<EyeSlash size={20} weight="duotone" aria-hidden />
@@ -157,11 +159,11 @@ const LoginPage = () => {
 							{loading ? (
 								<>
 									<CircleNotch className="modern-auth-spinner" size={20} weight="bold" aria-hidden />
-									<span>Se autentifică...</span>
+									<span>{t('Se autentifică...')}</span>
 								</>
 							) : (
 								<>
-									<span>Autentificare</span>
+									<span>{t('Autentificare')}</span>
 									<ArrowRight size={20} weight="bold" aria-hidden />
 								</>
 							)}
