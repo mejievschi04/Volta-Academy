@@ -2,6 +2,12 @@ import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { login, ADMIN_EMAIL } from './helpers.js';
 
+// Ca un cursant: clic pe variantă. Bifa nativă e ascunsă sub căsuța desenată, deci nu se apasă direct.
+const chooseAnswer = (page, text) => page
+	.locator('label.student-exam-answer-option')
+	.filter({ has: page.getByText(text, { exact: true }) })
+	.click();
+
 test.beforeEach(async ({ page }) => {
 	await login(page, ADMIN_EMAIL);
 });
@@ -144,9 +150,9 @@ test('adminul parcurge un test ca un cursant, fără să i se salveze încercare
 	await expect(page).toHaveURL(/\/exams\/\d+\?preview=1/);
 	await expect(page.getByRole('note')).toContainText('nu se salvează');
 
-	await page.getByLabel('București').check();
+	await chooseAnswer(page, 'București');
 	await page.getByRole('button', { name: 'Întrebarea următoare' }).click();
-	await page.getByLabel('4', { exact: true }).check();
+	await chooseAnswer(page, '4');
 	const submit = page.getByRole('button', { name: /Trimite/ }).first();
 	await submit.click();
 	const confirm = page.getByRole('dialog').getByRole('button', { name: /Trimite/ });
@@ -263,9 +269,14 @@ test('setările examenului au secțiunile din builder-ul de test, iar încercăr
 	}
 	const unlimited = page.getByRole('switch', { name: 'Nelimitate' });
 	const attempts = page.getByLabel('Încercări', { exact: true });
+	// Un examen nou pornește cu o încercare; „Nelimitate” se bifează doar de admin.
+	await expect(unlimited).not.toBeChecked();
+	await expect(attempts).toHaveValue('1');
+	const unlimitedSwitch = page.locator('.va-ts__switch').filter({ hasText: 'Nelimitate' });
+	await unlimitedSwitch.click();
 	await expect(unlimited).toBeChecked();
 	await expect(attempts).toBeDisabled();
-	await page.locator('.va-ts__switch').filter({ hasText: 'Nelimitate' }).click();
+	await unlimitedSwitch.click();
 	await expect(attempts).toBeEnabled();
 	await attempts.fill('3');
 	await page.locator('.va-ts__toggle').filter({ hasText: 'Amestecă întrebările' }).click();

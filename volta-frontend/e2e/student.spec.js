@@ -1,6 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { login, studentEmail } from './helpers.js';
 
+// Ca un cursant: clic pe variantă. Bifa nativă e ascunsă sub căsuța desenată, deci nu se apasă direct.
+const chooseAnswer = (page, text) => page
+	.locator('label.student-exam-answer-option')
+	.filter({ has: page.getByText(text, { exact: true }) })
+	.click();
+
 // Fluxul principal al cursantului: cursul atribuit → lecțiile → testul final → rezultatul.
 // Testele depind unele de altele (testul final la sfârșit), deci rulează în ordine.
 test.describe.configure({ mode: 'serial' });
@@ -82,10 +88,10 @@ test('cursantul susține testul final și vede rezultatul', async ({ page }) => 
 	await expect(page.getByText('Care este capitala României?').first()).toBeVisible();
 
 	// Verificăm varianta bifată, nu lista de întrebări: pe telefon lista nu apare (doar săgeți și „1 / 2”).
-	await page.getByLabel('București').check();
+	await chooseAnswer(page, 'București');
 	await expect(page.getByLabel('București')).toBeChecked();
 	await page.getByRole('button', { name: 'Întrebarea următoare' }).click();
-	await page.getByLabel('4', { exact: true }).check();
+	await chooseAnswer(page, '4');
 	await expect(page.getByLabel('4', { exact: true })).toBeChecked();
 
 	await page.getByRole('button', { name: 'Trimite testul' }).click();
