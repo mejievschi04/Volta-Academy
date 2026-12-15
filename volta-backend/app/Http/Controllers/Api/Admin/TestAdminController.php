@@ -11,6 +11,7 @@ use App\Services\TestBuilderService;
 use App\Services\TestQuestionSelectionService;
 use App\Services\TestAnalyticsService;
 use App\Services\VoltQuestionGenerationService;
+use App\Services\AiChatClient;
 use App\Services\CourseBuilderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -221,6 +222,11 @@ class TestAdminController extends Controller
             'questions.*.order' => 'nullable|integer|min:0',
             'questions.*.explanation' => 'nullable|string',
         ]);
+        // validate() scoate câmpurile fără regulă: fără id și metadata, întrebările existente ar fi șterse și recreate fără imagine.
+        if (! empty($validated['questions'])) {
+            $request->validate(['questions.*.id' => 'sometimes|integer|min:1']);
+            $validated['questions'] = $request->input('questions');
+        }
 
         // question_set_id: normalizare
         if (isset($validated['question_set_id']) && ($validated['question_set_id'] === '' || $validated['question_set_id'] === null)) {
@@ -913,7 +919,7 @@ class TestAdminController extends Controller
             'Authorization' => "Bearer {$apiKey}",
         ])->withOptions([
             'verify' => (bool) config('ai.verify_ssl', true),
-        ])->timeout(90)->post(rtrim($apiUrl, '/') . '/chat/completions', [
+        ])->timeout(90)->post(rtrim($apiUrl, '/') . '/chat/completions', AiChatClient::withoutReasoning([
             'model' => $model,
             'messages' => [
                 ['role' => 'system', 'content' => 'Ești Volt. Returnezi doar JSON valid pentru sugestii de evaluare.'],
@@ -922,7 +928,7 @@ class TestAdminController extends Controller
             'temperature' => 0.2,
             'max_tokens' => 1800,
             'response_format' => ['type' => 'json_object'],
-        ]);
+        ]));
 
         if (!$response->successful()) {
             throw new \RuntimeException('AI feedback error: ' . $response->body());

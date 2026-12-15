@@ -17,6 +17,7 @@ import {
 	rectSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useVoltContentRefresh } from '../utils/voltContentRefresh';
 import { useRegisterPageRefresh } from '../contexts/PageRefreshContext';
 import { Books, ArrowLeft, Info } from '@phosphor-icons/react';
 import CourseMapHeaderStyleEditor from '../components/admin/course-maps/CourseMapHeaderStyleEditor';
@@ -260,6 +261,7 @@ const CourseMapPage = () => {
 	}, [reloadMap]);
 
 	useRegisterPageRefresh(() => reloadMap({ silent: true }));
+	useVoltContentRefresh(() => reloadMap({ silent: true }));
 
 	if (loading) {
 		return (

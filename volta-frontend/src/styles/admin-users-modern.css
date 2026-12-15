@@ -305,6 +305,13 @@
 	border: 1px solid rgba(251, 191, 36, 0.4);
 }
 
+/* Cursant cu un stagiu în curs */
+.admin-users-status-intern {
+	background-color: color-mix(in srgb, var(--color-brand-primary) 40%, transparent);
+	color: var(--text-primary);
+	border: 1px solid color-mix(in srgb, var(--color-brand-primary) 70%, transparent);
+}
+
 .admin-users-status-suspended {
 	background-color: color-mix(in srgb, var(--color-error) 12%, transparent);
 	color: color-mix(in srgb, var(--color-error) 70%, var(--text-primary));

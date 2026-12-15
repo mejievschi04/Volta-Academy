@@ -39,6 +39,7 @@ const routePrefetchers = [
 	{ prefix: '/admin/courses', fn: () => import('../pages/admin/AdminCoursesPage') },
 	{ prefix: '/admin/events', fn: () => import('../pages/admin/AdminEventsPage') },
 	{ prefix: '/admin/teams', fn: () => import('../pages/admin/AdminTeamsPage') },
+	{ prefix: '/admin/internships', fn: () => import('../pages/admin/AdminInternshipsPage') },
 	{ prefix: '/admin/team-members', fn: () => import('../pages/admin/AdminTeamsPage') },
 	{ prefix: '/admin/users', fn: () => import('../pages/admin/AdminUsersPage') },
 	{ prefix: '/admin/activity-logs', fn: () => import('../pages/admin/AdminActivityLogsPage') },

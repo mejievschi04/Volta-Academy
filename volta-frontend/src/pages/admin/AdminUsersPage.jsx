@@ -34,6 +34,8 @@ const AdminUsersPage = () => {
 	const [roleFilter, setRoleFilter] = useState('all');
 	const [statusFilter, setStatusFilter] = useState('all');
 	const [teamFilter, setTeamFilter] = useState('all');
+	// stagiar = cursant cu un stagiu în curs (pagina Stagiari)
+	const [kindFilter, setKindFilter] = useState('all');
 	const [searchQuery, setSearchQuery] = useState('');
 	// Utilizatorii vin paginat: căutarea, filtrele și sortarea se fac pe server.
 	const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -65,6 +67,7 @@ const AdminUsersPage = () => {
 			if (statusFilter !== 'all') params.status = statusFilter;
 			if (roleFilter !== 'all') params.role = roleFilter;
 			if (teamFilter !== 'all') params.team_id = teamFilter;
+			if (kindFilter !== 'all') params.kind = kindFilter;
 			if (debouncedSearch) params.search = debouncedSearch;
 			if (usersView === 'trash') params.trashed = 1;
 			const data = await adminService.getUsersPage(params);
@@ -84,7 +87,7 @@ const AdminUsersPage = () => {
                 setHasLoadedUsers(true);
             }
 		}
-	}, [debouncedSearch, page, roleFilter, sortBy, sortOrder, statusFilter, teamFilter, usersView]);
+	}, [debouncedSearch, kindFilter, page, roleFilter, sortBy, sortOrder, statusFilter, teamFilter, usersView]);
 
 	useEffect(() => {
 		const timer = window.setTimeout(() => {
@@ -451,6 +454,19 @@ const AdminUsersPage = () => {
 					</select>
 				</div>
 				<div className="admin-users-filter-group">
+					<label className="admin-users-filter-label" htmlFor="admin-users-kind-filter">Angajați / stagiari:</label>
+					<select
+						id="admin-users-kind-filter"
+						className="admin-users-filter-select"
+						value={kindFilter}
+						onChange={(e) => { setKindFilter(e.target.value); setPage(1); }}
+					>
+						<option value="all">Toți</option>
+						<option value="employees">Angajați</option>
+						<option value="interns">Stagiari</option>
+					</select>
+				</div>
+				<div className="admin-users-filter-group">
 					<label className="admin-users-filter-label">Echipă:</label>
 					<select
 						aria-label="Filtrează după echipă"
@@ -530,6 +546,11 @@ const AdminUsersPage = () => {
 											<span className={`admin-users-role-badge ${user.role}`}>
 												{getRoleLabel(user.role)}
 											</span>
+											{user.is_intern && (
+												<span className="admin-users-status-badge admin-users-status-intern" title="Are un stagiu în curs">
+													Stagiar
+												</span>
+											)}
 											{(user.status || 'active') === 'pending' && (
 												<span className="admin-users-status-badge admin-users-status-pending" title="Cerere în așteptare">
 													În așteptare

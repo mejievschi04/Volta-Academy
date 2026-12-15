@@ -472,6 +472,33 @@ export const guidesService = {
     const response = await api.delete(`/guides/items/${id}`);
     return response.data;
   },
+
+  listDocuments: async () => {
+    const response = await api.get('/guides/documents');
+    return response.data;
+  },
+
+  uploadDocument: async (file) => {
+    await ensureApiCsrfCookie();
+    const formData = new FormData();
+    formData.append('file', file, file.name || 'document.txt');
+    const response = await api.post('/guides/documents', formData);
+    return response.data;
+  },
+
+  deleteDocument: async (id) => {
+    await ensureApiCsrfCookie();
+    const response = await api.delete(`/guides/documents/${id}`);
+    return response.data;
+  },
+
+  ask: async ({ question, history = [] }) => {
+    await ensureApiCsrfCookie();
+    const response = await api.post('/guides/ask', { question, history }, {
+      timeout: parseInt(import.meta.env.VITE_AI_API_TIMEOUT || '120000', 10),
+    });
+    return response.data;
+  },
 };
 
 
@@ -1146,6 +1173,60 @@ export const adminService = {
   },
 
   /** O pagină de utilizatori (căutare, filtre și sortare pe server) cu `total` și `last_page`. */
+  // Stagiari: evidența stagiului peste contul de cursant
+  getInternships: async (params = {}) => {
+    const response = await api.get('/admin/internships', { params });
+    return response.data;
+  },
+
+  /** Lista de stagiari, cu filtrele din pagină, ca .xlsx cu coloanele matricei de evidență. */
+  downloadInternships: async (params = {}) => {
+    const response = await api.get('/admin/internships/export', { params, responseType: 'blob', timeout: 2 * 60_000 });
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement('a');
+    link.href = url;
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    link.download = `Stagiari_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
+  getInternshipOptions: async () => {
+    const response = await api.get('/admin/internships/options');
+    return response.data;
+  },
+
+  getInternshipCandidates: async (search) => {
+    const response = await api.get('/admin/internships/candidates', { params: { search } });
+    return response.data;
+  },
+
+  getInternship: async (id) => {
+    const response = await api.get(`/admin/internships/${id}`);
+    return response.data;
+  },
+
+  createInternship: async (payload) => {
+    await ensureApiCsrfCookie();
+    const response = await api.post('/admin/internships', payload);
+    return response.data;
+  },
+
+  updateInternship: async (id, payload) => {
+    await ensureApiCsrfCookie();
+    const response = await api.put(`/admin/internships/${id}`, payload);
+    return response.data;
+  },
+
+  deleteInternship: async (id) => {
+    await ensureApiCsrfCookie();
+    const response = await api.delete(`/admin/internships/${id}`);
+    return response.data;
+  },
+
   getUsersPage: async (params = {}) => {
     const response = await api.get('/admin/users', { params: { page: 1, per_page: 50, ...params } });
     return response.data;

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Conversation;
 use App\Models\Course;
 use App\Models\CourseTest;
+use App\Models\GuideDocument;
 use App\Models\GuideItem;
 use App\Models\Lesson;
 use App\Models\LibraryItem;
@@ -54,6 +55,14 @@ class StudentAuthorizationTest extends TestCase
             'user_id' => $b->id, 'type' => 'course_published', 'title' => 'Doar pentru B', 'description' => 'x', 'severity' => 'info',
         ]);
         $guide = GuideItem::create(['user_id' => $admin->id, 'title' => 'Ghid', 'url' => 'https://example.com']);
+        $document = GuideDocument::create([
+            'user_id' => $admin->id,
+            'original_name' => 'procedura.txt',
+            'storage_path' => 'guides/documents/procedura.txt',
+            'extension' => 'txt',
+            'size_bytes' => 40,
+            'extracted_text' => 'Procedura de concediu cere un anunt cu paisprezece zile.',
+        ]);
         $library = LibraryItem::create(['user_id' => $admin->id, 'title' => 'Material', 'content_type' => 'text', 'body' => 'x']);
 
         $checks = [
@@ -68,6 +77,8 @@ class StudentAuthorizationTest extends TestCase
             ['PATCH', "/api/notifications/{$notification->id}/read"],
             ['POST', "/api/guides/items/{$guide->id}", ['title' => 'Schimbat']],
             ['DELETE', "/api/guides/items/{$guide->id}"],
+            ['POST', '/api/guides/documents'],
+            ['DELETE', "/api/guides/documents/{$document->id}"],
             ['POST', "/api/library/items/{$library->id}", ['title' => 'Schimbat']],
             ['DELETE', "/api/library/items/{$library->id}"],
             ['GET', "/api/courses/{$course->id}"],
@@ -95,6 +106,7 @@ class StudentAuthorizationTest extends TestCase
         // nimic nu s-a schimbat
         $this->assertNull($notification->fresh()->read_at);
         $this->assertSame('Ghid', $guide->fresh()->title);
+        $this->assertNotNull($document->fresh());
         $this->assertSame('Material', $library->fresh()->title);
         $this->assertSame(1, Message::where('conversation_id', $conversation->id)->count());
         $this->assertDatabaseMissing('lesson_progress', ['user_id' => $a->id, 'lesson_id' => $lesson->id]);

@@ -23,6 +23,7 @@ import {
 	CourseShowcasePublishToggle,
 } from '../../components/admin/courses/CourseShowcaseQuickActions';
 import { useCoursePublishFromCard } from '../../hooks/useCoursePublishFromCard';
+import { useVoltContentRefresh } from '../../utils/voltContentRefresh';
 import { adminService } from '../../services/api';
 import BuildCourseModal from '../../components/admin/courses/BuildCourseModal';
 import { courseCoverSrc } from '../../utils/imageUrl';
@@ -185,6 +186,7 @@ const AdminCoursesPage = () => {
 	useEffect(() => {
 		fetchCourses();
 	}, [fetchCourses]);
+	useVoltContentRefresh(fetchCourses);
 
 	const handleBuildSubmit = async ({ title, description, image, pdfFile }) => {
 		setCreating(true);

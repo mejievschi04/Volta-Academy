@@ -185,6 +185,12 @@ Route::middleware(['auth:sanctum', 'account.active', 'throttle:api-app'])->group
     Route::post('/guides/items/{id}', [\App\Http\Controllers\Api\GuideController::class, 'update']);
     Route::delete('/guides/items/{id}', [\App\Http\Controllers\Api\GuideController::class, 'destroy']);
 
+    // Documentația de pe ghiduri: listare pentru toți, încărcare doar staff. Chatul e în spatele lui Volt.
+    Route::get('/guides/documents', [\App\Http\Controllers\Api\GuideDocumentController::class, 'index']);
+    Route::post('/guides/documents', [\App\Http\Controllers\Api\GuideDocumentController::class, 'store']);
+    Route::delete('/guides/documents/{id}', [\App\Http\Controllers\Api\GuideDocumentController::class, 'destroy']);
+    Route::post('/guides/ask', [\App\Http\Controllers\Api\GuideDocumentController::class, 'ask'])->middleware('volt');
+
     Route::post('/telemetry/events', [TelemetryController::class, 'store']);
     
     // Achievements
@@ -361,6 +367,16 @@ Route::middleware([
     Route::post('/teams/{id}/users/{userId}/courses/attach', [TeamAdminController::class, 'attachMemberCourses']);
     Route::post('/teams/{id}/courses', [TeamAdminController::class, 'attachCourses']);
     
+    // Stagiari: evidența stagiului peste contul de cursant
+    Route::get('/internships', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'index']);
+    Route::get('/internships/options', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'options']);
+    Route::get('/internships/export', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'export']);
+    Route::get('/internships/candidates', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'candidates']);
+    Route::get('/internships/{id}', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'show'])->whereNumber('id');
+    Route::post('/internships', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'store']);
+    Route::put('/internships/{id}', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'update'])->whereNumber('id');
+    Route::delete('/internships/{id}', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'destroy'])->whereNumber('id');
+
     // Users Management
     Route::get('/users', [UserAdminController::class, 'index']);
     Route::get('/users/invitations', [RegistrationInvitationAdminController::class, 'index']);

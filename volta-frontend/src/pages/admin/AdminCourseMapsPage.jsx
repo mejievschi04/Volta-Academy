@@ -18,6 +18,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { MagnifyingGlass, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
 import { DragHandle } from '../../components/common/DragHandle';
+import { useVoltContentRefresh } from '../../utils/voltContentRefresh';
 import { adminService } from '../../services/api';
 
 import { useToast } from '../../contexts/ToastContextShared.js';
@@ -258,6 +259,7 @@ const AdminCourseMapsPage = ({  onOpenMap, autoOpenCreate = false, headerActions
 	useEffect(() => {
 		fetchMaps();
 	}, [fetchMaps]);
+	useVoltContentRefresh(fetchMaps);
 
 	useEffect(() => {
 		if (autoOpenCreate && canMutateInAdminArea) {

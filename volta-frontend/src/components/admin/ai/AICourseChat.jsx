@@ -1,277 +1,237 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { X } from '@phosphor-icons/react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, Books, ChartBar, ChatCircle, Exam, MapTrifold, NotePencil, PencilSimple } from '@phosphor-icons/react';
 import { useLocation } from 'react-router-dom';
+import voltaLogo from '../../../assets/Volta Logo 2@300x 1.png';
 import { openaiService } from '../../../services/openaiService';
-import { adminService } from '../../../services/api';
+import { adminService, guidesService } from '../../../services/api';
 
 import { useToast } from '../../../contexts/ToastContextShared.js';
 import { buildCourseCreationPromptFromBrief } from '../../../utils/voltAiPrompts';
-import { detectVoltWorkspaceIntent } from '../../../utils/detectVoltWorkspaceIntent';
-import { applyVoltCoursePlan, summarizeVoltPlanOperations, VOLT_TEST_REFRESH_EVENT } from '../../../utils/voltCoursePlan';
+import { conversationTargets, CREATE_ACTIONS, editActions } from '../../../utils/voltActions';
+import { mapVoltTestQuestions, mergeTestEdit, testForPrompt } from '../../../utils/voltTestDraft';
+import { notifyVoltContentChanged } from '../../../utils/voltContentRefresh';
+import { applyVoltCoursePlan, VOLT_TEST_REFRESH_EVENT } from '../../../utils/voltCoursePlan';
 import { describeVoltPageContext, getVoltPageContext } from '../../../utils/getVoltPageContext';
 import {
 	buildStructuredExcelRows,
 	downloadStructuredExcel,
 	statisticsExcelFilename,
 } from '../../../utils/statisticsExcelExport';
-import { isVoltEnabled, notifyVoltComingSoon, VOLT_COMING_SOON_MESSAGE } from '../../../utils/voltAvailability';
-import './AIChat.css';
+import { isVoltEnabled, notifyVoltComingSoon } from '../../../utils/voltAvailability';
 import { logger } from '../../../utils/logger';
+import VoltCard from '../../ai/VoltCards';
+import VoltComposer from '../../ai/VoltComposer';
+import VoltMessage from '../../ai/VoltMessage';
+import './AIChat.css';
 
-function summarizeCoursePlan(plan) {
-	const modules = plan?.modules || plan?.course?.modules || [];
-	if (!Array.isArray(modules) || modules.length === 0) return [];
-	return modules.slice(0, 12).map((mod) => ({
-		title: String(mod.title || mod.name || 'Modul'),
-		lessons: Array.isArray(mod.lessons)
-			? mod.lessons.slice(0, 8).map((lesson) => String(lesson.title || lesson.name || 'Lecție'))
-			: [],
-	}));
+const ICONS = { ask: ChatCircle, course: BookOpen, test: Exam, map: MapTrifold, report: ChartBar, guides: Books };
+
+const DEFAULT_COURSE_SETTINGS = { level: 'incepator', modules: 2, lessons: 2 };
+
+const extractJsonFromText = (text) => {
+	if (!text || typeof text !== 'string') return null;
+
+	const fencedMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+	const candidates = [fencedMatch?.[1], text.trim()].filter(Boolean);
+
+	for (const candidate of candidates) {
+		try {
+			return JSON.parse(candidate);
+		} catch {
+			// Continue searching other candidates.
+		}
+	}
+
+	const start = text.indexOf('{');
+	const end = text.lastIndexOf('}');
+	if (start !== -1 && end !== -1 && end > start) {
+		try {
+			return JSON.parse(text.slice(start, end + 1));
+		} catch {
+			return null;
+		}
+	}
+
+	return null;
+};
+
+const getResponseTypeFromText = (text) => {
+	const parsed = extractJsonFromText(text || '');
+	return String(parsed?.response_type || parsed?.type || '').trim().toLowerCase();
+};
+
+const stripHtmlToText = (html) => {
+	if (!html || typeof html !== 'string') {
+		return '';
+	}
+
+	if (typeof document === 'undefined') {
+		return html.replace(/<[^>]*>/g, ' ');
+	}
+
+	const wrapper = document.createElement('div');
+	wrapper.innerHTML = html;
+	return (wrapper.textContent || wrapper.innerText || '').replace(/\s+/g, ' ').trim();
+};
+
+const normalizeAttachmentText = (text) => {
+	if (!text || typeof text !== 'string') {
+		return '';
+	}
+
+	return text
+		.replaceAll('\u0000', '')
+		.replace(/\r\n/g, '\n')
+		.replace(/\r/g, '\n')
+		.replace(/[ \t]+\n/g, '\n')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+};
+
+const buildAttachmentNote = (documents) => {
+	if (!Array.isArray(documents) || documents.length === 0) {
+		return '';
+	}
+
+	const parts = documents
+		.slice(0, 5)
+		.map((doc, index) => {
+			const label = doc?.name || doc?.file_name || `Document ${index + 1}`;
+			const type = doc?.type || doc?.mime_type || 'document';
+			const sizeKb = Number.isFinite(Number(doc?.size)) ? Math.max(1, Math.round(Number(doc?.size) / 1024)) : null;
+			const content = normalizeAttachmentText(doc?.text || doc?.preview || '');
+			if (!content) return '';
+			const meta = [`tip: ${type}`];
+			if (sizeKb) {
+				meta.push(`dimensiune: ${sizeKb}KB`);
+			}
+			return [`[${label}] (${meta.join(', ')})`, content.slice(0, 4000)].join('\n');
+		})
+		.filter(Boolean);
+
+	if (!parts.length) {
+		return '';
+	}
+
+	return `\n\nDocumente atașate de administrator (folosește-le ca sursă principală; selectează informația utilă în funcție de temă, stil și dimensiunea documentelor):\n${parts.join('\n\n---\n\n')}`;
+};
+
+function looksLikeJson(text) {
+	const trimmed = String(text || '').trimStart();
+	return trimmed.startsWith('{') || trimmed.startsWith('```') || /"(modules|title|response_type|questions|operations)"\s*:/.test(trimmed);
 }
 
-const AICourseChat = ({
-	onCourseGenerated,
-	onPlanGenerated = null,
-	onApplyPlan = null,
-	onClose,
-	initialCourseId = null,
-	selectedModuleId = null,
-	selectedLessonId = null,
-	selectedLessonDraft = null,
-	mode = 'create', // create | assist | workspace
-	title = 'Generează o ciornă cu Volt',
-	titleId = 'volt-chat-title',
-	welcomeMessage = null,
-	showPlanPreview = true,
-	autoApplyPlan = false,
-	quickActions = [],
-	initialTitle = '',
-	initialDescription = '',
-	embed = false,
-	onTestGenerated = null,
-	onMapGenerated = null,
-	initialTestId = null,
-	initialMapId = null,
-}) => {
+function buildCourseBrief(text, settings) {
+	const firstLine = text.split('\n')[0].trim();
+	const topic = firstLine.length > 160 ? `${firstLine.slice(0, 160).trimEnd()}…` : firstLine;
+	return {
+		topic,
+		course_title: '',
+		description: text === topic ? '' : text,
+		target_audience: '',
+		level: settings.level,
+		style: 'practic',
+		modules_count: settings.modules,
+		lessons_per_module: settings.lessons,
+		lesson_size: 'detaliat',
+		language: 'ro',
+	};
+}
+
+/** Documentele conversației, cu textul citit din ele; serverul folosește câmpul `preview`. */
+function documentPayload(documents) {
+	if (!documents.length) return {};
+	return { attachments: documents.map((doc) => ({ ...doc, preview: doc.text })) };
+}
+
+/** Mesajul pentru istoricul trimis lui Volt, cu ce se vede în card, ca să poată răspunde la întrebări despre el. */
+function historyContent({ content, card }) {
+	if (!card || card.state === 'replaced' || card.state === 'dismissed') return content;
+	const detail = {
+		test: () => testForPrompt(card),
+		map: () => JSON.stringify({ name: card.name, description: card.description }),
+		course: () => JSON.stringify({
+			title: card.plan?.title,
+			modules: (card.plan?.modules || []).map((module) => ({
+				title: module.title,
+				lessons: (module.lessons || []).map((lesson) => lesson.title),
+			})),
+		}),
+		plan: () => card.plan.summary || '',
+		report: () => JSON.stringify([card.headers, ...card.rows.slice(0, 20)]),
+	}[card.type]();
+	return `${content}\n\n${detail.slice(0, 4000)}`;
+}
+
+/** Serverul trimite uneori `{"error": "..."}` în corpul unui răspuns HTTP eșuat; arătăm doar acel text. */
+function readableError(error) {
+	const direct = error?.response?.data?.error || error?.response?.data?.message;
+	if (direct) return direct;
+	const message = String(error?.message || '');
+	if (message.startsWith('HTTP error')) {
+		const body = extractJsonFromText(message);
+		return body?.error || body?.message || 'Volt nu a putut răspunde. Încearcă din nou.';
+	}
+	return message || 'A apărut o eroare. Încearcă din nou.';
+}
+
+const AICourseChat = ({ focusSignal = 0 }) => {
 	const { showToast } = useToast();
 	const location = useLocation();
 	const pageContext = getVoltPageContext(location);
-	const [messages, setMessages] = useState(() => {
-		// În modul "create", subtitlul din header transmite deja mesajul de bun venit — evităm dublarea.
-		if ((mode === 'create' || mode === 'workspace') && !welcomeMessage) {
-			return mode === 'workspace'
-				? [{
-					role: 'assistant',
-					content: `Sunt Volt. ${describeVoltPageContext(getVoltPageContext(typeof window === 'undefined' ? {} : { pathname: window.location.pathname, search: window.location.search }))}`,
-				}]
-				: [];
-		}
-		return [
-			{
-				role: 'assistant',
-				content: welcomeMessage || (mode === 'assist'
-					? 'Sunt Volt. Pot modifica și genera lecții, module și conținutul lor. Spune-mi ce vrei să schimbăm.'
-					: 'Sunt Volt. Pregătesc o ciornă cu module și lecții pe care le poți revizui. Dacă îmi lipsesc detalii, te întreb pe rând.'),
-			},
-		];
-	});
+	const [messages, setMessages] = useState([]);
 	const [input, setInput] = useState('');
+	const [tool, setTool] = useState(null);
+	const [courseSettings, setCourseSettings] = useState(DEFAULT_COURSE_SETTINGS);
 	const [isGenerating, setIsGenerating] = useState(false);
-	const [isDirectExporting, setIsDirectExporting] = useState(false);
-	const [pendingCreatedCourse, setPendingCreatedCourse] = useState(null);
 	const [attachedDocuments, setAttachedDocuments] = useState([]);
 	const [attachmentUploading, setAttachmentUploading] = useState(false);
-	const [currentCourseId, setCurrentCourseId] = useState(initialCourseId);
-	const [currentTestId, setCurrentTestId] = useState(initialTestId);
-	const [currentMapId, setCurrentMapId] = useState(initialMapId);
-	const [pendingDraft, setPendingDraft] = useState(null);
-	const [generatedPlan, setGeneratedPlan] = useState(null);
-	const [isApplying, setIsApplying] = useState(false);
-	const [guidedBrief, setGuidedBrief] = useState({
-		topic: initialTitle || '',
-		courseTitle: initialTitle || '',
-		description: initialDescription || '',
-		targetAudience: '',
-		level: 'incepator',
-		style: 'practic',
-		modulesCount: '2',
-		lessonsPerModule: '2',
-		lessonSize: 'detaliat',
-	});
-	const messagesEndRef = useRef(null);
-	const chatContainerRef = useRef(null);
-	const attachmentInputRef = useRef(null);
+	const [applyingIndex, setApplyingIndex] = useState(null);
+	const [focusCount, setFocusCount] = useState(0);
+	const threadRef = useRef(null);
+	const followRef = useRef(true);
+	const isHome = messages.length === 0;
+	const isApplying = applyingIndex !== null;
+
+	const targets = conversationTargets(messages);
+	// cele care modifică ce e deschis sau ce ai creat stau primele: sunt cele mai probabile
+	const actions = [...editActions(pageContext, targets), ...CREATE_ACTIONS];
+	const action = actions.find((item) => item.id === tool) || null;
+
+	const chooseAction = (id) => {
+		setTool(id);
+		setFocusCount((count) => count + 1);
+	};
+
+	const actionsRef = useRef(null);
+	// fără acțiune aleasă caseta e blocată, deci focusul merge pe prima acțiune
+	useEffect(() => {
+		if (!focusSignal && !focusCount) return;
+		if (!tool) actionsRef.current?.querySelector('button')?.focus();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [focusSignal, focusCount]);
 
 	useEffect(() => {
-		scrollToBottom();
+		actionsRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	}, [tool]);
+
+	useEffect(() => {
+		const thread = threadRef.current;
+		if (thread && followRef.current) thread.scrollTop = thread.scrollHeight;
 	}, [messages]);
 
-	useEffect(() => {
-		setCurrentCourseId(initialCourseId ?? pageContext.courseId ?? null);
-		setCurrentTestId(initialTestId ?? pageContext.testId ?? null);
-		setCurrentMapId(initialMapId ?? pageContext.mapId ?? null);
-	}, [initialCourseId, initialTestId, initialMapId, pageContext.courseId, pageContext.testId, pageContext.mapId]);
-
-	const scrollToBottom = () => {
-		messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+	const startNewConversation = () => {
+		if (isGenerating || isApplying) return;
+		setMessages([]);
+		setInput('');
+		setTool(null);
+		setCourseSettings(DEFAULT_COURSE_SETTINGS);
+		setAttachedDocuments([]);
+		followRef.current = true;
+		setFocusCount((count) => count + 1);
 	};
 
-	const extractJsonFromText = (text) => {
-		if (!text || typeof text !== 'string') return null;
-
-		const fencedMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-		const candidates = [fencedMatch?.[1], text.trim()].filter(Boolean);
-
-		for (const candidate of candidates) {
-			try {
-				return JSON.parse(candidate);
-			} catch {
-				// Continue searching other candidates.
-			}
-		}
-
-		const start = text.indexOf('{');
-		const end = text.lastIndexOf('}');
-		if (start !== -1 && end !== -1 && end > start) {
-			try {
-				return JSON.parse(text.slice(start, end + 1));
-			} catch {
-				return null;
-			}
-		}
-
-		return null;
-	};
-
-	const looksLikePartialJson = (text) => {
-		if (!text || typeof text !== 'string') return false;
-		const trimmed = text.trim();
-		return (
-			trimmed.startsWith('{') ||
-			trimmed.startsWith('```json') ||
-			trimmed.includes('"response_type"') ||
-			trimmed.includes('"modules"')
-		) && !extractJsonFromText(trimmed);
-	};
-
-	const getResponseTypeFromText = (text) => {
-		const parsed = extractJsonFromText(text || '');
-		return String(parsed?.response_type || parsed?.type || '').trim().toLowerCase();
-	};
-
-	const stripHtmlToText = (html) => {
-		if (!html || typeof html !== 'string') {
-			return '';
-		}
-
-		if (typeof document === 'undefined') {
-			return html.replace(/<[^>]*>/g, ' ');
-		}
-
-		const wrapper = document.createElement('div');
-		wrapper.innerHTML = html;
-		return (wrapper.textContent || wrapper.innerText || '').replace(/\s+/g, ' ').trim();
-	};
-
-	const normalizeAttachmentText = (text) => {
-		if (!text || typeof text !== 'string') {
-			return '';
-		}
-
-		return text
-			.replaceAll('\u0000', '')
-			.replace(/\r\n/g, '\n')
-			.replace(/\r/g, '\n')
-			.replace(/[ \t]+\n/g, '\n')
-			.replace(/\n{3,}/g, '\n\n')
-			.trim();
-	};
-
-	const buildAttachmentNote = (documents) => {
-		if (!Array.isArray(documents) || documents.length === 0) {
-			return '';
-		}
-
-		const parts = documents
-			.slice(0, 5)
-			.map((doc, index) => {
-				const label = doc?.name || doc?.file_name || `Document ${index + 1}`;
-				const type = doc?.type || doc?.mime_type || 'document';
-				const sizeKb = Number.isFinite(Number(doc?.size)) ? Math.max(1, Math.round(Number(doc?.size) / 1024)) : null;
-				const content = normalizeAttachmentText(doc?.text || doc?.preview || '');
-				if (!content) return '';
-				const meta = [`tip: ${type}`];
-				if (sizeKb) {
-					meta.push(`dimensiune: ${sizeKb}KB`);
-				}
-				return [`[${label}] (${meta.join(', ')})`, content.slice(0, 4000)].join('\n');
-			})
-			.filter(Boolean);
-
-		if (!parts.length) {
-			return '';
-		}
-
-		return `\n\nDocumente atașate de administrator (folosește-le ca sursă principală; selectează informația utilă în funcție de temă, stil și dimensiunea documentelor):\n${parts.join('\n\n---\n\n')}`;
-	};
-
-	const updateGuidedBriefField = (field, value) => {
-		setGuidedBrief((prev) => ({
-			...prev,
-			[field]: value,
-		}));
-	};
-
-	const getGuidedBriefPayload = () => {
-		if (mode !== 'create') return null;
-
-		const normalizeText = (value) => String(value || '').trim();
-		const toBoundedInt = (value, fallback, min, max) => {
-			const parsed = Number.parseInt(String(value || ''), 10);
-			if (!Number.isFinite(parsed)) return fallback;
-			return Math.min(max, Math.max(min, parsed));
-		};
-
-		const topic = normalizeText(guidedBrief.topic);
-		const courseTitle = normalizeText(guidedBrief.courseTitle);
-		const description = normalizeText(guidedBrief.description);
-		const targetAudience = normalizeText(guidedBrief.targetAudience);
-		const level = normalizeText(guidedBrief.level) || 'incepator';
-		const style = normalizeText(guidedBrief.style) || 'practic';
-		const lessonSize = normalizeText(guidedBrief.lessonSize) || 'mediu';
-		const modulesCount = toBoundedInt(guidedBrief.modulesCount, 3, 2, 12);
-		const lessonsPerModule = toBoundedInt(guidedBrief.lessonsPerModule, 2, 2, 8);
-
-		if (!topic && !courseTitle && !description) {
-			return null;
-		}
-
-		return {
-			topic,
-			course_title: courseTitle,
-			description,
-			target_audience: targetAudience,
-			level,
-			style,
-			modules_count: modulesCount,
-			lessons_per_module: lessonsPerModule,
-			lesson_size: lessonSize,
-			language: 'ro',
-		};
-	};
-
-	const handleAttachmentClick = () => {
-		attachmentInputRef.current?.click();
-	};
-
-	const handleAttachmentRemove = (fileName) => {
-		setAttachedDocuments(prev => prev.filter(doc => doc.name !== fileName));
-	};
-
-	const handleAttachmentChange = async (event) => {
-		const files = Array.from(event.target.files || []);
-		if (!files.length) return;
-
+	const readFiles = async (files) => {
 		setAttachmentUploading(true);
 		try {
 			const processed = [];
@@ -323,1090 +283,506 @@ const AICourseChat = ({
 			showToast('Nu am putut citi documentul. Încearcă un PDF/Word valid.', 'error');
 		} finally {
 			setAttachmentUploading(false);
-			if (attachmentInputRef.current) {
-				attachmentInputRef.current.value = '';
-			}
 		}
 	};
 
-	const finishAssistantMessage = (content) => {
-		setMessages((prev) => {
-			const next = [...prev];
-			next[next.length - 1] = { ...next[next.length - 1], content };
-			return next;
-		});
+	const replaceLastMessage = (patch) => {
+		setMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', ...patch }]);
+	};
+	const finishAssistantMessage = (content, extra = {}) => replaceLastMessage({ content, ...extra });
+	const showStatus = (content) => replaceLastMessage({ content, status: true });
+
+	const patchCard = (index, patch) => {
+		setMessages((prev) => prev.map((message, i) => (i === index ? { ...message, card: { ...message.card, ...patch } } : message)));
 	};
 
-	const mapVoltTestQuestions = (rawQuestions) => {
-		if (!Array.isArray(rawQuestions)) return [];
-		return rawQuestions
-			.map((q, index) => {
-				const options = Array.isArray(q.options) ? q.options : (Array.isArray(q.answers) ? q.answers : []);
-				const correctIndex = Number.isFinite(Number(q.correct_answer))
-					? Number(q.correct_answer)
-					: options.findIndex((opt) => opt && typeof opt === 'object' && opt.is_correct);
-				const answers = options.map((opt, optIndex) => {
-					if (opt && typeof opt === 'object') {
-						return {
-							text: String(opt.text || opt.label || ''),
-							is_correct: Boolean(opt.is_correct) || optIndex === correctIndex,
-						};
-					}
-					return { text: String(opt), is_correct: optIndex === correctIndex };
-				});
-				return {
-					type: q.type || 'multiple_choice',
-					content: String(q.question || q.content || ''),
-					answers,
-					points: Number(q.points) || 1,
-					order: index,
-					explanation: q.explanation || '',
-				};
-			})
-			.filter((q) => q.content && q.answers.length >= 2);
-	};
-
-	const applyPendingDraft = async () => {
-		if (!pendingDraft || isApplying) return;
-		setIsApplying(true);
-		try {
-			if (pendingDraft.kind === 'test') {
-				if (pendingDraft.action === 'update' && currentTestId) {
-					const updated = await adminService.updateTest(currentTestId, {
-						title: pendingDraft.title,
-						description: pendingDraft.description,
-						questions: pendingDraft.questions,
-					});
-					const test = updated?.test || updated;
-					if (typeof window !== 'undefined') {
-						window.dispatchEvent(new CustomEvent(VOLT_TEST_REFRESH_EVENT, { detail: { testId: Number(currentTestId) } }));
-					}
-					showToast('Testul a fost actualizat.', 'success');
-					setPendingDraft(null);
-					onTestGenerated?.(test);
-					return;
-				}
-				const created = await adminService.createTest({
-					title: pendingDraft.title,
-					description: pendingDraft.description || '',
-					type: 'final',
-					status: 'draft',
-					questions: pendingDraft.questions,
-				});
-				const test = created?.test || created;
-				showToast('Test creat cu Volt.', 'success');
-				setPendingDraft(null);
-				onTestGenerated?.(test);
-				return;
-			}
-
-			if (pendingDraft.kind === 'map') {
-				if (pendingDraft.action === 'update' && currentMapId) {
-					const updated = await adminService.updateCourseMap(currentMapId, {
-						name: pendingDraft.name,
-						description: pendingDraft.description,
-					});
-					if (Array.isArray(pendingDraft.course_ids) && pendingDraft.course_ids.length) {
-						try {
-							await adminService.attachCoursesToMap(currentMapId, pendingDraft.course_ids);
-						} catch (attachErr) {
-							console.warn('Map updated but courses were not attached', attachErr);
-						}
-					}
-					showToast('Mapa a fost actualizată.', 'success');
-					setPendingDraft(null);
-					onMapGenerated?.(updated);
-					return;
-				}
-				const created = await adminService.createCourseMap({
-					name: pendingDraft.name,
-					description: pendingDraft.description,
-				});
-				const map = created?.id ? created : created?.data || created;
-				if (Array.isArray(pendingDraft.course_ids) && pendingDraft.course_ids.length && map?.id) {
-					try {
-						await adminService.attachCoursesToMap(map.id, pendingDraft.course_ids);
-					} catch (attachErr) {
-						console.warn('Map created but courses were not attached', attachErr);
-					}
-				}
-				showToast('Mapă creată cu Volt.', 'success');
-				setPendingDraft(null);
-				onMapGenerated?.(map);
-			}
-		} catch (error) {
-			showToast(error?.response?.data?.error || error?.message || 'Nu am putut aplica propunerea.', 'error');
-		} finally {
-			setIsApplying(false);
-		}
-	};
-
-	const submitPrompt = async (promptText) => {
-		if (isGenerating) return;
-		if (!isVoltEnabled()) {
-			notifyVoltComingSoon(showToast);
-			return;
-		}
-
-		const intent = mode === 'workspace'
-			? detectVoltWorkspaceIntent(promptText, {
-				...pageContext,
-				courseId: currentCourseId || pageContext.courseId,
-				testId: currentTestId || pageContext.testId,
-				mapId: currentMapId || pageContext.mapId,
-			})
-			: null;
-		const runMode = intent === 'edit_course'
-			? 'assist'
-			: (intent === 'create_course' ? 'create' : mode);
-
-		if (mode === 'workspace' && ['answer', 'test', 'edit_test', 'map', 'edit_map'].includes(intent)) {
-			const userMessage = { role: 'user', content: promptText.trim() };
-			setMessages((prev) => [...prev, userMessage, { role: 'assistant', content: '…' }]);
-			setInput('');
-			setIsGenerating(true);
-			setPendingDraft(null);
-			try {
-				let streamed = '';
-				const history = messages.map((m) => ({ role: m.role, content: m.content }));
-				if (intent === 'answer') {
-					await openaiService.streamCourseGeneration(
-						promptText.trim(),
-						history,
-						null,
-						(chunk) => {
-							if (!chunk) return;
-							streamed += chunk;
-							finishAssistantMessage(streamed);
-						},
-						null,
-						{ type: 'tutor', mode: 'admin_tutor' }
-					);
-					if (!streamed.trim()) {
-						finishAssistantMessage('Nu am putut genera un răspuns. Încearcă să reformulezi.');
-					}
-					return;
-				}
-
-				if (intent === 'test' || intent === 'edit_test') {
-					const editingTest = intent === 'edit_test' && currentTestId;
-					const testPrompt = editingTest
-						? `${promptText.trim()}\n\nEditezi testul ID ${currentTestId}. Răspunde JSON cu title, description și questions. Dacă cererea e o adăugare, propune întrebările noi plus cele esențiale din context.`
-						: promptText.trim();
-					await openaiService.streamTestGeneration(
-						testPrompt,
-						history,
-						currentCourseId,
-						(chunk) => {
-							if (!chunk) return;
-							streamed += chunk;
-							finishAssistantMessage(streamed);
-						}
-					);
-					const parsed = extractJsonFromText(streamed);
-					const questions = mapVoltTestQuestions(parsed?.questions);
-					if (!parsed?.title || questions.length === 0) {
-						finishAssistantMessage(streamed.trim() || 'Nu am putut pregăti un test valid. Adaugă mai multe detalii.');
-						return;
-					}
-					setPendingDraft({
-						kind: 'test',
-						action: editingTest ? 'update' : 'create',
-						title: parsed.title,
-						description: parsed.description || '',
-						questions,
-					});
-					finishAssistantMessage(
-						editingTest
-							? `Am pregătit ${questions.length} întrebări pentru testul deschis. Verifică sumarul și apasă Aplică.`
-							: `Am pregătit ciorna testului „${parsed.title}” (${questions.length} întrebări). Aplic doar după confirmare.`
-					);
-					return;
-				}
-
-				const editingMap = intent === 'edit_map' && currentMapId;
-				const mapPrompt = `${promptText.trim()}\n\n${editingMap
-					? `Editezi mapa ID ${currentMapId}. `
-					: ''}Dacă cererea este o mapă de cursuri, răspunde doar JSON valid: {"response_type":"map","name":"...","description":"...","course_ids":[]}. Folosește ID-uri de curs doar dacă le știi din context.`;
-				await openaiService.streamCourseGeneration(
-					mapPrompt,
-					history,
-					null,
-					(chunk) => {
-						if (!chunk) return;
-						streamed += chunk;
-						finishAssistantMessage(streamed);
-					},
-					null,
-					{ type: 'tutor', mode: 'admin_tutor' }
-				);
-				const parsed = extractJsonFromText(streamed);
-				const mapName = String(parsed?.name || parsed?.title || '').trim();
-				if (!mapName) {
-					finishAssistantMessage(streamed.trim() || 'Spune-mi numele mapei ca să o pregătesc.');
-					return;
-				}
-				setPendingDraft({
-					kind: 'map',
-					action: editingMap ? 'update' : 'create',
-					name: mapName,
-					description: parsed.description || null,
-					course_ids: Array.isArray(parsed.course_ids) ? parsed.course_ids : [],
-				});
-				finishAssistantMessage(
-					editingMap
-						? `Am pregătit actualizarea mapei „${mapName}”. Aplic doar după confirmare.`
-						: `Am pregătit mapa „${mapName}”. Aplic doar după confirmare.`
-				);
-			} catch (error) {
-				console.error('Volt workspace error:', error);
-				finishAssistantMessage(error?.response?.data?.error || error?.message || 'A apărut o eroare.');
-			} finally {
-				setIsGenerating(false);
-			}
-			return;
-		}
-
-		const briefPayload = mode === 'workspace' ? null : getGuidedBriefPayload();
-		const basePrompt = buildCourseCreationPromptFromBrief(briefPayload, promptText);
-		if (!basePrompt?.trim()) return;
-
-		const attachmentNote = buildAttachmentNote(attachedDocuments);
-		const promptWithAttachments = `${basePrompt.trim()}${attachmentNote}`;
-		const userMessage = { role: 'user', content: promptWithAttachments };
-		setMessages(prev => [...prev, userMessage]);
-		setInput('');
-		setIsGenerating(true);
-		setGeneratedPlan(null);
-		setPendingDraft(null);
-		let waitingHintTimer = null;
-		let firstChunkReceived = false;
-
-		try {
-			let assistantResponse = '';
-			let rawResponse = '';
-			let buildModeDetected = false;
-			const assistantMessage = {
-				role: 'assistant',
-				content: runMode === 'create'
-					? '⚙️ Generez cursul. Dacă îmi lipsesc detalii, te întreb pe rând.'
-					: '',
-			};
-			setMessages(prev => [...prev, assistantMessage]);
-
-			if (runMode === 'create') {
-				waitingHintTimer = window.setTimeout(() => {
-					if (firstChunkReceived) return;
-					setMessages(prev => {
-						const next = [...prev];
-						next[next.length - 1] = {
-							...next[next.length - 1],
-							content: '⚙️ Încă lucrez la curs...\nDacă îmi lipsesc detalii, îți cer o clarificare pe rând.',
-						};
-						return next;
-					});
-				}, 12000);
-			}
-
-			logger.log(runMode === 'assist' ? 'Starting builder diff stream...' : 'Starting course generation stream...');
-
-			let courseId = null;
-			let streamResponseType = '';
-			let streamClarificationText = '';
-			const streamMessages = messages.map(m => ({ role: m.role, content: m.content }));
-			const streamHandler = (chunk) => {
-				if (!chunk) return;
-				firstChunkReceived = true;
-				if (waitingHintTimer) {
-					window.clearTimeout(waitingHintTimer);
-					waitingHintTimer = null;
-				}
-				rawResponse += chunk;
-
-				// Hide raw JSON in create/assist modes and show build-progress instead.
-				if (runMode === 'create' || runMode === 'assist') {
-					const trimmed = rawResponse.trimStart();
-					const looksLikeJson =
-						trimmed.startsWith('{') ||
-						trimmed.startsWith('```json') ||
-						/"modules"\s*:/.test(rawResponse) ||
-						/"title"\s*:/.test(rawResponse) ||
-						/"response_type"\s*:/.test(rawResponse);
-
-					if (looksLikeJson) {
-						const responseType = getResponseTypeFromText(rawResponse);
-						buildModeDetected = true;
-						const phase = runMode === 'assist'
-							? (rawResponse.length < 900
-								? '⚙️ Analizez structura curentă'
-								: rawResponse.length < 1900
-									? '⚙️ Construiesc modificările'
-									: '⚙️ Finalizez modificările')
-							: (responseType === 'clarification'
-								? '⚙️ Cer o clarificare'
-								: rawResponse.length < 900
-									? '⚙️ Construiesc structura cursului'
-									: rawResponse.length < 1900
-										? '⚙️ Generez modulele și lecțiile'
-										: '⚙️ Finalizez cursul');
-						const dots = '.'.repeat((Math.floor(rawResponse.length / 220) % 3) + 1);
-						const statusText = `${phase}${dots}\nTe rog să aștepți.`;
-						setMessages(prev => {
-							const newMessages = [...prev];
-							newMessages[newMessages.length - 1] = {
-								...newMessages[newMessages.length - 1],
-								content: statusText,
-							};
-							return newMessages;
-						});
-						return;
-					}
-				}
-
-				assistantResponse += chunk;
-				setMessages(prev => {
-					const newMessages = [...prev];
-					newMessages[newMessages.length - 1] = {
-						...newMessages[newMessages.length - 1],
-						content: assistantResponse,
-					};
-					return newMessages;
-				});
-			};
-			const dataHandler = (data) => {
-				if (data?.response_type) {
-					streamResponseType = String(data.response_type || '').trim().toLowerCase();
-				}
-				if (data?.clarification_question || data?.question || data?.message) {
-					streamClarificationText = String(
-						data.clarification_question ||
-						data.question ||
-						data.message ||
-						''
-					).trim();
-				}
-				if (data?.course_id) {
-					courseId = data.course_id;
-					setCurrentCourseId(courseId);
-					logger.log('Course created/updated with ID:', courseId);
-				}
-			};
-
-			const streamResult = await openaiService.streamCourseGeneration(
-					userMessage.content,
-					streamMessages,
-					currentCourseId,
-					streamHandler,
-					dataHandler,
-					{
-						mode: runMode === 'assist' ? 'builder_diff' : 'guided_creation:full',
-						courseId: currentCourseId,
-						initialCourseId: currentCourseId,
-						selectedModuleId: selectedModuleId ?? null,
-						selectedLessonId: selectedLessonId ?? null,
-						selectedLessonDraft: selectedLessonDraft ?? null,
-						attachments: attachedDocuments,
-						guided_brief: briefPayload,
-					}
-				);
-
-			if (streamResult?.content && !assistantResponse) {
-				if (runMode === 'create') {
-					rawResponse = streamResult.content;
-				} else {
-					assistantResponse = streamResult.content;
-					setMessages(prev => {
-						const newMessages = [...prev];
-						newMessages[newMessages.length - 1] = {
-							...newMessages[newMessages.length - 1],
-							content: assistantResponse,
-						};
-						return newMessages;
-					});
-				}
-			}
-
-			logger.log('Stream completed. Total length:', assistantResponse.length);
-			if (!assistantResponse && rawResponse && !buildModeDetected) {
-				assistantResponse = rawResponse;
-			}
-
-			if (runMode === 'assist') {
-				if (streamResponseType === 'clarification' && streamClarificationText) {
-					setMessages(prev => {
-						const newMessages = [...prev];
-						newMessages[newMessages.length - 1] = {
-							...newMessages[newMessages.length - 1],
-							content: streamClarificationText,
-						};
-						return newMessages;
-					});
-					return;
-				}
-
-				const planSource = rawResponse || assistantResponse;
-				const plan = extractJsonFromText(planSource);
-				if (plan) {
-					setGeneratedPlan(plan);
-					const hasOperations = Array.isArray(plan.operations) && plan.operations.length > 0;
-					const needsClarification = plan.needs_confirmation === true || Boolean(plan.clarification_question);
-					const applyHandler = onApplyPlan || (currentCourseId
-						? (nextPlan) => applyVoltCoursePlan(currentCourseId, nextPlan)
-						: null);
-					const shouldAutoApply = autoApplyPlan && applyHandler && hasOperations && !needsClarification;
-					if (shouldAutoApply) {
-						const result = await applyHandler(plan);
-						setGeneratedPlan(null);
-						setMessages(prev => {
-							const newMessages = [...prev];
-							newMessages[newMessages.length - 1] = {
-								...newMessages[newMessages.length - 1],
-								content: `✅ Am aplicat ${result?.appliedSteps ?? 'modificările'} în curs.`,
-							};
-							return newMessages;
-						});
-					} else if (buildModeDetected) {
-						setMessages(prev => {
-							const newMessages = [...prev];
-							newMessages[newMessages.length - 1] = {
-								...newMessages[newMessages.length - 1],
-								content: '✅ Am pregătit modificările propuse. Verifică secțiunea de mai jos.',
-							};
-							return newMessages;
-						});
-					}
-					if (onPlanGenerated) {
-						await onPlanGenerated(plan, planSource);
-					}
-				} else {
-					showToast('Volt a răspuns, dar nu am putut interpreta un plan JSON valid.', 'warning');
-				}
-				return;
-			}
-
-			// If course was created or updated, show success message but don't redirect
-			const sourceText = rawResponse || assistantResponse;
-			const parsedCourse = extractJsonFromText(sourceText || '');
-			const responseType = String(
-				streamResponseType ||
-				parsedCourse?.response_type ||
-				parsedCourse?.type ||
-				getResponseTypeFromText(sourceText || '') ||
-				''
-			).trim().toLowerCase();
-			const clarificationText = String(
-				streamClarificationText ||
-				parsedCourse?.clarification_question ||
-				parsedCourse?.question ||
-				parsedCourse?.message ||
-				''
-			).trim();
-
-			if (courseId) {
-				const wasExisting = Boolean(currentCourseId);
-				setCurrentCourseId(courseId);
-				setPendingCreatedCourse({ id: courseId, created: !wasExisting, plan: parsedCourse });
-				const modulePreview = summarizeCoursePlan(parsedCourse);
-				const previewLines = modulePreview.length
-					? modulePreview.map((mod) => `• ${mod.title}${mod.lessons.length ? ` (${mod.lessons.length} lecții)` : ''}`).join('\n')
-					: '';
-				setMessages(prev => [...prev, {
-					role: 'assistant',
-					content: `Am pregătit o ciornă. Verifică structura mai jos, apoi deschide-o în builder.\n\nID curs: ${courseId}${previewLines ? `\n\n${previewLines}` : ''}`,
-				}]);
-			} else if (responseType === 'clarification' && clarificationText) {
-				setMessages(prev => {
-					const newMessages = [...prev];
-					newMessages[newMessages.length - 1] = {
-						...newMessages[newMessages.length - 1],
-						content: clarificationText,
-					};
-					return newMessages;
-				});
-			} else if (responseType === 'clarification') {
-				setMessages(prev => {
-					const newMessages = [...prev];
-					newMessages[newMessages.length - 1] = {
-						...newMessages[newMessages.length - 1],
-						content: 'Am nevoie de o singură clarificare ca să continui cu cursul.',
-					};
-					return newMessages;
-				});
-			} else if (responseType === 'course') {
-				setMessages(prev => {
-					const newMessages = [...prev];
-					newMessages[newMessages.length - 1] = {
-						...newMessages[newMessages.length - 1],
-						content: 'Nu am putut valida cursul complet. Te rog să reformulezi cererea sau să adaugi mai multe detalii.',
-					};
-					return newMessages;
-				});
-			} else if (clarificationText) {
-				setMessages(prev => {
-					const newMessages = [...prev];
-					newMessages[newMessages.length - 1] = {
-						...newMessages[newMessages.length - 1],
-						content: clarificationText,
-					};
-					return newMessages;
-				});
-			} else if (sourceText && sourceText.trim()) {
-				const trimmedSourceText = sourceText.trim();
-				const fallbackText = parsedCourse
-					? (parsedCourse.description || parsedCourse.short_description || 'Am pregătit cursul. Dacă vrei să continui, îmi poți spune ce lipsește.')
-					: looksLikePartialJson(trimmedSourceText)
-						? 'Volt a generat un răspuns incomplet. Încearcă un curs mai mic (2 module x 2 lecții) sau apasă din nou după câteva secunde.'
-						: trimmedSourceText;
-				setMessages(prev => {
-					const newMessages = [...prev];
-					newMessages[newMessages.length - 1] = {
-						...newMessages[newMessages.length - 1],
-						content: String(fallbackText).trim(),
-					};
-					return newMessages;
-				});
-			}
-		} catch (error) {
-			console.error('Error generating course:', error);
-			showToast('Eroare la generarea cursului. Te rugăm să încerci din nou.', 'error');
-			setMessages(prev => {
-				const newMessages = [...prev];
-				newMessages[newMessages.length - 1] = {
-					...newMessages[newMessages.length - 1],
-					content: 'Îmi pare rău, am întâmpinat o eroare. Te rugăm să încerci din nou sau să reformulezi cererea.',
-				};
-				return newMessages;
-			});
-		} finally {
-			if (waitingHintTimer) {
-				window.clearTimeout(waitingHintTimer);
-			}
-			setIsGenerating(false);
-		}
-	};
-
-	const handleSend = async (e) => {
-		e.preventDefault();
-		await submitPrompt(input);
-	};
-
-	const handleDirectExport = async () => {
-		if (isGenerating) return;
-		if (!isVoltEnabled()) {
-			notifyVoltComingSoon(showToast);
-			return;
-		}
-
-		const exportPrompt = input.trim();
-		if (exportPrompt.length < 3) {
-			showToast('Scrie ce date vrei în export.', 'warning');
-			return;
-		}
-
-		setMessages(prev => [
+	/** Adaugă cererea în conversație și golește caseta. Întoarce istoricul și documentele pentru server. */
+	const openTurn = (content, display, status, { useFiles = true } = {}) => {
+		const files = useFiles ? attachedDocuments : [];
+		const history = messages.map((message) => ({ role: message.role, content: historyContent(message) }));
+		const documents = [...messages.flatMap((message) => message.files || []), ...files]
+			.filter((doc, index, all) => all.findLastIndex((other) => other.name === doc.name) === index)
+			.slice(-5);
+		followRef.current = true;
+		setMessages((prev) => [
 			...prev,
-			{ role: 'user', content: `Export Excel: ${exportPrompt}` },
-			{ role: 'assistant', content: '⚙️ Pregătesc exportul Excel...\nTe rog să aștepți.' },
+			{ role: 'user', content, display, files },
+			{ role: 'assistant', content: status, status: true },
 		]);
 		setInput('');
+		if (useFiles) setAttachedDocuments([]);
 		setIsGenerating(true);
-		setIsDirectExporting(true);
+		return { history, documents };
+	};
+
+	const saveTest = async (card) => {
+		const payload = { title: card.title, description: card.description || '', questions: card.questions };
+		if (card.id) {
+			await adminService.updateTest(card.id, payload);
+			window.dispatchEvent(new CustomEvent(VOLT_TEST_REFRESH_EVENT, { detail: { testId: Number(card.id) } }));
+			return {};
+		}
+		const response = await adminService.createTest({ ...payload, type: 'final', status: 'draft' });
+		return { id: (response?.test || response)?.id ?? null, created: true };
+	};
+
+	const saveMap = async (card) => {
+		const payload = { name: card.name, description: card.description };
+		const response = card.id
+			? await adminService.updateCourseMap(card.id, payload)
+			: await adminService.createCourseMap(payload);
+		const id = card.id || response?.id || response?.data?.id || null;
+		let attachFailed = false;
+		if (card.course_ids.length && id) {
+			try {
+				await adminService.attachCoursesToMap(id, card.course_ids);
+			} catch (error) {
+				console.warn('Map saved but courses were not attached', error);
+				attachFailed = true;
+			}
+		}
+		return { id, attachFailed, ...(card.id ? {} : { created: true }) };
+	};
+
+	/** Salvează o ciornă din conversație. Rămâi în chat: cardul arată că e salvată și o poți modifica în continuare. */
+	const applyCard = async (index) => {
+		const { card } = messages[index];
+		if (isApplying || isGenerating || card.state !== 'pending') return;
+		setApplyingIndex(index);
+		try {
+			let patch = {};
+			if (card.type === 'test') patch = await saveTest(card);
+			else if (card.type === 'map') patch = await saveMap(card);
+			else await applyVoltCoursePlan(card.id, card.plan);
+			patchCard(index, { state: 'saved', ...patch });
+			notifyVoltContentChanged();
+		} catch (error) {
+			console.error('Volt save error:', error);
+			showToast(readableError(error), 'error');
+		} finally {
+			setApplyingIndex(null);
+		}
+	};
+
+	const runAnswer = async (prompt) => {
+		const { history, documents } = openTurn(prompt, prompt, 'Volt se gândește');
+		let streamed = '';
+		await openaiService.streamCourseGeneration(
+			prompt,
+			history,
+			null,
+			(chunk) => {
+				if (!chunk) return;
+				streamed += chunk;
+				finishAssistantMessage(streamed);
+			},
+			null,
+			{ type: 'tutor', mode: 'admin_tutor', ...documentPayload(documents) }
+		);
+		if (!streamed.trim()) {
+			finishAssistantMessage('Nu am putut genera un răspuns. Încearcă să reformulezi.');
+		}
+	};
+
+	const runTest = async (prompt, target = null) => {
+		const { history, documents } = openTurn(prompt, prompt, target ? 'Citesc testul' : 'Scriu întrebările');
+		// O ciornă nesalvată se modifică de aici; un test salvat se recitește, ca să nu pierdem schimbări făcute în builder.
+		const pending = target?.card?.state === 'pending' ? target.card : null;
+		const loaded = target && !pending ? await adminService.getTest(target.id) : null;
+		const current = pending || (loaded ? { ...loaded, questions: loaded.questions || [] } : null);
+		if (loaded?.question_source === 'bank') {
+			finishAssistantMessage(`Testul „${loaded.title}” își ia întrebările dintr-o bancă de întrebări, deci nu le pot schimba de aici. Pot să fac un test nou.`);
+			return;
+		}
+		if (loaded?.status === 'published' && loaded.courses?.length > 0) {
+			finishAssistantMessage(`Testul „${loaded.title}” e publicat și legat de un curs, deci întrebările lui nu se mai pot schimba. Pot să fac un test nou.`);
+			return;
+		}
+		const testPrompt = current
+			? `${prompt}\n\nModifici testul de mai jos. Răspunde cu JSON-ul testului (title, description, questions) și câmpul "mode". Dacă cererea doar adaugă întrebări, "mode" este "add" și "questions" conține numai întrebările noi. Altfel "mode" este "replace" și "questions" conține lista completă, cu "id" păstrat la întrebările existente.\n\nTestul actual:\n${testForPrompt(current)}`
+			: prompt;
+		let streamed = '';
+		await openaiService.streamTestGeneration(
+			testPrompt,
+			history,
+			target ? null : targets.course?.id ?? pageContext.courseId,
+			(chunk) => {
+				if (!chunk) return;
+				streamed += chunk;
+				if (!looksLikeJson(streamed)) finishAssistantMessage(streamed);
+				else showStatus('Scriu întrebările');
+			},
+			null,
+			documentPayload(documents)
+		);
+		const parsed = extractJsonFromText(streamed);
+		const merged = current ? mergeTestEdit(current.questions, parsed) : null;
+		const questions = merged ? merged.questions : mapVoltTestQuestions(parsed?.questions);
+		const title = String(parsed?.title || current?.title || '').trim();
+		if (!parsed || !title || questions.length === 0) {
+			finishAssistantMessage(
+				streamed.trim() && !looksLikeJson(streamed)
+					? streamed.trim()
+					: 'Nu am putut pregăti un test valid. Adaugă mai multe detalii.'
+			);
+			return;
+		}
+		if (pending) patchCard(target.index, { state: 'replaced' });
+		finishAssistantMessage(
+			current
+				? 'Am pregătit modificările. Verifică testul și salvează-l dacă e în regulă.'
+				: 'Am pregătit testul. Apasă pe o întrebare ca să vezi răspunsurile, apoi salvează-l.',
+			{
+				card: {
+					type: 'test',
+					state: 'pending',
+					id: pending ? pending.id : target?.id ?? null,
+					title,
+					description: parsed.description ?? current?.description ?? '',
+					questions,
+					previousCount: pending ? pending.previousCount : loaded?.questions.length,
+					removed: (pending?.removed || 0) + (merged?.removed || 0),
+				},
+			}
+		);
+		return true;
+	};
+
+	const runMap = async (prompt, target = null) => {
+		const { history, documents } = openTurn(prompt, prompt, 'Pregătesc mapa');
+		const pending = target?.card?.state === 'pending' ? target.card : null;
+		const current = pending || (target ? await adminService.getCourseMap(target.id) : null);
+		const mapPrompt = `${prompt}\n\n${current
+			? `Modifici mapa existentă: ${JSON.stringify({ name: current.name, description: current.description || '' })}. Păstrează ce nu se cere schimbat. `
+			: ''}Dacă cererea este o mapă de cursuri, răspunde doar JSON valid: {"response_type":"map","name":"...","description":"...","course_ids":[]}. Folosește ID-uri de curs doar dacă le știi din context.`;
+		let streamed = '';
+		await openaiService.streamCourseGeneration(
+			mapPrompt,
+			history,
+			null,
+			(chunk) => {
+				if (!chunk) return;
+				streamed += chunk;
+				if (!looksLikeJson(streamed)) finishAssistantMessage(streamed);
+				else showStatus('Pregătesc mapa');
+			},
+			null,
+			{ type: 'tutor', mode: 'admin_tutor', ...documentPayload(documents) }
+		);
+		const parsed = extractJsonFromText(streamed);
+		const name = String(parsed?.name || parsed?.title || (parsed && current?.name) || '').trim();
+		if (!name) {
+			finishAssistantMessage(
+				streamed.trim() && !looksLikeJson(streamed) ? streamed.trim() : 'Spune-mi numele mapei ca să o pregătesc.'
+			);
+			return;
+		}
+		if (pending) patchCard(target.index, { state: 'replaced' });
+		const courseIds = Array.isArray(parsed.course_ids) ? parsed.course_ids : [];
+		finishAssistantMessage(
+			current ? 'Am pregătit modificările mapei. Salvează-le dacă sunt în regulă.' : 'Am pregătit mapa. Salveaz-o dacă e în regulă.',
+			{
+				card: {
+					type: 'map',
+					state: 'pending',
+					id: pending ? pending.id : target?.id ?? null,
+					name,
+					description: parsed.description || current?.description || null,
+					course_ids: [...new Set([...(pending?.course_ids || []), ...courseIds])],
+				},
+			}
+		);
+		return true;
+	};
+
+	const runCourse = async (prompt, { editId = null, brief = null } = {}) => {
+		const editing = editId !== null;
+		const content = `${buildCourseCreationPromptFromBrief(brief, prompt).trim()}${buildAttachmentNote(attachedDocuments)}`;
+		const { history, documents } = openTurn(content, prompt, editing ? 'Analizez structura curentă' : 'Generez cursul');
+		let raw = '';
+		let createdId = null;
+		let responseType = '';
+		let clarification = '';
+		const slowTimer = window.setTimeout(() => {
+			if (!raw) showStatus(editing ? 'Încă lucrez la modificări' : 'Încă lucrez la curs');
+		}, 12000);
 
 		try {
-			const exportData = await adminService.generateStatisticsExportWithVolt({
-				prompt: exportPrompt,
-			});
+			logger.log(editing ? 'Starting builder diff stream...' : 'Starting course generation stream...');
+			const result = await openaiService.streamCourseGeneration(
+				content,
+				history,
+				editId,
+				(chunk) => {
+					if (!chunk) return;
+					raw += chunk;
+					if (!looksLikeJson(raw)) {
+						finishAssistantMessage(raw);
+						return;
+					}
+					const step = raw.length < 900 ? 0 : raw.length < 1900 ? 1 : 2;
+					showStatus((editing
+						? ['Analizez structura curentă', 'Construiesc modificările', 'Finalizez modificările']
+						: ['Construiesc structura cursului', 'Generez modulele și lecțiile', 'Finalizez cursul'])[step]);
+				},
+				(data) => {
+					if (data?.response_type) responseType = String(data.response_type).trim().toLowerCase();
+					const question = data?.clarification_question || data?.question || data?.message;
+					if (question) clarification = String(question).trim();
+					if (data?.course_id) createdId = data.course_id;
+				},
+				{
+					mode: editing ? 'builder_diff' : 'guided_creation:full',
+					courseId: editId,
+					initialCourseId: editId,
+					attachments: documents,
+					guided_brief: brief,
+				}
+			);
+			if (!raw && result?.content) raw = result.content;
+		} finally {
+			window.clearTimeout(slowTimer);
+		}
 
-			const rows = buildStructuredExcelRows({
-				sheetLabel: exportData.title || 'Export Volt',
+		const parsed = extractJsonFromText(raw);
+		responseType = responseType || getResponseTypeFromText(raw);
+		const plainText = raw.trim() && !looksLikeJson(raw) ? raw.trim() : '';
+
+		if (editing) {
+			if (responseType === 'clarification' && clarification) {
+				finishAssistantMessage(clarification);
+				return;
+			}
+			const hasOperations = Array.isArray(parsed?.operations) && parsed.operations.length > 0;
+			if (hasOperations) {
+				finishAssistantMessage(parsed.clarification_question || 'Am pregătit modificările. Verifică-le înainte să le aplici.', {
+					card: { type: 'plan', state: 'pending', id: editId, plan: parsed },
+				});
+				return true;
+			}
+			finishAssistantMessage(
+				parsed?.clarification_question
+				|| parsed?.summary
+				|| plainText
+				|| 'Nu am putut pregăti modificările. Reformulează cererea sau dă mai multe detalii.'
+			);
+			return;
+		}
+
+		clarification = clarification || String(
+			parsed?.clarification_question || parsed?.question || parsed?.message || ''
+		).trim();
+		if (createdId) {
+			finishAssistantMessage('Cursul e gata, ca ciornă. Apasă pe o lecție ca să o citești, apoi spune-mi ce schimbăm.', {
+				card: { type: 'course', state: 'saved', id: createdId, plan: parsed },
+			});
+			notifyVoltContentChanged();
+			return true;
+		}
+		if (clarification) {
+			finishAssistantMessage(clarification);
+			return;
+		}
+		if (responseType === 'clarification') {
+			finishAssistantMessage('Am nevoie de o singură clarificare ca să continui cu cursul.');
+			return;
+		}
+		if (responseType === 'course') {
+			finishAssistantMessage('Nu am putut valida cursul complet. Te rog să reformulezi cererea sau să adaugi mai multe detalii.');
+			return;
+		}
+		finishAssistantMessage(
+			plainText
+			|| parsed?.description
+			|| parsed?.short_description
+			|| 'Volt a generat un răspuns incomplet. Încearcă un curs mai mic (2 module x 2 lecții) sau încearcă din nou după câteva secunde.'
+		);
+	};
+
+	const downloadReport = (card) => downloadStructuredExcel(card.filename, card.title, card.sheet);
+
+	const runReport = async (prompt) => {
+		openTurn(`Export Excel: ${prompt}`, prompt, 'Pregătesc raportul');
+		const exportData = await adminService.generateStatisticsExportWithVolt({ prompt });
+		const title = exportData.title || 'Export Volt';
+		const headers = exportData.headers || [];
+		const rows = exportData.rows || [];
+		const card = {
+			type: 'report',
+			title,
+			headers,
+			rows,
+			filename: statisticsExcelFilename(exportData.filename_slug || exportData.dataset || 'volt-export'),
+			sheet: buildStructuredExcelRows({
+				sheetLabel: title,
 				periodFrom: exportData.filters_applied?.date_from || '',
 				periodTo: exportData.filters_applied?.date_to || '',
 				kpiEntries: exportData.kpis?.length ? exportData.kpis : null,
 				extraMeta: [
 					['Tip raport', exportData.dataset_label || exportData.dataset || '—'],
-					['Cerere', exportPrompt],
+					['Cerere', prompt],
 					['Rezumat Volt', exportData.summary || ''],
 				],
-				tableHeaders: exportData.headers || [],
-				tableRows: exportData.rows || [],
-			});
+				tableHeaders: headers,
+				tableRows: rows,
+			}),
+		};
+		await downloadReport(card);
+		finishAssistantMessage(
+			`${exportData.summary ? `${exportData.summary}\n\n` : ''}Am descărcat fișierul Excel. Rânduri în raport: ${exportData.row_count ?? rows.length}.`,
+			{ card }
+		);
+	};
 
-			downloadStructuredExcel(
-				statisticsExcelFilename(exportData.filename_slug || exportData.dataset || 'volt-export'),
-				exportData.title || 'Export Volt',
-				rows
-			);
+	/** Răspuns doar din documentele încărcate în Ghiduri; unealta rămâne aleasă, ca să poți întreba mai departe. */
+	const runGuides = async (prompt) => {
+		const { history } = openTurn(prompt, prompt, 'Caut în ghiduri', { useFiles: false });
+		const result = await guidesService.ask({
+			question: prompt.slice(0, 2000),
+			history: history
+				.filter((message) => message.content.trim())
+				.slice(-8)
+				.map((message) => ({ ...message, content: message.content.slice(0, 4000) })),
+		});
+		const sources = result?.grounded && Array.isArray(result.sources) ? result.sources : [];
+		finishAssistantMessage(String(result?.answer || '').trim() || 'Nu am putut obține un răspuns. Încearcă din nou.', { sources });
+	};
 
-			setMessages(prev => {
-				const next = [...prev];
-				next[next.length - 1] = {
-					...next[next.length - 1],
-					content: `✅ Exportul Excel a fost generat și descărcat.\n\n${exportData.title || 'Export Volt'}\n${exportData.row_count ?? 0} rânduri`,
-				};
-				return next;
-			});
-			showToast('Export Excel descărcat.', 'success');
+	const submit = async () => {
+		const text = input.trim();
+		if (!action) return;
+		if (!isVoltEnabled()) {
+			notifyVoltComingSoon(showToast);
+			return;
+		}
+		// După ce Volt creează ceva, următorul mesaj îl modifică pe acela; acțiunea se vede și se poate schimba.
+		const continueWith = (kind, made) => {
+			if (made) setTool(`edit_${kind}:chat`);
+		};
+		try {
+			if (action.id === 'ask') await runAnswer(text);
+			else if (action.id === 'report') await runReport(text);
+			else if (action.id === 'guides') await runGuides(text);
+			else if (action.id === 'course') {
+				const prompt = text ? `Creează un curs: ${text}` : 'Creează un curs din documentele atașate';
+				continueWith('course', await runCourse(prompt, { brief: buildCourseBrief(text || attachedDocuments[0]?.name || '', courseSettings) }));
+			} else if (action.id === 'test') continueWith('test', await runTest(`Creează un test nou: ${text}`));
+			else if (action.id === 'map') continueWith('map', await runMap(`Creează o mapă de cursuri: ${text}`));
+			else if (action.kind === 'test') await runTest(text, action.target);
+			else if (action.kind === 'map') await runMap(text, action.target);
+			else if (action.kind === 'course') await runCourse(text, { editId: action.target.id });
 		} catch (error) {
-			console.error('Error generating direct export:', error);
-			const message = error?.response?.data?.error || error?.message || 'Nu s-a putut genera exportul.';
-			setMessages(prev => {
-				const next = [...prev];
-				next[next.length - 1] = {
-					...next[next.length - 1],
-					content: `Nu am putut genera exportul Excel: ${message}`,
-				};
-				return next;
-			});
-			showToast(message, 'error');
+			console.error('Volt error:', error);
+			finishAssistantMessage(readableError(error));
 		} finally {
-			setIsDirectExporting(false);
 			setIsGenerating(false);
 		}
 	};
 
-	const handleQuickAction = async (actionPrompt) => {
-		await submitPrompt(actionPrompt);
-	};
-
-	const hasLessonOperations = (plan) => {
-		const operations = Array.isArray(plan?.operations) ? plan.operations : [];
-		return operations.some((op) => {
-			if (!op || typeof op !== 'object') return false;
-			const opType = String(op.op || '').trim();
-			return (
-				opType === 'create_lesson' ||
-				opType === 'createLesson' ||
-				opType === 'update_lesson' ||
-				opType === 'updateLesson' ||
-				(Array.isArray(op.lessons) && op.lessons.length > 0)
-			);
-		});
-	};
-
-	const canSend = mode === 'create'
-		? Boolean(
-			input.trim() ||
-			String(guidedBrief.topic || '').trim() ||
-			String(guidedBrief.courseTitle || '').trim() ||
-			String(guidedBrief.description || '').trim()
-		)
-		: Boolean(input.trim());
-
-	const liveStatusTitle = isDirectExporting ? 'Volt pregătește exportul Excel' : 'Volt pregătește ciorna';
-	const liveStatusSubtitle = isDirectExporting
-		? 'Analizez cererea, extrag datele și pregătesc fișierul.'
-		: 'Verific detaliile, cer clarificări doar dacă lipsesc informații și apoi finalizez.';
-
-
-	if (!isVoltEnabled()) {
-		return (
-			<div className={`ai-chat-container ${mode === 'create' ? 'ai-chat-container-create' : ''}${embed ? ' ai-chat-container-embed' : ''}`}>
-				<div className="ai-chat-header">
-					<div className="ai-chat-header-title-wrap">
-						<h2 id={titleId}>{title}</h2>
-					</div>
-					{onClose && (
-						<button type="button" className="ai-chat-close va-close-btn" onClick={onClose} aria-label="Închide">
-							<X size={18} weight="bold" aria-hidden="true" />
-						</button>
-					)}
-				</div>
-				<div className="ai-chat-volt-unavailable">
-					<p>{VOLT_COMING_SOON_MESSAGE}</p>
-				</div>
-			</div>
-		);
-	}
+	const text = input.trim();
+	const hasRequest = action?.id === 'course'
+		? Boolean(text) || attachedDocuments.length > 0
+		: text.length >= (action?.id === 'ask' || action?.id === 'guides' ? 1 : 3);
+	const canSend = Boolean(action) && hasRequest && !isGenerating && !attachmentUploading;
 
 	return (
-		<div className={`ai-chat-container ${mode === 'create' ? 'ai-chat-container-create' : ''}${embed ? ' ai-chat-container-embed' : ''}`}>
-			{!embed && (
-			<div className="ai-chat-header">
-				<div className="ai-chat-header-title-wrap">
-					<h2 id={titleId}>{title}</h2>
-					{mode === 'create' && (
-						<p className="ai-chat-header-subtitle">
-							Rezultatul este o ciornă: structură și propuneri de lecții de verificat înainte de publicare.
-						</p>
-					)}
-				</div>
-				{onClose && (
-					<button type="button" className="ai-chat-close va-close-btn" onClick={onClose} aria-label="Închide">
-						<X size={18} weight="bold" aria-hidden="true" />
+		<div className={`volt-chat ${isHome ? 'is-home' : 'is-thread'}`}>
+			<header className="volt-chat-bar">
+				<strong>Volt</strong>
+				{!isHome && (
+					<button
+						type="button"
+						className="volt-new-chat"
+						onClick={startNewConversation}
+						disabled={isGenerating || isApplying}
+					>
+						<NotePencil size={18} aria-hidden="true" />
+						Conversație nouă
 					</button>
 				)}
-			</div>
-			)}
-			{mode === 'create' && !embed && (
-				<div className="ai-chat-guided-brief">
-					<input
-						type="text"
-						className="ai-chat-guided-brief-input ai-chat-guided-brief-topic"
-						placeholder="Tema cursului (ex: React Native avansat)"
-						value={guidedBrief.topic}
-						onChange={(e) => updateGuidedBriefField('topic', e.target.value)}
-						disabled={isGenerating}
-					/>
-					<div className="ai-chat-guided-brief-pair">
-						<input
-							type="text"
-							className="ai-chat-guided-brief-input"
-							placeholder="Titlu curs (opțional)"
-							value={guidedBrief.courseTitle}
-							onChange={(e) => updateGuidedBriefField('courseTitle', e.target.value)}
-							disabled={isGenerating}
-						/>
-						<input
-							type="text"
-							className="ai-chat-guided-brief-input"
-							placeholder="Public țintă (ex: începători cu JS)"
-							value={guidedBrief.targetAudience}
-							onChange={(e) => updateGuidedBriefField('targetAudience', e.target.value)}
-							disabled={isGenerating}
-						/>
+			</header>
+
+			{isHome ? (
+				<div className="volt-greeting">
+					<h2>
+						<img src={voltaLogo} alt="" />
+						Cu ce te ajut?
+					</h2>
+					{pageContext.page !== 'other' && <p>{describeVoltPageContext(pageContext)}</p>}
+				</div>
+			) : (
+				<div
+					className="volt-thread"
+					ref={threadRef}
+					role="log"
+					aria-label="Conversația cu Volt"
+					aria-busy={isGenerating}
+					tabIndex={0}
+					onScroll={(event) => {
+						const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+						followRef.current = scrollHeight - scrollTop - clientHeight < 60;
+					}}
+				>
+					<div className="volt-thread-inner">
+						{messages.map((message, index) => (
+							<React.Fragment key={index}>
+								<VoltMessage message={message} streaming={isGenerating && index === messages.length - 1} />
+								{message.card && (
+									<VoltCard
+										card={message.card}
+										busy={applyingIndex === index}
+										onApply={() => applyCard(index)}
+										onDismiss={() => patchCard(index, { state: 'dismissed' })}
+										onDownload={() => downloadReport(message.card).catch(() => showToast('Nu am putut descărca fișierul.', 'error'))}
+									/>
+								)}
+							</React.Fragment>
+						))}
 					</div>
-					<div className="ai-chat-guided-brief-controls">
-						<div className="ai-chat-guided-brief-row">
-							<label>Nivel</label>
-							<select
-								value={guidedBrief.level}
-								onChange={(e) => updateGuidedBriefField('level', e.target.value)}
-								disabled={isGenerating}
-							>
-								<option value="incepator">Începător</option>
-								<option value="mediu">Mediu</option>
-								<option value="avansat">Avansat</option>
-							</select>
-						</div>
-						<div className="ai-chat-guided-brief-row">
-							<label>Stil</label>
-							<select
-								value={guidedBrief.style}
-								onChange={(e) => updateGuidedBriefField('style', e.target.value)}
-								disabled={isGenerating}
-							>
-								<option value="practic">Practic</option>
-								<option value="teoretic">Teoretic</option>
-								<option value="mixt">Mixt</option>
-							</select>
-						</div>
-						<div className="ai-chat-guided-brief-row">
-							<label>Lecții</label>
-							<select
-								value={guidedBrief.lessonSize}
-								onChange={(e) => updateGuidedBriefField('lessonSize', e.target.value)}
-								disabled={isGenerating}
-							>
-								<option value="scurt">Scurte</option>
-								<option value="mediu">Medii</option>
-								<option value="detaliat">Detaliate</option>
-							</select>
-						</div>
-						<div className="ai-chat-guided-brief-row">
-							<label>Module</label>
-							<input
-								type="number"
-								min={2}
-								max={12}
-								value={guidedBrief.modulesCount}
-								onChange={(e) => updateGuidedBriefField('modulesCount', e.target.value)}
-								disabled={isGenerating}
-							/>
-						</div>
-						<div className="ai-chat-guided-brief-row">
-							<label>Lecții / modul</label>
-							<input
-								type="number"
-								min={2}
-								max={8}
-								value={guidedBrief.lessonsPerModule}
-								onChange={(e) => updateGuidedBriefField('lessonsPerModule', e.target.value)}
-								disabled={isGenerating}
-							/>
-						</div>
-					</div>
-					<textarea
-						className="ai-chat-guided-brief-textarea"
-						placeholder="Descriere curs (opțional). Dacă lași gol, Volt o generează."
-						value={guidedBrief.description}
-						onChange={(e) => updateGuidedBriefField('description', e.target.value)}
-						disabled={isGenerating}
-						rows={2}
-					/>
 				</div>
 			)}
 
-			<div className="ai-chat-messages" ref={chatContainerRef}>
-				{messages.map((message, index) => (
-					<div
-						key={index}
-						className={`ai-chat-message ${message.role === 'user' ? 'ai-chat-message-user' : 'ai-chat-message-assistant'}`}
-					>
-						<div className="ai-chat-message-content">
-							{message.role === 'assistant' && typeof message.content === 'string' && message.content.includes('Te rog să aștepți.') ? (
-								<div className="ai-chat-build-status" role="status" aria-live="polite">
-									{(() => {
-										const [titleLine, ...subtitleLines] = message.content.split('\n').filter(Boolean);
-										const subtitle = subtitleLines.join(' ') || 'Te rog să aștepți.';
-										return (
-											<>
-									<p className="ai-chat-build-status-title">
-													{titleLine || '⚙️ Construiesc...'}
-									</p>
-												<p className="ai-chat-build-status-subtitle">{subtitle}</p>
-											</>
-										);
-									})()}
-									<div className="ai-chat-build-progress" aria-hidden="true">
-										<span className="ai-chat-build-progress-bar" />
-									</div>
-								</div>
-							) : (
-								message.content
-							)}
-						</div>
-					</div>
-				))}
-				{isGenerating && (
-					<div className="ai-chat-message ai-chat-message-assistant">
-						<div className="ai-chat-message-content">
-							<div className="ai-chat-build-status ai-chat-build-status-live" role="status" aria-live="polite">
-								<p className="ai-chat-build-status-title">
-									<span className="ai-chat-build-title-text">{liveStatusTitle}</span>
-									<span className="ai-chat-build-dots" aria-hidden="true">
-										<span />
-										<span />
-										<span />
-									</span>
-								</p>
-								<p className="ai-chat-build-status-subtitle">
-									{liveStatusSubtitle}
-								</p>
-								<div className="ai-chat-build-progress" aria-hidden="true">
-									<span className="ai-chat-build-progress-bar" />
-								</div>
-							</div>
-						</div>
-					</div>
-				)}
-				<div ref={messagesEndRef} />
+			<div className="volt-actions" ref={actionsRef} role="group" aria-label="Ce face Volt">
+				{actions.map((item) => {
+					const Icon = ICONS[item.id] || PencilSimple;
+					return (
+						<button
+							key={item.id}
+							type="button"
+							aria-pressed={item.id === tool}
+							// „primary” în clasă scapă de fundalul pus de tema deschisă tuturor butoanelor
+							className={item.id === tool ? 'is-primary' : undefined}
+							disabled={isGenerating}
+							onClick={() => chooseAction(item.id)}
+						>
+							<Icon size={18} aria-hidden="true" />
+							{item.label}
+						</button>
+					);
+				})}
 			</div>
 
-			{quickActions.length > 0 && (
-				<div className="ai-chat-quick-actions">
-					{quickActions.map((action) => (
-						<button
-							key={action.id || action.label}
-							type="button"
-							className="ai-chat-quick-action"
-							onClick={() => handleQuickAction(action.prompt)}
-							disabled={isGenerating}
-						>
-							{action.label}
-						</button>
-					))}
-				</div>
-			)}
+			<VoltComposer
+				value={input}
+				onChange={setInput}
+				onSubmit={submit}
+				canSend={canSend}
+				busy={isGenerating}
+				placeholder={action?.placeholder || 'Alege mai întâi o acțiune de mai sus'}
+				locked={!action}
+				showCourseSettings={action?.id === 'course'}
+				courseSettings={courseSettings}
+				onCourseSettingChange={(field, value) => setCourseSettings((prev) => ({ ...prev, [field]: value }))}
+				canAttach={action?.id !== 'guides' && action?.id !== 'report'}
+				documents={attachedDocuments}
+				uploading={attachmentUploading}
+				onFiles={readFiles}
+				onRemoveDocument={(name) => setAttachedDocuments((prev) => prev.filter((doc) => doc.name !== name))}
+				focusSignal={focusSignal + focusCount}
+			/>
 
-			{(mode === 'create' || mode === 'workspace') && pendingCreatedCourse && (
-				<div className="ai-chat-preview ai-chat-plan-preview">
-					<h3>Ciornă pregătită</h3>
-					<div className="ai-chat-preview-content">
-						<p>Rezultatul trebuie revizuit înainte de publicare. Poți ajusta modulele și lecțiile în builder.</p>
-						{summarizeCoursePlan(pendingCreatedCourse.plan).length > 0 ? (
-							<ul>
-								{summarizeCoursePlan(pendingCreatedCourse.plan).map((mod) => (
-									<li key={mod.title}>
-										<strong>{mod.title}</strong>
-										{mod.lessons.length ? ` — ${mod.lessons.join(', ')}` : ''}
-									</li>
-								))}
-							</ul>
-						) : null}
-					</div>
-					<div className="ai-chat-plan-actions">
-						<button
-							type="button"
-							className="ai-chat-btn lms-btn-primary ai-chat-btn-primary"
-							onClick={() => onCourseGenerated?.(pendingCreatedCourse)}
-						>
-							Deschide ciorna în builder
-						</button>
-					</div>
-				</div>
-			)}
-
-			{pendingDraft && (
-				<div className="ai-chat-preview ai-chat-plan-preview">
-					<h3>{pendingDraft.action === 'update' ? 'Confirmă actualizarea' : 'Confirmă crearea'}</h3>
-					<div className="ai-chat-preview-content">
-						{pendingDraft.kind === 'test' ? (
-							<>
-								<p><strong>Test:</strong> {pendingDraft.title}</p>
-								<p>{pendingDraft.questions.length} întrebări vor fi salvate ca ciornă.</p>
-								<ul>
-									{pendingDraft.questions.slice(0, 8).map((question, index) => (
-										<li key={`${question.content}-${index}`}>{question.content}</li>
-									))}
-								</ul>
-							</>
-						) : (
-							<>
-								<p><strong>Mapă:</strong> {pendingDraft.name}</p>
-								{pendingDraft.description ? <p>{pendingDraft.description}</p> : null}
-								{pendingDraft.course_ids?.length ? (
-									<p>{pendingDraft.course_ids.length} cursuri vor fi atașate.</p>
-								) : null}
-							</>
-						)}
-					</div>
-					<div className="ai-chat-plan-actions">
-						<button
-							type="button"
-							className="ai-chat-btn lms-btn-primary ai-chat-btn-primary"
-							onClick={applyPendingDraft}
-							disabled={isApplying}
-						>
-							{isApplying ? 'Se aplică…' : 'Aplică'}
-						</button>
-						<button
-							type="button"
-							className="ai-chat-btn ai-chat-btn-secondary"
-							onClick={() => setPendingDraft(null)}
-							disabled={isApplying}
-						>
-							Renunță
-						</button>
-					</div>
-				</div>
-			)}
-
-			{(mode === 'assist' || mode === 'workspace') && showPlanPreview && generatedPlan && (
-				<div className="ai-chat-preview ai-chat-plan-preview">
-					<h3>Confirmă modificările în curs</h3>
-					<div className="ai-chat-preview-content">
-						{generatedPlan.summary && <p><strong>Sumar:</strong> {generatedPlan.summary}</p>}
-						{generatedPlan.clarification_question && (
-							<p><strong>Întrebare:</strong> {generatedPlan.clarification_question}</p>
-						)}
-						<p>
-							<strong>{summarizeVoltPlanOperations(generatedPlan).total} operații</strong>
-							{` · ${summarizeVoltPlanOperations(generatedPlan).counts.create} noi · ${summarizeVoltPlanOperations(generatedPlan).counts.update} actualizări · ${summarizeVoltPlanOperations(generatedPlan).counts.delete} ștergeri`}
-						</p>
-						{summarizeVoltPlanOperations(generatedPlan).counts.delete > 0 && (
-							<p className="ai-chat-plan-warning"><strong>Atenție:</strong> unele elemente vor fi șterse.</p>
-						)}
-						<ul>
-							{summarizeVoltPlanOperations(generatedPlan).lines.slice(0, 10).map((line, index) => (
-								<li key={`${line}-${index}`}>{line}</li>
-							))}
-						</ul>
-						{Array.isArray(generatedPlan.operations) && generatedPlan.operations.some((op) => {
-							if (!op || typeof op !== 'object') return false;
-							const opType = String(op.op || '').trim();
-							return opType === 'create_module' || opType === 'createModule' || opType === 'update_module' || opType === 'updateModule';
-						}) && !hasLessonOperations(generatedPlan) && (
-							<p className="ai-chat-plan-warning"><strong>Atenție:</strong> modificările nu conțin lecții. Poate fi incomplet.</p>
-						)}
-					</div>
-					<div className="ai-chat-plan-actions">
-						<button
-							type="button"
-							className="ai-chat-btn lms-btn-primary ai-chat-btn-primary"
-							onClick={async () => {
-								const applyHandler = onApplyPlan || (currentCourseId
-									? (nextPlan) => applyVoltCoursePlan(currentCourseId, nextPlan)
-									: null);
-								if (!applyHandler) return;
-								setIsApplying(true);
-								try {
-									const result = await applyHandler(generatedPlan);
-									setGeneratedPlan(null);
-									showToast(`Volt a aplicat ${result?.appliedSteps ?? 'modificările'}.`, 'success');
-								} catch (error) {
-									showToast(error?.message || 'Nu am putut aplica modificările.', 'error');
-								} finally {
-									setIsApplying(false);
-								}
-							}}
-							disabled={isApplying || !Array.isArray(generatedPlan.operations) || generatedPlan.operations.length === 0}
-						>
-							{isApplying ? 'Se aplică…' : 'Aplică modificările'}
-						</button>
-						<button
-							type="button"
-							className="ai-chat-btn ai-chat-btn-secondary"
-							onClick={() => setGeneratedPlan(null)}
-							disabled={isApplying}
-						>
-							Renunță
-						</button>
-					</div>
-				</div>
-			)}
-
-			<form className="ai-chat-input-form" onSubmit={handleSend}>
-				<input
-					ref={attachmentInputRef}
-					type="file"
-					className="ai-chat-file-input"
-					accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-					multiple
-					onChange={handleAttachmentChange}
-				/>
-				<button
-					type="button"
-					className="ai-chat-btn ai-chat-btn-attach"
-					onClick={handleAttachmentClick}
-					disabled={isGenerating || attachmentUploading}
-					title="Adaugă PDF sau Word"
-				>
-					{attachmentUploading ? '…' : '📎'}
-				</button>
-				<input
-					type="text"
-					className="ai-chat-input"
-					value={input}
-					onChange={(e) => setInput(e.target.value)}
-					placeholder={mode === 'workspace'
-						? 'Creează un curs, o mapă, un test sau întreabă despre platformă…'
-						: mode === 'create' ? 'Ex: vreau un curs de React pentru începători, orientat pe practică' : 'Scrie cererea ta...'}
-					disabled={isGenerating}
-				/>
-				<button
-					type="button"
-					className="ai-chat-btn ai-chat-btn-export"
-					onClick={handleDirectExport}
-					disabled={!input.trim() || isGenerating}
-					title="Exportă direct în Excel"
-				>
-					Excel
-				</button>
-				<button
-					type="submit"
-					className="ai-chat-btn ai-chat-btn-send"
-					disabled={!canSend || isGenerating}
-				>
-					{isGenerating ? '⏳' : '➤'}
-				</button>
-			</form>
-			{attachedDocuments.length > 0 && (
-				<div className="ai-chat-attachments">
-					{attachedDocuments.map((doc) => (
-						<div key={`${doc.name}-${doc.size}`} className="ai-chat-attachment-chip">
-							<span className="ai-chat-attachment-chip-name">{doc.name}</span>
-							<button
-								type="button"
-								className="ai-chat-attachment-chip-remove"
-								onClick={() => handleAttachmentRemove(doc.name)}
-								disabled={isGenerating}
-								aria-label={`Elimină ${doc.name}`}
-							>
-								×
-							</button>
-						</div>
-					))}
-				</div>
+			{!isHome && (
+				<footer className="volt-footnote">Volt poate greși. Verifică informațiile importante.</footer>
 			)}
 		</div>
 	);

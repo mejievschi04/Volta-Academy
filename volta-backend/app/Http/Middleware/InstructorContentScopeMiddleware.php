@@ -9,12 +9,13 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Instructor: doar creare/editare conținut LMS (cursuri, builder, module, lecții,
  * examene, teste, întrebări, bănci, media, conținut Volt).
- * Fără utilizatori, echipe, setări, statistici, mape cursuri, export etc. Evenimentele: acces cu domeniu instructor în controller.
+ * Fără utilizatori, stagiari, echipe, setări, statistici, mape cursuri, export etc. Evenimentele: acces cu domeniu instructor în controller.
  */
 class InstructorContentScopeMiddleware
 {
     private const BLOCKED_PREFIXES = [
         'api/admin/users',
+        'api/admin/internships',
         'api/admin/teams',
         'api/admin/settings',
         'api/admin/activity-logs',

@@ -8,9 +8,13 @@
 return [
     // Comutatorul general pentru Volt (AI). Oprit implicit: fără AI_ENABLED=true nu pornește nicio
     // funcție AI, chiar dacă există chei de API — rutele AI răspund 404, iar interfața le ascunde.
+    /*
+     * OpenAI, modelul gpt-6-luna pentru întrebări și pentru cursuri.
+     * Raționamentul stă pe none, altfel tokenii de gândire se plătesc ca ieșire.
+     */
     'enabled' => filter_var(env('AI_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
 
-    'provider' => env('AI_PROVIDER', 'groq'),
+    'provider' => env('AI_PROVIDER', 'openai'),
 
     'verify_ssl' => filter_var(env('AI_VERIFY_SSL', true), FILTER_VALIDATE_BOOLEAN),
 
@@ -32,9 +36,9 @@ return [
     'openai' => [
         'api_key' => env('OPENAI_API_KEY', ''),
         'api_url' => rtrim((string) env('OPENAI_API_URL', 'https://api.openai.com/v1'), '/'),
-        'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
-        'creator_model' => env('OPENAI_CREATOR_MODEL'),
-        'creator_quality_model' => env('OPENAI_CREATOR_QUALITY_MODEL'),
+        'model' => env('OPENAI_MODEL', 'gpt-6-luna'),
+        'creator_model' => env('OPENAI_CREATOR_MODEL', 'gpt-6-luna'),
+        'creator_quality_model' => env('OPENAI_CREATOR_QUALITY_MODEL', 'gpt-6-luna'),
         'fallback_models' => env('OPENAI_FALLBACK_MODELS', ''),
     ],
     // Timeout-uri în secunde. guided_creation = 0: fără limită separată pentru crearea ghidată.

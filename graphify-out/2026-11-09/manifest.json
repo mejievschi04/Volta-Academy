@@ -2208,9 +2208,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/App.jsx": {
-    "mtime": 1794210255.4806423,
-    "seen": 1794214170.4643478,
-    "ast_hash": "853c485b5020348bfa51f05017ff609b",
+    "mtime": 1794214340.1258793,
+    "seen": 1794214859.961032,
+    "ast_hash": "3f3c2e01c397bf5e5d89438c7620b69f",
     "semantic_hash": ""
   },
   "volta-frontend/src/api.js": {
@@ -2724,9 +2724,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/components/student/TestAttemptFooter.jsx": {
-    "mtime": 1793272892.8440688,
-    "seen": 1793273115.0916321,
-    "ast_hash": "efcb383f4939949e5895da76a1bc15e3",
+    "mtime": 1794214308.7580712,
+    "seen": 1794214859.961086,
+    "ast_hash": "0ba637c7c3655c4eb9bdf969a1403a7a",
     "semantic_hash": ""
   },
   "volta-frontend/src/components/ui/CourseMapFolderTile.jsx": {
@@ -2868,9 +2868,9 @@
     "semantic_hash": "d88f22c4426e6dc9cb3e9114ab529664"
   },
   "volta-frontend/src/pages/AchievementsPage.jsx": {
-    "mtime": 1793707908.5215437,
-    "seen": 1793708115.823953,
-    "ast_hash": "4e3c3325f2bc48e496f9f06402e6538d",
+    "mtime": 1794214308.659624,
+    "seen": 1794214859.9611032,
+    "ast_hash": "2ca06b9c32ae7c116abdbd7cc5aa7900",
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/CompletedCoursesPage.jsx": {
@@ -2886,27 +2886,27 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/CoursesPage.jsx": {
-    "mtime": 1794212617.4978707,
-    "seen": 1794214170.464413,
-    "ast_hash": "718dace93db5203f6b3d8234365be9ac",
+    "mtime": 1794214309.05054,
+    "seen": 1794214859.9611049,
+    "ast_hash": "409db0c81f9c01a6f59a734431abe0b0",
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/EventsPage.jsx": {
-    "mtime": 1793860926.6102169,
-    "seen": 1793861097.964843,
-    "ast_hash": "09469b025cd7be2581fa5f39747dbf7e",
+    "mtime": 1794214309.1516685,
+    "seen": 1794214859.9611049,
+    "ast_hash": "735e673265dec9217aa4b52420df110d",
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/ExamPage.jsx": {
-    "mtime": 1794212617.2981343,
-    "seen": 1794214170.464414,
-    "ast_hash": "07839116e818b1fa128057c9f48fc3f3",
+    "mtime": 1794214308.9260182,
+    "seen": 1794214859.9611058,
+    "ast_hash": "ec800a31897bd0a46bd003439f7c8df9",
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/ExamResultsPage.jsx": {
-    "mtime": 1793804063.092852,
-    "seen": 1793859343.846081,
-    "ast_hash": "4dffa1da19a30a0536e712fba80f083b",
+    "mtime": 1794214309.3118796,
+    "seen": 1794214859.9611058,
+    "ast_hash": "417a700dfb27bd41e95d2805bc45a410",
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/GuidesPage.jsx": {
@@ -2928,9 +2928,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/LessonsPage.jsx": {
-    "mtime": 1794212662.7004106,
-    "seen": 1794214170.464416,
-    "ast_hash": "90d76d0dbde8d7b48e58e43e6d142c6a",
+    "mtime": 1794214309.0634968,
+    "seen": 1794214859.961108,
+    "ast_hash": "2cc37c6899cabf9f9c5e58034ec98c28",
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/LibraryComposePage.jsx": {
@@ -2964,9 +2964,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/MonthlyTestsPage.jsx": {
-    "mtime": 1793711238.9259846,
-    "seen": 1793712741.5384672,
-    "ast_hash": "62479030d95767c790f2b238114c22b6",
+    "mtime": 1794214340.0970395,
+    "seen": 1794214859.961112,
+    "ast_hash": "037ec0f6e99df842264c83772e9af633",
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/ProfilePage.jsx": {
@@ -3774,9 +3774,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/e2e/student.spec.js": {
-    "mtime": 1793710340.469931,
-    "seen": 1793710541.6806421,
-    "ast_hash": "158fdac700d9891e346e572c4c8f1bb8",
+    "mtime": 1794214308.8235867,
+    "seen": 1794214859.961028,
+    "ast_hash": "34f80f3219548105ec5520a66f97e9cf",
     "semantic_hash": ""
   },
   "volta-frontend/playwright.config.js": {
@@ -4437,6 +4437,12 @@
     "mtime": 1794212616.9190276,
     "seen": 1794214170.464459,
     "ast_hash": "b9bef0e0edf9f3438720e32a49d063e7",
+    "semantic_hash": ""
+  },
+  "volta-frontend/src/components/student/TestsSectionTabs.jsx": {
+    "mtime": 1794214308.3648245,
+    "seen": 1794214859.961087,
+    "ast_hash": "24dbc456fea1c80a361a50922c5df006",
     "semantic_hash": ""
   }
 }

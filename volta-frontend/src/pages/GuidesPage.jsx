@@ -10,6 +10,7 @@ import Modal from '../components/common/Modal';
 import { logger } from '../utils/logger';
 import { toImageUrl } from '../utils/imageUrl';
 import { Compass, ImageSquare, LinkSimple, Plus, X } from '@phosphor-icons/react';
+import GuidesNotebook from '../components/guides/GuidesNotebook';
 import '../styles/library-page.css';
 import '../styles/guides-page.css';
 import CoverPhoto from '../components/ui/CoverPhoto';
@@ -217,6 +218,12 @@ const GuidesPage = () => {
 			</header>
 
 			{error && <div className="library-error" role="alert">{t(error)}</div>}
+
+			<GuidesNotebook
+				canManage={canManage}
+				userId={user?.id ?? null}
+				isAdmin={actualRole === 'admin'}
+			/>
 
 			<section aria-labelledby="guides-list-heading">
 				<h2 id="guides-list-heading" className="library-section-title">

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Controllers\Api\Admin\StatisticsAdminController;
 use Carbon\Carbon;
+use App\Services\AiChatClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -590,7 +591,7 @@ PROMPT;
 
         $response = Http::withHeaders($headers)->withOptions(['verify' => $verify])
             ->timeout(90)
-            ->post(rtrim($apiUrl, '/') . '/chat/completions', [
+            ->post(rtrim($apiUrl, '/') . '/chat/completions', AiChatClient::withoutReasoning([
                 'model' => $model,
                 'messages' => [
                     ['role' => 'system', 'content' => $systemPrompt],
@@ -599,7 +600,7 @@ PROMPT;
                 'temperature' => 0.2,
                 'max_tokens' => 1200,
                 'response_format' => ['type' => 'json_object'],
-            ]);
+            ]));
 
         if (!$response->successful()) {
             throw new \RuntimeException('Eroare AI la planificarea exportului: ' . $response->body());

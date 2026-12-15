@@ -48,6 +48,7 @@ import {
 	X,
 	SquaresFour,
 	Users,
+	Student,
 	UsersThree,
 	UserCircle,
 } from '@phosphor-icons/react';
@@ -104,6 +105,7 @@ const AdminCoursesPage = lazy(() => import('./pages/admin/AdminCoursesPage'));
 const AdminCourseDetailPage = lazy(() => import('./pages/admin/AdminCourseDetailPage'));
 const AdminEventsPage = lazy(() => import('./pages/admin/AdminEventsPage'));
 const AdminTeamsPage = lazy(() => import('./pages/admin/AdminTeamsPage'));
+const AdminInternshipsPage = lazy(() => import('./pages/admin/AdminInternshipsPage'));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
 const AdminActivityLogsPage = lazy(() => import('./pages/admin/AdminActivityLogsPage'));
 const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'));
@@ -668,6 +670,13 @@ function AuthenticatedLayout({ children, authContext }) {
 			)
 		},
 		{
+			path: '/admin/internships',
+			label: 'Stagiari',
+			icon: (
+				<Student size={18} weight="duotone" aria-hidden />
+			)
+		},
+		{
 			path: '/admin/team-members',
 			label: 'Echipe',
 			icon: (
@@ -714,6 +723,7 @@ function AuthenticatedLayout({ children, authContext }) {
 		'/admin/events',
 		'/admin/team-members',
 		'/admin/users',
+		'/admin/internships',
 		'/admin/activity-logs',
 		'/admin/statistics',
 		'/admin/settings',
@@ -1885,6 +1895,16 @@ function App() {
 											<AdminRoute>
 												<Suspense fallback={<PageLoader />}>
 													<AdminTeamsPage />
+												</Suspense>
+											</AdminRoute>
+										}
+									/>
+									<Route
+										path="/admin/internships"
+										element={
+											<AdminRoute>
+												<Suspense fallback={<PageLoader />}>
+													<AdminInternshipsPage />
 												</Suspense>
 											</AdminRoute>
 										}

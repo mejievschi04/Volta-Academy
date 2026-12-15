@@ -73,6 +73,18 @@ class E2eSeeder extends Seeder
             ]);
         }
 
+        // Cursanți fără stagiu, din care testele pornesc câte un stagiu (pagina Stagiari).
+        foreach (['desktop', 'mobile'] as $project) {
+            User::create([
+                'name' => "Stagiar nou {$project}",
+                'email' => "intern-{$project}@e2e.test",
+                'password' => $password,
+                'role' => 'student',
+                'status' => 'active',
+                'must_change_password' => false,
+            ]);
+        }
+
         // Fără evenimente de model: nu pornim reindexarea Volt și recalculările de progres.
         $course = Course::withoutEvents(fn () => Course::factory()->published()->create([
             'title' => 'Curs E2E',

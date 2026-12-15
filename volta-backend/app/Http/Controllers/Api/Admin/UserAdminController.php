@@ -65,6 +65,17 @@ class UserAdminController extends Controller
             }
         }
         
+        // Stagiar = cursant cu un stagiu în curs; angajat = cursant fără.
+        // Fără tabela de stagii (codul a ajuns înaintea migrării) lista merge ca înainte.
+        $hasInternships = \App\Support\SchemaCache::hasTable('internships');
+        $kind = $hasInternships ? (string) $request->input('kind', '') : '';
+        $openInternship = fn ($q) => $q->whereIn('status', \App\Models\Internship::OPEN);
+        if ($kind === 'interns') {
+            $query->whereHas('internships', $openInternship);
+        } elseif ($kind === 'employees') {
+            $query->where('role', 'student')->whereDoesntHave('internships', $openInternship);
+        }
+
         // Team members only filter (exclude students)
         if ($request->has('team_members_only') && $request->team_members_only) {
             $query->whereIn('role', ['admin', 'instructor', 'analyst']);
@@ -79,6 +90,9 @@ class UserAdminController extends Controller
         // Lista afișează doar echipele; cursurile complete per utilizator făceau răspunsul
         // uriaș (timeout la `all=1`). Statisticile de mai jos vin din course_user.
         $query->with(self::TEAMS_ADMIN_EAGER);
+        if ($hasInternships) {
+            $query->withExists(['internships as is_intern' => $openInternship]);
+        }
 
         // Sort
         $sortBy = in_array($request->get('sort_by'), ['name', 'email', 'role', 'status', 'team', 'created_at', 'updated_at'], true)

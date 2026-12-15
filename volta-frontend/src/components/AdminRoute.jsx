@@ -10,6 +10,7 @@ const INSTRUCTOR_BLOCKED_PREFIXES = [
 	'/admin/teams',
 	'/admin/team-members',
 	'/admin/users',
+	'/admin/internships',
 	'/admin/activity-logs',
 	'/admin/statistics',
 	'/admin/settings',

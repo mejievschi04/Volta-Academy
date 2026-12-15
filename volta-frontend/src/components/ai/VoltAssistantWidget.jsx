@@ -1,108 +1,67 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Lightning, X } from '@phosphor-icons/react';
+import { X } from '@phosphor-icons/react';
+import voltaLogo from '../../assets/Volta Logo 2@300x 1.png';
 import ErrorBoundary from '../common/ErrorBoundary';
-import { applyVoltCoursePlan } from '../../utils/voltCoursePlan';
-import { describeVoltPageContext, getVoltPageContext } from '../../utils/getVoltPageContext';
 import './VoltAssistantWidget.css';
 
 const AICourseChat = lazy(() => import('../admin/ai/AICourseChat'));
 
 const VoltAssistantWidget = () => {
 	const [open, setOpen] = useState(false);
-	const location = useLocation();
-	const navigate = useNavigate();
-	const pageContext = getVoltPageContext(location);
-	const courseId = pageContext.courseId;
-	const testId = pageContext.testId;
-	const mapId = pageContext.mapId;
+	// conversația rămâne montată după prima deschidere, ca să o regăsești când revii
+	const [chatAlive, setChatAlive] = useState(false);
+	const [focusSignal, setFocusSignal] = useState(0);
+	const launcherRef = useRef(null);
+
+	useEffect(() => {
+		if (!open) return undefined;
+		const dismiss = (event) => {
+			if (event.key !== 'Escape') return;
+			setOpen(false);
+			launcherRef.current?.focus();
+		};
+		const previousOverflow = document.body.style.overflow;
+		document.body.style.overflow = 'hidden';
+		document.addEventListener('keydown', dismiss);
+		return () => {
+			document.body.style.overflow = previousOverflow;
+			document.removeEventListener('keydown', dismiss);
+		};
+	}, [open]);
 
 	return createPortal(
-		<div className="volt-widget-root">
-			{open && (
-				<div
-					className="volt-widget-overlay"
-					role="presentation"
-					onClick={(e) => {
-						if (e.target === e.currentTarget) setOpen(false);
-					}}
-				>
-					<div className="volt-widget-panel" role="dialog" aria-modal="true" aria-label="Asistentul Volt">
-						<header className="volt-widget-header">
-							<div className="volt-widget-header-title">
-								<span className="volt-widget-header-icon" aria-hidden>
-									<Lightning size={18} weight="fill" />
-								</span>
-								<div>
-									<h2>Volt</h2>
-									<p>{describeVoltPageContext(pageContext)}</p>
-								</div>
-							</div>
-							<button
-								type="button"
-								className="volt-widget-icon-btn"
-								onClick={() => setOpen(false)}
-								title="Închide"
-								aria-label="Închide"
-							>
-								<X size={18} weight="bold" />
-							</button>
-						</header>
-						<div className="volt-widget-chat">
-							<ErrorBoundary fallback={() => (
-								<p className="volt-widget-loading">Volt nu a putut porni. Închide și deschide din nou.</p>
-							)}>
-								<Suspense fallback={<p className="volt-widget-loading">Se încarcă Volt…</p>}>
-									<AICourseChat
-								embed
-								mode="workspace"
-								title="Volt"
-								initialCourseId={courseId}
-								initialTestId={testId}
-								initialMapId={mapId}
-								autoApplyPlan={false}
-								onApplyPlan={courseId ? (plan) => applyVoltCoursePlan(courseId, plan) : null}
-								onClose={() => setOpen(false)}
-								onCourseGenerated={(course) => {
-									if (course?.id) {
-										setOpen(false);
-										navigate(`/admin/courses/${course.id}/builder`);
-									}
-								}}
-								onTestGenerated={(test) => {
-									if (test?.id) {
-										setOpen(false);
-										navigate(`/admin/tests/${test.id}/builder?section=questions`);
-									}
-								}}
-								onMapGenerated={(map) => {
-									setOpen(false);
-									const mapIdValue = map?.id ?? mapId;
-									if (mapIdValue) {
-										navigate(`/admin/maps/${mapIdValue}`);
-										return;
-									}
-									navigate('/admin/content?tab=courses&view=maps');
-								}}
-								/>
-								</Suspense>
-							</ErrorBoundary>
-						</div>
-					</div>
-				</div>
-			)}
-
+		<>
+			<div className={`volt-shell${open ? '' : ' is-hidden'}`} role="region" aria-label="Volt" aria-hidden={open ? undefined : true}>
+				{chatAlive && (
+					<ErrorBoundary fallback={() => (
+						<p className="volt-shell-note">Volt nu a putut porni. Închide și deschide din nou.</p>
+					)}>
+						<Suspense fallback={<p className="volt-shell-note">Se încarcă Volt…</p>}>
+							<AICourseChat focusSignal={focusSignal} />
+						</Suspense>
+					</ErrorBoundary>
+				)}
+				<button type="button" className="volt-shell-close" onClick={() => setOpen(false)} aria-label="Închide Volt" title="Închide">
+					<X size={20} aria-hidden="true" />
+				</button>
+			</div>
 			<button
 				type="button"
-				className={`volt-widget-launcher ${open ? 'is-open' : ''}`}
-				onClick={() => setOpen((prev) => !prev)}
-				aria-label={open ? 'Închide Volt' : 'Deschide Volt'}
+				ref={launcherRef}
+				className={`volt-widget-launcher${open ? ' is-hidden' : ''}`}
+				aria-expanded={open}
+				aria-label="Deschide Volt"
 				title="Volt"
+				onClick={() => {
+					setChatAlive(true);
+					setFocusSignal((value) => value + 1);
+					setOpen(true);
+				}}
 			>
-				{open ? <X size={24} weight="bold" /> : <Lightning size={24} weight="fill" />}
+				<img src={voltaLogo} alt="" />
 			</button>
-		</div>,
+		</>,
 		document.body
 	);
 };

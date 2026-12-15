@@ -1169,7 +1169,7 @@ private function callAI(string $prompt, int $maxTokens = 1200, float $temperatur
 
         return \Illuminate\Support\Facades\Http::withHeaders($headers)->withOptions([
             'verify' => $verify,
-        ])->timeout(120)->post("{$apiUrl}/chat/completions", [
+        ])->timeout(120)->post("{$apiUrl}/chat/completions", AiChatClient::withoutReasoning([
             'model' => $modelToUse,
             'messages' => [
                 [
@@ -1184,7 +1184,7 @@ private function callAI(string $prompt, int $maxTokens = 1200, float $temperatur
             'temperature' => $temperature,
             'max_tokens' => max(256, min(4000, $maxTokens)),
             'response_format' => ['type' => 'json_object'],
-        ]);
+        ]));
     };
 
     // Never block the request (and the single-threaded dev server) for long.

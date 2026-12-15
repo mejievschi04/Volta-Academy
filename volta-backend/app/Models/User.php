@@ -60,6 +60,11 @@ class User extends Authenticatable
         return $this->belongsToMany(Team::class);
     }
 
+    /** Stagiile cursantului, cel mai nou primul. Cât timp unul e deschis, cursantul e stagiar. */
+    public function internships() {
+        return $this->hasMany(Internship::class)->orderByDesc('id');
+    }
+
     /** Nume, prenume sau email. Nu filtrează după echipă. */
     public function scopeWhereDirectorySearch(Builder $query, ?string $search): Builder
     {

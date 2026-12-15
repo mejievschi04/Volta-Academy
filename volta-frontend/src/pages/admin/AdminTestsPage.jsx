@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from '@phosphor-icons/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useVoltContentRefresh } from '../../utils/voltContentRefresh';
 import { adminService } from '../../services/api';
 
 import { useToast } from '../../contexts/ToastContextShared.js';
@@ -93,6 +94,7 @@ export default function AdminTestsPage() {
   useEffect(() => {
     loadTests();
   }, [loadTests]);
+  useVoltContentRefresh(loadTests);
 
   const filteredTests = useMemo(() => {
     const needle = query.trim().toLowerCase();

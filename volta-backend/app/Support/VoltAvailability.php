@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Services\AiChatClient;
+
 class VoltAvailability
 {
     public static function isConfigured(): bool
@@ -10,9 +12,9 @@ class VoltAvailability
             return false;
         }
 
-        $provider = strtolower(trim((string) config('ai.provider', 'groq')));
-        if (! in_array($provider, ['groq', 'openai', 'huggingface'], true)) {
-            $provider = 'groq';
+        $provider = strtolower(trim(AiChatClient::provider()));
+        if (! in_array($provider, ['groq', 'openai'], true)) {
+            $provider = 'openai';
         }
 
         return trim((string) config("ai.{$provider}.api_key", '')) !== '';

@@ -1,0 +1,444 @@
+/* Stagiari: grila (ca matricea din Excel) și fereastra unui stagiu. Filtrele vin de la pagina Utilizatori. */
+
+.admin-internships-page {
+	--internship-danger-text: rgb(185, 28, 28);
+}
+
+[data-theme='dark'] .admin-internships-page,
+[data-theme='dark'] .internship-dialog {
+	--internship-danger-text: rgb(248, 113, 113);
+}
+
+/* Grila: ca matricea din Excel — rânduri dense, chenare pe celule, antet fix la derulare */
+.internship-grid-wrap {
+	max-height: calc(100vh - 220px);
+	min-height: 240px;
+	overflow: auto;
+	border: 1px solid var(--border-primary);
+	border-radius: 12px;
+	background: var(--bg-elevated);
+}
+
+.internship-grid {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 0.8125rem;
+	line-height: 1.35;
+}
+
+.internship-grid thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	padding: 8px;
+	border-bottom: 1px solid var(--border-secondary, var(--border-primary));
+	background: var(--bg-secondary);
+	color: var(--text-primary);
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1.25;
+	text-align: left;
+	vertical-align: bottom;
+}
+
+/* prima coloană (numele) rămâne vizibilă la derularea pe orizontală */
+.internship-grid thead th:first-child,
+.internship-grid tbody th {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: var(--bg-elevated);
+	box-shadow: 1px 0 0 var(--border-primary);
+}
+
+.internship-grid thead th:first-child {
+	z-index: 3;
+	background: var(--bg-secondary);
+}
+
+.internship-grid tbody th,
+.internship-grid tbody td {
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--border-primary);
+	color: var(--text-primary);
+	font-weight: 400;
+	text-align: left;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.internship-grid tbody td + td,
+.internship-grid tbody th + td,
+.internship-grid thead th + th {
+	border-left: 1px solid var(--border-primary);
+}
+
+.internship-grid tbody tr {
+	cursor: pointer;
+}
+
+.internship-grid tbody tr:hover > * {
+	background: var(--bg-secondary);
+}
+
+.internship-grid tbody tr:last-child > * {
+	border-bottom: 0;
+}
+
+/* sectorul („Scule, consumabile”) poate trece pe două rânduri, ca grila să încapă pe ecrane de laptop */
+.internship-grid .internship-wrap {
+	min-width: 84px;
+	white-space: normal;
+}
+
+.internship-grid .internship-num {
+	text-align: center;
+}
+
+.internship-grid .internship-email {
+	display: block;
+	max-width: 150px;
+	overflow: hidden;
+	color: var(--text-secondary);
+	font-size: inherit;
+	text-overflow: ellipsis;
+}
+
+.internship-grid a {
+	color: var(--text-primary);
+	text-decoration: none;
+}
+
+.internship-grid a:hover {
+	text-decoration: underline;
+}
+
+/* !important pe culori: light-theme-wcag.css dă tuturor butoanelor fundal și culoare cu o regulă foarte specifică */
+.admin-internships-page .internship-name {
+	display: block;
+	min-height: 0 !important;
+	padding: 0 !important;
+	border: 0;
+	background: none !important;
+	color: var(--text-primary) !important;
+	font: inherit;
+	font-weight: 600;
+	text-align: left;
+	cursor: pointer;
+}
+
+.admin-internships-page .internship-name:hover {
+	text-decoration: underline;
+}
+
+.internship-empty {
+	padding: 40px 16px !important;
+	color: var(--text-secondary);
+	text-align: center;
+	cursor: default;
+}
+
+.internship-flag,
+.internship-score {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 6px;
+	background: var(--bg-secondary);
+	color: var(--text-primary);
+	font-size: 0.75rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.internship-flag {
+	background: color-mix(in srgb, var(--color-warning) 22%, transparent);
+}
+
+.internship-score--passed {
+	background: color-mix(in srgb, var(--color-success) 22%, transparent);
+}
+
+.internship-score--failed {
+	background: color-mix(in srgb, var(--color-error) 16%, transparent);
+}
+
+.internship-score--pending {
+	background: color-mix(in srgb, var(--color-warning) 22%, transparent);
+}
+
+/* „3/5” cu o bară subțire dedesubt */
+.internship-progress {
+	display: inline-grid;
+	grid-template-columns: auto auto;
+	justify-content: center;
+	align-items: baseline;
+	column-gap: 1px;
+	min-width: 48px;
+}
+
+.internship-progress b {
+	font-weight: 600;
+}
+
+.internship-progress small {
+	color: var(--text-secondary);
+}
+
+.internship-progress progress {
+	grid-column: 1 / -1;
+	width: 100%;
+	height: 3px;
+	margin-top: 3px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--bg-secondary);
+	appearance: none;
+	overflow: hidden;
+}
+
+.internship-progress progress::-webkit-progress-bar {
+	background: var(--bg-secondary);
+}
+
+.internship-progress progress::-webkit-progress-value {
+	border-radius: 999px;
+	background: var(--color-success);
+}
+
+.internship-progress progress::-moz-progress-bar {
+	border-radius: 999px;
+	background: var(--color-success);
+}
+
+.internship-overdue {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--internship-danger-text);
+	font-weight: 600;
+}
+
+.internship-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+/* Pe telefon fiecare stagiar e un card: numele sus, restul ca perechi etichetă–valoare */
+@media (max-width: 768px) {
+	.internship-grid-wrap {
+		max-height: none;
+		overflow: visible;
+	}
+
+	.internship-grid,
+	.internship-grid tbody {
+		display: block;
+		width: 100%;
+		min-width: 0;
+	}
+
+	/* antetul rămâne pentru cititoarele de ecran */
+	.internship-grid thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+
+	.internship-grid tbody tr {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px 16px;
+		padding: 14px 16px;
+		border-bottom: 1px solid var(--border-primary);
+	}
+
+	.internship-grid tbody tr:last-child {
+		border-bottom: 0;
+	}
+
+	.internship-grid tbody th,
+	.internship-grid tbody td {
+		position: static;
+		display: block;
+		min-width: 0;
+		padding: 0;
+		border: 0 !important;
+		box-shadow: none;
+		background: none !important;
+		text-align: left !important;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.internship-grid tbody th,
+	.internship-grid tbody td.internship-empty {
+		grid-column: 1 / -1;
+		font-size: 0.9375rem;
+	}
+
+	.internship-grid tbody td[data-label]::before {
+		content: attr(data-label);
+		display: block;
+		margin-bottom: 2px;
+		color: var(--text-secondary);
+		font-size: 0.75rem;
+	}
+
+	/* celulele goale nu ocupă loc în card */
+	.internship-grid tbody td[data-label]:empty {
+		display: none;
+	}
+
+	.internship-progress {
+		justify-content: start;
+	}
+
+	.internship-grid .internship-email {
+		max-width: none;
+		white-space: normal;
+	}
+}
+
+/* Fereastra unui stagiu */
+.internship-dialog__fields {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.internship-dialog__facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	gap: 12px;
+	margin: 0 0 20px;
+	padding: 14px 16px;
+	border-radius: 12px;
+	background: var(--bg-secondary);
+}
+
+.internship-dialog__facts dt {
+	color: var(--text-secondary);
+	font-size: 0.75rem;
+}
+
+.internship-dialog__facts dd {
+	margin: 2px 0 0;
+	color: var(--text-primary);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.internship-dialog__student {
+	margin-bottom: 16px;
+}
+
+.internship-dialog__search {
+	position: relative;
+}
+
+.internship-dialog__search svg {
+	position: absolute;
+	top: 50%;
+	left: 12px;
+	color: var(--text-secondary);
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+html body .internship-dialog .internship-dialog__search input {
+	padding-left: 38px;
+}
+
+.internship-dialog__picked {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 12px;
+	padding: 10px 12px;
+	border: 1px solid var(--border-primary);
+	border-radius: 12px;
+}
+
+.internship-dialog__picked small,
+.internship-dialog__candidate small {
+	color: var(--text-secondary);
+}
+
+.internship-dialog__picked button {
+	margin-left: auto;
+}
+
+.internship-dialog__candidate {
+	display: grid;
+	min-width: 0;
+}
+
+.internship-dialog__candidate small {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.internship-dialog__suspend {
+	margin-top: 10px;
+}
+
+.internship-dialog__history {
+	margin-top: 24px;
+}
+
+.internship-dialog__history ol {
+	display: grid;
+	gap: 12px;
+	margin: 8px 0 0;
+	padding: 0 0 0 16px;
+	border-left: 2px solid var(--border-primary);
+	list-style: none;
+}
+
+.internship-dialog__history li {
+	display: grid;
+	gap: 2px;
+}
+
+.internship-dialog__history small {
+	color: var(--text-secondary);
+}
+
+.internship-dialog__history q {
+	color: var(--text-primary);
+	font-style: italic;
+}
+
+html body .internship-dialog .internship-dialog__delete {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-right: auto;
+	color: var(--internship-danger-text);
+}
+
+@media (max-width: 640px) {
+	.internship-dialog__picked button {
+		margin-left: 0;
+	}
+
+	html body .internship-dialog .va-dialog__footer {
+		flex-wrap: wrap;
+	}
+
+	html body .internship-dialog .internship-dialog__delete {
+		flex-basis: 100%;
+		justify-content: center;
+		order: 1;
+		margin-right: 0;
+	}
+}

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Question;
 use App\Models\QuestionBank;
 use App\Models\Test;
+use App\Services\AiChatClient;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -535,7 +536,7 @@ class QuestionAdminController extends Controller
 
         $response = Http::withHeaders($headers)->withOptions([
             'verify' => $verify,
-        ])->timeout(120)->post("{$apiUrl}/chat/completions", [
+        ])->timeout(120)->post("{$apiUrl}/chat/completions", AiChatClient::withoutReasoning([
             'model' => $model,
             'messages' => [
                 [
@@ -549,7 +550,7 @@ class QuestionAdminController extends Controller
             ],
             'temperature' => 0.4,
             'max_tokens' => 1600,
-        ]);
+        ]));
 
         if (!$response->successful()) {
             Log::error('AI API Error (QuestionAdminController)', [

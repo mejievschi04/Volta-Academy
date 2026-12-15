@@ -26,6 +26,8 @@ class SimpleXlsxWriter
     public const STYLE_STATUS = 9;
     public const STYLE_PERCENT_PASSED = 10;
     public const STYLE_STATUS_MISSING = 11;
+    public const STYLE_DATE = 12;
+    public const STYLE_DATE_OVERDUE = 13;
 
     /** @var array<int, array<int, array{0: mixed, 1: int}>> rând (0-based) => coloană (0-based) => [valoare, stil] */
     private array $cells = [];
@@ -40,6 +42,8 @@ class SimpleXlsxWriter
     private array $rowHeights = [];
 
     private ?string $freezeAt = null;
+
+    private ?string $autoFilter = null;
 
     public function __construct(private string $sheetName = 'Raport')
     {
@@ -82,6 +86,20 @@ class SimpleXlsxWriter
         $this->freezeAt = self::ref($row, $col);
 
         return $this;
+    }
+
+    /** Filtrul automat al Excelului (săgețile din antet) pe zona dată. */
+    public function autoFilter(int $row1, int $col1, int $row2, int $col2): self
+    {
+        $this->autoFilter = self::ref($row1, $col1).':'.self::ref($row2, $col2);
+
+        return $this;
+    }
+
+    /** Număr de serie Excel pentru o dată (Y-m-d), de pus cu STYLE_DATE. */
+    public static function dateSerial(string $date): int
+    {
+        return (int) ((strtotime($date.' 00:00:00 UTC') - strtotime('1899-12-30 00:00:00 UTC')) / 86400);
     }
 
     public function save(string $path): void
@@ -201,6 +219,10 @@ class SimpleXlsxWriter
         }
         $xml .= '</sheetData>';
 
+        if ($this->autoFilter) {
+            $xml .= '<autoFilter ref="'.$this->autoFilter.'"/>';
+        }
+
         if ($this->merges) {
             $xml .= '<mergeCells count="'.count($this->merges).'">';
             foreach ($this->merges as $range) {
@@ -235,7 +257,7 @@ class SimpleXlsxWriter
             .'</fills>'
             .'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'.$thin.'</border></borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="12">'
+            .'<cellXfs count="14">'
             // 0 implicit
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             // 1 titlu
@@ -260,6 +282,10 @@ class SimpleXlsxWriter
             .'<xf numFmtId="9" fontId="0" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             // 11 status de urmărit (Nu a accesat): roșiatic
             .'<xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+            // 12 dată (zz.ll.aaaa după setările Excelului)
+            .'<xf numFmtId="14" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 13 dată depășită: roșiatic
+            .'<xf numFmtId="14" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             .'</cellXfs>'
             .'</styleSheet>';
     }

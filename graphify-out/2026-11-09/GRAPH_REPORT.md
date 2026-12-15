@@ -1,26 +1,26 @@
 # Graph Report - Volta-Academy  (2026-11-09)
 
 ## Corpus Check
-- 723 files · ~387,549 words
+- 724 files · ~387,767 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 154 file(s) not represented in the graph (top: .css 106, (none) 24, .mdc 11)
+- Unclassified: 155 file(s) not represented in the graph (top: .css 107, (none) 24, .mdc 11)
 
 ## Summary
-- 5509 nodes · 13522 edges · 380 communities (135 shown, 245 thin omitted)
+- 5511 nodes · 13533 edges · 378 communities (129 shown, 249 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 366 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ed7c8670`
+- Built from commit: `08c9f009`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - App.jsx
-- Test
+- User
 - Illuminate\Database\Schema\Blueprint
-- react
 - @phosphor-icons/react
+- AdminCourseBuilderPage.jsx
 - CourseProgressService
 - ExamResultsPage.jsx
 - Illuminate\Http\Request
@@ -38,18 +38,18 @@
 - CourseProgressService.php
 - CourseMap
 - Exam
-- User
-- CourseMapHeaderStyleEditor.jsx
-- services/api.js
+- GeneralIntegrityTest.php
+- ContentBlock
+- CourseMapPage.jsx
 - CourseAdminController.php
 - DashboardAdminController
-- SchemaCache
+- VoltDataInsightService
 - Illuminate\Database\Eloquent\Model
 - ProcessIntegrityTest.php
 - MessageController.php
 - lessonImageAttrs.js
 - PublishedCourseView.php
-- useToast
+- services/api.js
 - GuideItem
 - RichTextEditor.jsx
 - VoltDataInsightService.php
@@ -64,12 +64,12 @@
 - ExamResultController.php
 - Setting
 - VoltPromptService
-- TestQuestionSelectionService
+- Illuminate\Support\Collection
 - ImageOptimizer
-- adminService
+- AdminExamsPage.jsx
 - LessonsPage.jsx
 - App\Http\Controllers\Controller
-- EventController.php
+- SchemaCache
 - DashboardAdminController.php
 - Ghid de migrare Volta Academy pe VPS
 - LmsBackupService
@@ -79,8 +79,8 @@
 - AICourseChat.jsx
 - instructiuni.md
 - src/api.js
-- QuestionBuilderEditor.jsx
-- App\Models\Test
+- CourseBuilderService.php
+- TestBuilderService
 - GenerateDataExportJob
 - Illuminate\Console\Command
 - MessageController
@@ -96,28 +96,26 @@
 - PHPUnit\Framework\TestCase
 - test-lms-audit.js
 - RegistrationInvitation
-- ExamContentPicker.jsx
+- react
 - 2025_11_12_141300_extend_exams_table_for_lms_pro.php
 - What You Must Do When Invoked
 - RecalculateCourseProgressJob
-- lessonCallout.js
+- LessonTipTapEditor.jsx
 - AdminTeamsPage.jsx
 - bootstrap/app.php
+- testQuestionBuilder.js
 - InlineTestEditorShell.jsx
-- TestStatisticsPanel.jsx
 - 2026_02_23_140000_add_payload_to_content_blocks.php
 - AiEmbedding
 - scripts
-- UserAssignedCoursesService
 - UserAdminController
 - CourseBuilderValidator
-- statisticsExcelExport.js
+- CourseBuilderService
 - ValidateCsrfToken
 - QuestionBank
-- LessonBlocksPreview.jsx
-- RestoreDraftOnlyCoursesCommand.php
+- PublishCourseModal.jsx
+- ExamBankQuestionSyncService.php
 - TestAttemptAnswerOrderService
-- CourseAssignmentTest
 - AIController
 - TestAttemptService.php
 - Team
@@ -126,21 +124,20 @@
 - CourseMapController.php
 - LearningVisibility
 - Universal Engineering Rules
-- react-router-dom
 - lessonVideo.js
 - Lesson
 - devDependencies
 - ExamBankQuestionSyncService
-- QuestionCatalogAdminController.php
+- App\Models\Exam
 - VoltAvailability
 - Illuminate\Support\Facades\Schema
 - 2026_04_10_000002_clean_archived_course_and_question_bank_statuses.php
 - ai.md
 - TestAnswerIdentityTest.php
-- RecompressImagesCommand.php
-- .getUserAccessStatus
+- RecompressImagesCommand
+- LessonAdminController.php
 - 2026_09_24_170000_add_attempt_number_to_exam_results.php
-- Module
+- CourseProgressController
 - Illuminate\Database\Eloquent\Builder
 - Standarde moderne pentru crearea de conținut în LMS
 - TestAnalyticsService
@@ -158,6 +155,7 @@
 - composer.json
 - require-dev
 - scripts
+- RecompressImagesCommandTest
 - AppServiceProvider.php
 - AdminCalendarDrawer.jsx
 - MIGRARE_VPS.md
@@ -166,17 +164,16 @@
 - Illuminate\Database\Migrations\Migration
 - 2025_11_12_141037_rename_exam_results_to_test_results.php
 - StudentNextLessonTest
-- pdfTextExtractor.js
 - ref_node_assert
-- pasteRichTextColor.js
+- NotificationController
 - 2026_03_23_140000_add_group_role_to_conversation_participants.php
 - User.php
 - AIKnowledgeService
-- PublishValidationLessonsTest
+- PublishValidationLessonsTest.php
 - InlineImageExtractor
 - 2025_11_12_140900_extend_users_table_for_team_management.php
 - extra
-- .buildImageMatchingQuestionData
+- .createCourseVersionSnapshot
 - Ce putem „împrumuta” de la AcademyOcean pentru Volta Academy
 - 2025_11_15_140926_add_must_change_password_to_users_table.php
 - 2025_11_12_141036_add_progression_rules_to_courses_table.php
@@ -224,6 +221,7 @@
 - 2026_06_17_123500_add_header_colors_to_course_maps_table.php
 - 2026_04_10_000001_clean_archived_tests_status.php
 - 2025_12_26_090429_add_max_score_and_status_to_test_results_table.php
+- {closure#3}
 - 2026_03_31_150000_add_card_color_to_courses_table.php
 - 2026_05_26_100100_add_views_count_to_courses_table.php
 - 2026_09_14_093500_add_assignment_source_to_course_user.php
@@ -239,7 +237,7 @@
 - 2025_11_12_141032_create_question_banks_table.php
 - 2026_11_04_130000_exact_passing_scores.php
 - 2026_06_18_150000_add_encrypted_token_to_registration_invitations.php
-- useLessonReachedEnd.js
+- AuthContext.jsx
 - 2025_11_17_091350_add_progress_fields_to_lesson_progress_table.php
 - LmsBackupService.php
 - Audit LMS – `test-lms-audit.js`
@@ -255,7 +253,6 @@
 - 2025_11_12_141157_create_rewards_table.php
 - graphify reference: query, path, explain
 - graphify
-- CourseMapBuckets
 - autoload-dev
 - deploy-vps.sh
 - 2025_11_14_200512_create_sessions_table.php
@@ -288,18 +285,15 @@
 - 2026_02_23_120000_add_indexes_to_users_table.php
 - 2025_11_15_085812_create_course_team_table.php
 - 2026_04_01_090200_create_question_bank_tag_table.php
-- CourseCatalog
 - 2026_02_05_000001_add_pending_status_to_users_table.php
 - 2026_04_23_120000_create_lesson_notes_table.php
 - CompactActivityDataCommand.php
-- QuestionCatalogAdminController
+- AuthApiTest
 - Illuminate\Support\Facades\Http
-- AdminDashboardPage.jsx
-- LessonPullRefresh.jsx
-- SafeJsonArray
-- ExamAttemptLimitService
+- RecompressImagesCommand.php
+- useLessonBarsHidden.js
+- DirectorySearch.php
 - AiChunk
-- LessonImageLayoutToolbar.jsx
 - Illuminate\Database\Eloquent\Factories\Factory
 
 ## God Nodes (most connected - your core abstractions)
@@ -309,7 +303,7 @@
 4. `Lesson` - 173 edges
 5. `SchemaCache` - 160 edges
 6. `TestCase` - 158 edges
-7. `react` - 157 edges
+7. `react` - 158 edges
 8. `Question` - 135 edges
 9. `useToast()` - 100 edges
 10. `Module` - 92 edges
@@ -321,43 +315,47 @@
   docs/EXAMS-TESTS-AUDIT.md → volta-frontend/src/pages/ExamPage.jsx
 - `ProcessAuditTest` --inherits--> `ProcessIntegrityTest`  [EXTRACTED]
   docs/audit-2026-09-10/ProcessAuditTest.php → volta-backend/tests/Feature/ProcessIntegrityTest.php
-- `GeneralAuditTest` --inherits--> `GeneralIntegrityTest`  [EXTRACTED]
-  docs/audit-2026-09-10/GeneralAuditTest.php → volta-backend/tests/Feature/GeneralIntegrityTest.php
 - `{closure#9}()` --calls--> `Test`  [INFERRED]
   volta-backend/tests/Feature/DashboardMetricsTest.php → volta-backend/app/Models/Test.php
+- `{closure#10}()` --calls--> `Exam`  [INFERRED]
+  volta-backend/tests/Feature/DashboardMetricsTest.php → volta-backend/app/Models/Exam.php
 
 ## Import Cycles
 - None detected.
 
-## Communities (380 total, 245 thin omitted)
+## Communities (378 total, 249 thin omitted)
 
 ### Community 0 - "App.jsx"
 Cohesion: 0.03
-Nodes (76): AdminActivityLogsPage, AdminAnalyticsPage, AdminCourseBuilderPage, AdminCourseDetailPage, AdminDashboardPage, AdminQuestionBankFolderDetailsPage, AdminQuestionBanksPage, AdminSettingsPage (+68 more)
+Nodes (89): react-router-dom, recharts, setApiErrorNotifier(), AdminAnalyticsPage, AdminCourseBuilderPage, AdminCourseDetailPage, AdminDashboardPage, AdminQuestionBankFolderDetailsPage (+81 more)
 
-### Community 1 - "Test"
-Cohesion: 0.04
-Nodes (16): ProcessAuditTest, CourseTest, Question, Test, TestResult, {closure#47}(), {closure#51}(), AdminTestPreviewTest (+8 more)
+### Community 1 - "User"
+Cohesion: 0.03
+Nodes (20): ProcessAuditTest, CourseTest, Question, Test, TestResult, User, {closure#47}(), AdminTestPreviewTest (+12 more)
 
 ### Community 2 - "Illuminate\Database\Schema\Blueprint"
 Cohesion: 0.03
 Nodes (55): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#1}(), {closure#2}(), {closure#3}() (+47 more)
 
-### Community 3 - "react"
+### Community 3 - "@phosphor-icons/react"
 Cohesion: 0.10
-Nodes (20): react, setApiErrorNotifier(), AdminViewSwitcher(), BuilderWizardFooter(), BuilderWizardShell(), WizardSaveStatus(), useUnsavedChangesPrompt(), formatSavedClock() (+12 more)
+Nodes (31): @phosphor-icons/react, QuestionBankBuilder, BuilderWizardFooter(), BuilderWizardShell(), WizardSaveStatus(), useUnsavedChangesPrompt(), formatSavedClock(), QuestionBankBuilder() (+23 more)
 
-### Community 4 - "@phosphor-icons/react"
-Cohesion: 0.13
-Nodes (23): @phosphor-icons/react, LibraryComposePage, useLeaveGuard(), OutlineItemMenu(), LessonCalloutPanel(), calloutAnchor(), LessonTipTapEditor(), ToolbarButton() (+15 more)
+### Community 4 - "AdminCourseBuilderPage.jsx"
+Cohesion: 0.21
+Nodes (15): useLeaveGuard(), OutlineItemMenu(), AutoSaveIndicator(), AdminCourseBuilderPage(), AdminCourseBuilderRoute(), computeLessonInsertIndex(), getDropTargetLessons(), InlineTestEditorShell (+7 more)
+
+### Community 5 - "CourseProgressService"
+Cohesion: 0.11
+Nodes (6): {closure#2}(), {closure#3}(), {closure#40}(), {closure#51}(), {closure#58}(), CourseProgressService
 
 ### Community 6 - "ExamResultsPage.jsx"
-Cohesion: 0.06
-Nodes (57): Audit examene/teste + checklist prioritar, Curs -> quiz la creare, Examene (tab `exams` in content admin), MVP prioritar, Stare actuala, Teste standalone (tab nou propus `tests`), V2 (ulterior), passingPercentFromCounts() (+49 more)
+Cohesion: 0.07
+Nodes (48): Audit examene/teste + checklist prioritar, Curs -> quiz la creare, Examene (tab `exams` in content admin), MVP prioritar, Stare actuala, Teste standalone (tab nou propus `tests`), V2 (ulterior), ChoiceQuestionOptions() (+40 more)
 
 ### Community 7 - "Illuminate\Http\Request"
-Cohesion: 0.08
-Nodes (9): CourseBuilderController, AuthController, {closure#1}(), NotificationController, TelemetryController, ActivityLog, MediaAsset, AuthActivityLogger (+1 more)
+Cohesion: 0.09
+Nodes (7): CourseBuilderController, AuthController, TelemetryController, ActivityLog, MediaAsset, AuthActivityLogger, StudentSessionLogger
 
 ### Community 8 - "DatabaseSeeder.php"
 Cohesion: 0.19
@@ -372,16 +370,16 @@ Cohesion: 0.08
 Nodes (3): {closure#10}(), {closure#2}(), StudentDashboardController
 
 ### Community 12 - "Course"
-Cohesion: 0.03
-Nodes (24): {closure#1}(), ReindexAiKnowledge, Course, {closure#1}(), {closure#13}(), {closure#15}(), {closure#16}(), {closure#17}() (+16 more)
+Cohesion: 0.05
+Nodes (14): {closure#1}(), ReindexAiKnowledge, Course, ProgressionEngine, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}() (+6 more)
 
 ### Community 13 - "Illuminate\Foundation\Testing\RefreshDatabase"
-Cohesion: 0.03
-Nodes (30): E2eSeeder, AdminAlertDismissTest, AdminSiteAnalysisFixesTest, ApiErrorExposureTest, ApiRoutesNoServerErrorTest, AuthActivityLogTest, CourseCertificateRemovalTest, CourseDuplicateTest (+22 more)
+Cohesion: 0.02
+Nodes (30): E2eSeeder, AdminAlertDismissTest, AdminSiteAnalysisFixesTest, AdminUsersListTest, ApiErrorExposureTest, ApiRoutesNoServerErrorTest, AuthActivityLogTest, CourseCertificateRemovalTest (+22 more)
 
 ### Community 16 - "AdminExamManualReviewPanel.jsx"
-Cohesion: 0.13
-Nodes (22): AdminTestsPendingReviewsPage, AdminExamManualReviewPanel(), answerText(), AUTO_TYPES, correctIndex(), formatCompletedAt(), getAns(), isManual() (+14 more)
+Cohesion: 0.16
+Nodes (20): AdminExamManualReviewPanel(), answerText(), AUTO_TYPES, correctIndex(), formatCompletedAt(), getAns(), isManual(), MANUAL_TYPES (+12 more)
 
 ### Community 17 - "ExamAdminController"
 Cohesion: 0.15
@@ -391,69 +389,69 @@ Nodes (3): ExamAdminController, ExamResult, {closure#3}()
 Cohesion: 0.05
 Nodes (34): concurrently, laravel-vite-plugin, @playwright/test, @tailwindcss/vite, @vitejs/plugin-react, devDependencies, axios, concurrently (+26 more)
 
+### Community 19 - "CourseProgressService.php"
+Cohesion: 0.03
+Nodes (3): {closure#46}(), {closure#6}(), StudentActivityLogger
+
 ### Community 20 - "CourseMap"
-Cohesion: 0.10
-Nodes (7): CourseMap, CourseMapProgressSpeedTest, CourseMapProgressTest, DefaultCourseMapTest, {closure#1}(), StandaloneCourseCatalogTest, SystemCourseMapTest
+Cohesion: 0.08
+Nodes (9): CourseMap, {closure#1}(), CourseMapProgressSpeedTest, {closure#1}(), CourseMapProgressTest, DefaultCourseMapTest, {closure#1}(), StandaloneCourseCatalogTest (+1 more)
 
 ### Community 21 - "Exam"
 Cohesion: 0.06
 Nodes (7): Exam, ExamCoverTest, ExamExtraAttemptTest, ExamQuestionFlowTest, {closure#1}(), {closure#2}(), PendingReviewCountTest
 
-### Community 22 - "User"
-Cohesion: 0.03
-Nodes (17): GeneralAuditTest, Notification, User, NotificationService, ProgressionEngine, AdminPerformanceTest, AdminUsersListTest, AuthApiTest (+9 more)
+### Community 23 - "ContentBlock"
+Cohesion: 0.09
+Nodes (11): {closure#1}(), {closure#2}(), ContentBlock, {closure#1}(), {closure#2}(), {closure#2}(), {closure#3}(), {closure#2}() (+3 more)
 
-### Community 23 - "CourseMapHeaderStyleEditor.jsx"
-Cohesion: 0.26
-Nodes (13): CourseMapHeaderStyleEditor(), resolveMapUpdateId(), LESSON_TEXT_COLORS, LessonTextColorButton(), normalizeHex(), byteToHex(), clampByte(), contrastRatio() (+5 more)
-
-### Community 24 - "services/api.js"
-Cohesion: 0.07
-Nodes (51): @dnd-kit/core, @dnd-kit/sortable, @dnd-kit/utilities, AdminCoursesPage, BuildCourseModal(), CourseShowcaseEditButton(), CourseShowcasePublishToggle(), CourseShowcaseQuickActions() (+43 more)
+### Community 24 - "CourseMapPage.jsx"
+Cohesion: 0.09
+Nodes (38): AdminCoursesPage, CoursesPage, BuildCourseModal(), CourseShowcaseEditButton(), CourseShowcasePublishToggle(), CourseShowcaseQuickActions(), ResumeLearningWidget(), resumeMetaLine() (+30 more)
 
 ### Community 25 - "CourseAdminController.php"
 Cohesion: 0.07
 Nodes (3): {closure#5}(), {closure#6}(), CourseAdminController
 
 ### Community 26 - "DashboardAdminController"
-Cohesion: 0.11
-Nodes (7): {closure#1}(), {closure#23}(), {closure#24}(), {closure#35}(), {closure#36}(), {closure#5}(), DashboardAdminController
+Cohesion: 0.16
+Nodes (3): {closure#1}(), {closure#5}(), DashboardAdminController
 
-### Community 27 - "SchemaCache"
-Cohesion: 0.07
-Nodes (14): {closure#2}(), {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#2}(), {closure#3}(), {closure#5}() (+6 more)
+### Community 27 - "VoltDataInsightService"
+Cohesion: 0.13
+Nodes (4): {closure#1}(), {closure#2}(), {closure#6}(), VoltDataInsightService
 
 ### Community 28 - "Illuminate\Database\Eloquent\Model"
-Cohesion: 0.07
-Nodes (13): ExtractsInlineImages, GeneratesCoverThumbnail, {closure#1}(), {closure#2}(), ContentBlock, {closure#1}(), {closure#2}(), {closure#2}() (+5 more)
+Cohesion: 0.10
+Nodes (6): SafeJsonArray, {closure#7}(), ExtractsInlineImages, GeneratesCoverThumbnail, ExamAnswer, {closure#6}()
 
 ### Community 30 - "MessageController.php"
-Cohesion: 0.06
-Nodes (4): {closure#10}(), {closure#22}(), {closure#39}(), {closure#4}()
+Cohesion: 0.05
+Nodes (8): {closure#10}(), {closure#16}(), {closure#21}(), {closure#22}(), {closure#29}(), {closure#32}(), {closure#39}(), {closure#4}()
 
 ### Community 31 - "lessonImageAttrs.js"
-Cohesion: 0.18
-Nodes (18): @tiptap/extension-image, @tiptap/react, inferAlignment(), isWrappedLessonImage(), LESSON_IMAGE_ALIGNMENTS, LESSON_IMAGE_MIN_WIDTH, LESSON_IMAGE_WRAP_MAX_RATIO, lessonImageHtmlAttributes() (+10 more)
+Cohesion: 0.16
+Nodes (20): @tiptap/react, inferAlignment(), isWrappedLessonImage(), LESSON_IMAGE_ALIGNMENTS, LESSON_IMAGE_MIN_WIDTH, LESSON_IMAGE_WRAP_MAX_RATIO, lessonImageHtmlAttributes(), lessonImageWidthForLayout() (+12 more)
 
 ### Community 32 - "PublishedCourseView.php"
 Cohesion: 0.09
 Nodes (7): {closure#12}(), {closure#15}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#9}(), PublishedCourseView
 
-### Community 33 - "useToast"
-Cohesion: 0.08
-Nodes (43): EventsPage, MessagesPage, CourseDistributionPanel(), CourseOverview(), iconProps, CourseSettingsEditModal(), hydrateDraftFromCourse(), AIGenerateQuestionsModal() (+35 more)
+### Community 33 - "services/api.js"
+Cohesion: 0.07
+Nodes (57): AchievementsPage, GuidesPage, LessonCreatorPage, LibraryComposePage, LibraryPage, CourseDistributionPanel(), CourseOverview(), iconProps (+49 more)
 
 ### Community 34 - "GuideItem"
 Cohesion: 0.28
 Nodes (3): {closure#1}(), GuideController, GuideItem
 
 ### Community 35 - "RichTextEditor.jsx"
-Cohesion: 0.10
-Nodes (32): pdf-lib, applyImageLayout(), applyRtePdfFigureLayout(), attachPdfLayoutPointerDrag(), BASIC_FONT_OPTIONS, CalloutInlinePanel(), ColorPickerModal(), findEditableImage() (+24 more)
+Cohesion: 0.05
+Nodes (62): pdf-lib, pdfjs-dist, getDefaultAnswersByType(), keepOnlyOneCorrectAnswer(), normalizeAnswers(), normalizeType(), QUESTION_TYPE_ICONS, QuestionBuilderEditor() (+54 more)
 
 ### Community 36 - "VoltDataInsightService.php"
-Cohesion: 0.07
-Nodes (8): {closure#14}(), {closure#17}(), {closure#19}(), {closure#21}(), {closure#23}(), {closure#25}(), {closure#39}(), {closure#4}()
+Cohesion: 0.04
+Nodes (16): {closure#10}(), {closure#11}(), {closure#12}(), {closure#14}(), {closure#17}(), {closure#19}(), {closure#21}(), {closure#23}() (+8 more)
 
 ### Community 37 - "AIController.php"
 Cohesion: 0.06
@@ -465,51 +463,51 @@ Nodes (5): AdminTextSearchTest, ExactRoundedPassingScoreMigrationTest, ExtractIn
 
 ### Community 40 - "ExamAdminController.php"
 Cohesion: 0.08
-Nodes (6): {closure#1}(), {closure#17}(), {closure#21}(), {closure#7}(), ExamAnswer, {closure#6}()
+Nodes (4): {closure#1}(), {closure#17}(), {closure#21}(), ExamAttemptLimitService
 
 ### Community 41 - "StudentActivityPage.jsx"
-Cohesion: 0.22
-Nodes (15): AdminActivityLogsPage(), getSimpleIcon(), SIMPLE_EVENT_FILTER_VALUES, SIMPLE_EVENT_TYPES, ACTION_FILTER_OPTIONS, getIcon(), SCOPE_OPTIONS, StudentActivityPage() (+7 more)
+Cohesion: 0.18
+Nodes (17): AdminActivityLogsPage, StudentActivityPage, AdminActivityLogsPage(), getSimpleIcon(), SIMPLE_EVENT_FILTER_VALUES, SIMPLE_EVENT_TYPES, ACTION_FILTER_OPTIONS, getIcon() (+9 more)
 
 ### Community 42 - "toImageUrl"
-Cohesion: 0.07
-Nodes (47): GuidesPage, LibraryPage, LibraryReaderPage, MonthlyTestsPage, MapCoverFocusEditor(), CourseMapFolderTile(), CoverPhoto(), darkenColor() (+39 more)
+Cohesion: 0.08
+Nodes (44): @dnd-kit/core, @dnd-kit/sortable, @dnd-kit/utilities, LibraryReaderPage, MonthlyTestsPage, MapCoverFocusEditor(), DragGripIcon(), DragHandle() (+36 more)
 
 ### Community 43 - "notificationInboxStorage.js"
-Cohesion: 0.31
-Nodes (18): AdminRowIcon(), NotificationsDrawer(), StudentRowIcon(), parseStoredNotificationId(), clearAllHistoric(), getIstoricList(), getPrimiteFromApi(), isPersistedNotification() (+10 more)
+Cohesion: 0.15
+Nodes (32): AdminGlobalSearch(), listOf(), AdminTopNavControls(), AdminRowIcon(), NotificationsDrawer(), StudentRowIcon(), StudentTopNavNotifications(), notificationsService (+24 more)
 
 ### Community 44 - "Closure"
 Cohesion: 0.08
 Nodes (17): AnalystReadOnlyMiddleware, EnsureAccountIsActive, EnsureVoltEnabled, HandleCors, InstructorContentScopeMiddleware, {closure#1}(), LogSlowRequests, SecurityHeaders (+9 more)
 
 ### Community 46 - "Setting"
-Cohesion: 0.07
-Nodes (5): Setting, EmailNotificationTest, LmsBackupTest, QueuedInvitationDeliveryTest, QueuedNotificationDeliveryTest
+Cohesion: 0.05
+Nodes (10): Notification, Setting, NotificationService, AdminPerformanceTest, {closure#2}(), EmailNotificationTest, LmsBackupTest, NotificationApiTest (+2 more)
 
 ### Community 49 - "ImageOptimizer"
 Cohesion: 0.17
 Nodes (4): {closure#1}(), {closure#1}(), ImageOptimizer, ImageOptimizerTest
 
-### Community 50 - "adminService"
-Cohesion: 0.11
-Nodes (31): AdminContentPage, AdminContentItemCard(), ExamCoverField(), joinClass(), PublishSwitch, AdminContentPage(), AdminCourseMapsPage, AdminCoursesPage (+23 more)
+### Community 50 - "AdminExamsPage.jsx"
+Cohesion: 0.10
+Nodes (34): AdminContentPage, AdminContentItemCard(), ExamCoverField(), passingPercentFromCounts(), PassingScoreByQuestions(), requiredCountFromPercent(), joinClass(), PublishSwitch (+26 more)
 
 ### Community 51 - "LessonsPage.jsx"
-Cohesion: 0.15
-Nodes (27): CourseCongratulationsModal(), LessonReadTrackers(), PARTIAL_MILESTONES, isLearningExemptRole(), useLessonTimeTracking(), getLessonTypeContent(), LessonPage(), STUDY_TOOL_OPTIONS (+19 more)
+Cohesion: 0.08
+Nodes (49): BlockCard(), isPdfSource(), LessonBlocksPreview(), normalizeVimeoEmbed(), normalizeYouTubeEmbed(), ScrollToTop(), CourseCongratulationsModal(), LessonPullRefresh() (+41 more)
 
 ### Community 52 - "App\Http\Controllers\Controller"
-Cohesion: 0.07
-Nodes (5): ActivityLogAdminController, {closure#2}(), CourseMapAdminController, {closure#1}(), MediaAdminController
+Cohesion: 0.05
+Nodes (7): CourseMapAdminController, {closure#1}(), MediaAdminController, {closure#4}(), {closure#5}(), QuestionCatalogAdminController, CourseMapBuckets
 
-### Community 53 - "EventController.php"
-Cohesion: 0.12
-Nodes (7): {closure#10}(), {closure#11}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#8}(), EventController
+### Community 53 - "SchemaCache"
+Cohesion: 0.10
+Nodes (9): {closure#2}(), {closure#10}(), {closure#11}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#8}(), EventController (+1 more)
 
 ### Community 54 - "DashboardAdminController.php"
 Cohesion: 0.05
-Nodes (6): {closure#28}(), {closure#3}(), {closure#33}(), {closure#34}(), {closure#4}(), {closure#6}()
+Nodes (10): {closure#23}(), {closure#24}(), {closure#28}(), {closure#3}(), {closure#33}(), {closure#34}(), {closure#35}(), {closure#36}() (+2 more)
 
 ### Community 55 - "Ghid de migrare Volta Academy pe VPS"
 Cohesion: 0.07
@@ -528,22 +526,22 @@ Cohesion: 0.08
 Nodes (25): dependencies, axios, @dnd-kit/core, @dnd-kit/sortable, @dnd-kit/utilities, lucide-react, pdf-lib, pdfjs-dist (+17 more)
 
 ### Community 60 - "AICourseChat.jsx"
-Cohesion: 0.07
-Nodes (34): AchievementsPage, AdminActivityPage, AdminEventsPage, AppWithErrorBoundary(), ACTIVITY_KIND, ActivityFeed(), formatTimeAgo(), Header() (+26 more)
+Cohesion: 0.11
+Nodes (24): AdminTestBuilderPage, AICourseChat(), summarizeCoursePlan(), AICourseChat, VoltAssistantWidget(), ErrorBoundary, ErrorBoundaryFallback(), isStaleChunkError() (+16 more)
 
 ### Community 61 - "instructiuni.md"
 Cohesion: 0.07
 Nodes (27): 1. Course Management Module, 2. Curriculum Structure Module, 3. Lesson Content Module, 4. Assessment Engine, 5. Learning Flow Logic Module, 🎯 CONTEXT, Core Modules, 🧠 CORE OBJECTIVE (+19 more)
 
 ### Community 63 - "src/api.js"
-Cohesion: 0.13
-Nodes (20): api, applyXsrfHeader(), ensureApiCsrfCookie(), readXsrfToken(), refreshApiCsrfCookie(), rememberCsrfToken(), resetSessionExpiredNotice(), syncCsrfFromResponse() (+12 more)
+Cohesion: 0.24
+Nodes (9): api, applyXsrfHeader(), ensureApiCsrfCookie(), readXsrfToken(), refreshApiCsrfCookie(), rememberCsrfToken(), syncCsrfFromResponse(), fetchWithCsrfRetry() (+1 more)
 
-### Community 64 - "QuestionBuilderEditor.jsx"
-Cohesion: 0.36
-Nodes (7): getDefaultAnswersByType(), keepOnlyOneCorrectAnswer(), normalizeAnswers(), normalizeType(), QUESTION_TYPE_ICONS, QuestionBuilderEditor(), INLINE_QUESTION_TYPES
+### Community 64 - "CourseBuilderService.php"
+Cohesion: 0.12
+Nodes (4): {closure#1}(), {closure#13}(), {closure#6}(), {closure#7}()
 
-### Community 65 - "App\Models\Test"
+### Community 65 - "TestBuilderService"
 Cohesion: 0.17
 Nodes (3): {closure#1}(), {closure#2}(), TestBuilderService
 
@@ -556,24 +554,24 @@ Cohesion: 0.13
 Nodes (6): CreateLmsBackupCommand, GenerateThumbnailsCommand, KnowledgeHealthCheck, RegenerateLibraryPdfCoversCommand, RestoreLmsBackupCommand, SendInvitationExpiryRemindersCommand
 
 ### Community 69 - "MessageController"
-Cohesion: 0.11
-Nodes (7): {closure#16}(), {closure#21}(), {closure#28}(), {closure#29}(), {closure#32}(), MessageController, Message
+Cohesion: 0.14
+Nodes (3): {closure#28}(), MessageController, Message
 
 ### Community 71 - "volta-frontend/package.json"
-Cohesion: 0.08
-Nodes (26): autoprefixer, eslint, @eslint/js, eslint-plugin-react-hooks, eslint-plugin-react-refresh, globals, postcss, react-is (+18 more)
+Cohesion: 0.10
+Nodes (22): autoprefixer, eslint, @eslint/js, eslint-plugin-react-hooks, eslint-plugin-react-refresh, globals, postcss, react-is (+14 more)
 
 ### Community 72 - ".log"
 Cohesion: 0.10
 Nodes (5): {closure#27}(), {closure#29}(), {closure#30}(), LibraryPdfCoverGenerator, CompactActivityDataTest
 
 ### Community 74 - "ExamController.php"
-Cohesion: 0.08
-Nodes (7): {closure#15}(), {closure#16}(), {closure#17}(), {closure#22}(), {closure#25}(), {closure#26}(), {closure#28}()
+Cohesion: 0.07
+Nodes (7): {closure#16}(), {closure#17}(), {closure#20}(), {closure#22}(), {closure#25}(), {closure#26}(), {closure#28}()
 
 ### Community 76 - "api.php"
-Cohesion: 0.13
-Nodes (3): ProfileController, GET /csrf-cookie(), GET /test-session()
+Cohesion: 0.08
+Nodes (5): ActivityLogAdminController, {closure#2}(), ProfileController, GET /csrf-cookie(), GET /test-session()
 
 ### Community 77 - "ExamAttemptSessionService.php"
 Cohesion: 0.12
@@ -591,9 +589,9 @@ Nodes (18): fail(), fs, login(), main(), pass(), path, printReport(), request() 
 Cohesion: 0.13
 Nodes (4): {closure#1}(), RegistrationInvitationAdminController, RegistrationInvitation, RegistrationInvitationService
 
-### Community 82 - "ExamContentPicker.jsx"
-Cohesion: 0.18
-Nodes (20): lucide-react, ExamContentPicker(), QUESTION_TYPE_LABELS, QuestionBuilderEditor, stripHtml(), Drawer(), normalizeAnswers(), normalizeMatchingPairs() (+12 more)
+### Community 82 - "react"
+Cohesion: 0.06
+Nodes (44): lucide-react, react, AdminActivityPage, AdminAlertsPage, AdminProblematicCoursesPage, AdminQuestionBanksPage, AdminTopCoursesPage, ACTIVITY_KIND (+36 more)
 
 ### Community 84 - "What You Must Do When Invoked"
 Cohesion: 0.08
@@ -603,65 +601,61 @@ Nodes (24): For /graphify add and --watch, For /graphify query, For the commit h
 Cohesion: 0.12
 Nodes (7): RecalculateCourseProgressJob, SyncAiKnowledgeJob, RegistrationInvitationMail, VoltaUserNotificationMail, {closure#2}(), {closure#1}(), {closure#2}()
 
-### Community 87 - "lessonCallout.js"
-Cohesion: 0.20
-Nodes (13): @tiptap/pm, CALLOUT_FILL_IDS, CALLOUT_TYPE_IDS, CALLOUT_VARIANT_IDS, calloutDepth(), cleanLessonCalloutAccent(), cleanLessonCalloutFill(), cleanLessonCalloutType() (+5 more)
+### Community 87 - "LessonTipTapEditor.jsx"
+Cohesion: 0.12
+Nodes (21): @tiptap/extension-color, @tiptap/extension-placeholder, @tiptap/extension-text-align, @tiptap/extension-text-style, @tiptap/pm, @tiptap/starter-kit, CALLOUT_FILL_IDS, CALLOUT_TYPE_IDS (+13 more)
 
 ### Community 88 - "AdminTeamsPage.jsx"
-Cohesion: 0.14
-Nodes (26): AdminTeamsPage, extractAssignedUsers(), extractTeamIds(), normalizeTeams(), PublishCourseModal(), PublishIssueList(), AdminTeamsPage(), SortableTeamCard() (+18 more)
+Cohesion: 0.12
+Nodes (28): AdminTeamsPage, CourseMapHeaderStyleEditor(), resolveMapUpdateId(), LESSON_TEXT_COLORS, LessonTextColorButton(), normalizeHex(), AdminTeamsPage(), SortableTeamCard() (+20 more)
 
 ### Community 89 - "bootstrap/app.php"
 Cohesion: 0.13
 Nodes (8): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), CreatesApplication
 
-### Community 90 - "InlineTestEditorShell.jsx"
-Cohesion: 0.27
-Nodes (15): InlineTestEditorShell(), QUESTION_TYPE_ICONS, useInlineTestEditor(), getDefaultAnswersByType(), getTestResultsDisplayMode(), isBinaryQuestionType(), keepOnlyOneCorrectAnswer(), normalizeBuilderAnswer() (+7 more)
+### Community 90 - "testQuestionBuilder.js"
+Cohesion: 0.52
+Nodes (9): useInlineTestEditor(), getDefaultAnswersByType(), keepOnlyOneCorrectAnswer(), normalizeBuilderAnswer(), normalizeBuilderQuestion(), normalizeInlineQuestionType(), serializeAnswersForQuestionApi(), TEST_EDITOR_DEFAULT (+1 more)
 
-### Community 91 - "TestStatisticsPanel.jsx"
-Cohesion: 0.16
-Nodes (23): formatDate(), maxScoreForRow(), QUESTION_TYPE_LABELS, QuestionBreakdownList(), questionTypeMark(), SINGLE_ANSWER_TYPES, statusLabel(), TestResultsPanel() (+15 more)
+### Community 91 - "InlineTestEditorShell.jsx"
+Cohesion: 0.08
+Nodes (48): xlsx, AdminStatisticsHubPage, InlineTestEditorShell(), QUESTION_TYPE_ICONS, formatDate(), maxScoreForRow(), QUESTION_TYPE_LABELS, QuestionBreakdownList() (+40 more)
 
 ### Community 94 - "scripts"
 Cohesion: 0.29
 Nodes (7): scripts, build, dev, lint, preview, test, test:e2e
 
-### Community 100 - "statisticsExcelExport.js"
-Cohesion: 0.26
-Nodes (12): xlsx, buildStructuredExcelRows(), computeColumnWidths(), downloadStructuredExcel(), downloadWorkbook(), excelExportDateStamp(), findMainTableRange(), formatExcelPeriodLabel() (+4 more)
-
 ### Community 102 - "QuestionBank"
 Cohesion: 0.12
 Nodes (3): {closure#4}(), QuestionBankAdminController, QuestionBank
 
-### Community 103 - "LessonBlocksPreview.jsx"
-Cohesion: 0.26
-Nodes (11): BlockCard(), isPdfSource(), LessonBlocksPreview(), normalizeVimeoEmbed(), normalizeYouTubeEmbed(), contentBlockHasBody(), resolveContentBlockSource(), cleanupLeakedImageFigureText() (+3 more)
+### Community 103 - "PublishCourseModal.jsx"
+Cohesion: 0.34
+Nodes (11): extractAssignedUsers(), extractTeamIds(), normalizeTeams(), PublishCourseModal(), PublishIssueList(), clearPublishDraft(), draftKey(), groupPublishIssues() (+3 more)
+
+### Community 111 - "Team"
+Cohesion: 0.08
+Nodes (4): TeamAdminController, Team, UserAssignedCoursesService, EventAudienceTest
 
 ### Community 115 - "CourseMapController.php"
 Cohesion: 0.12
 Nodes (8): {closure#10}(), {closure#11}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), CourseMapController
 
 ### Community 116 - "LearningVisibility"
-Cohesion: 0.06
-Nodes (10): CourseProgressController, {closure#15}(), {closure#16}(), {closure#5}(), {closure#6}(), {closure#7}(), CourseController, CourseViews (+2 more)
+Cohesion: 0.07
+Nodes (9): {closure#15}(), {closure#16}(), {closure#5}(), {closure#6}(), {closure#7}(), CourseController, CourseCatalog, CourseViews (+1 more)
 
 ### Community 117 - "Universal Engineering Rules"
 Cohesion: 0.10
 Nodes (19): Architecture, Architecture, Behavior Rules, Code Quality, Communication, Consistency, Core Principle, Core Principle (+11 more)
-
-### Community 118 - "react-router-dom"
-Cohesion: 0.08
-Nodes (35): react-router-dom, AdminAlertsPage, AdminProblematicCoursesPage, AdminTopCoursesPage, AuthenticatedLayout(), getTopnavStaffRoleLabel(), VoltAssistantWidget, AdminGlobalSearch() (+27 more)
 
 ### Community 119 - "lessonVideo.js"
 Cohesion: 0.29
 Nodes (6): @tiptap/core, LessonVideo, parseYouTubeStart(), resolveLessonVideo(), isDirectLessonVideoUrl(), LESSON_READ_MILESTONES
 
 ### Community 120 - "Lesson"
-Cohesion: 0.04
-Nodes (27): LessonAdminController, Lesson, {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#2}(), {closure#3}() (+19 more)
+Cohesion: 0.02
+Nodes (58): {closure#5}(), RestoreDraftOnlyCoursesCommand, Lesson, Module, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}() (+50 more)
 
 ### Community 121 - "devDependencies"
 Cohesion: 0.14
@@ -679,28 +673,20 @@ Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 Cohesion: 0.11
 Nodes (18): ⚙️ 1. STRUCTURA CONTEXTULUI (foarte important), 🧠 2. SYSTEM PROMPT AVANSAT – VOLT, 🔍 3. RANKING (diferența dintre basic și PRO), 🧪 4. VALIDARE OUTPUT (CRUCIAL), ⚙️ 5. REQUEST FINAL (Laravel), 🚀 6. OPTIMIZĂRI AVANSATE, ⚠️ 7. GREȘELI CRITICE, 🔥 A. Context compression (+10 more)
 
-### Community 130 - ".getUserAccessStatus"
-Cohesion: 0.24
-Nodes (4): {closure#2}(), {closure#3}(), {closure#40}(), {closure#58}()
-
 ### Community 131 - "2026_09_24_170000_add_attempt_number_to_exam_results.php"
 Cohesion: 0.29
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 
-### Community 132 - "Module"
-Cohesion: 0.04
-Nodes (27): Module, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#6}(), {closure#7}(), {closure#8}() (+19 more)
-
 ### Community 133 - "Illuminate\Database\Eloquent\Builder"
-Cohesion: 0.14
-Nodes (4): {closure#2}(), {closure#3}(), {closure#2}(), DirectorySearch
+Cohesion: 0.17
+Nodes (3): {closure#2}(), {closure#3}(), DirectorySearch
 
 ### Community 134 - "Standarde moderne pentru crearea de conținut în LMS"
 Cohesion: 0.12
 Nodes (16): 1. Principii generale UX, 2. Mape de curs (Course maps / categorii), 3. Teste (Quiz / Assessment), 4. Întrebări (Question banks & quiz questions), 5. Evenimente (Webinarii, workshop-uri), 6. Stiluri comune pentru formulare admin, Referințe, Standarde identificate (+8 more)
 
 ### Community 135 - "TestAnalyticsService"
-Cohesion: 0.12
+Cohesion: 0.16
 Nodes (3): {closure#5}(), {closure#7}(), TestAnalyticsService
 
 ### Community 139 - "QuestionAdminController.php"
@@ -710,10 +696,6 @@ Nodes (3): {closure#1}(), {closure#11}(), QuestionAdminController
 ### Community 140 - "config"
 Cohesion: 0.18
 Nodes (11): pestphp/pest-plugin, php-http/discovery, block-insecure, config, allow-plugins, audit, optimize-autoloader, platform (+3 more)
-
-### Community 141 - "Illuminate\Database\Eloquent\Relations\BelongsTo"
-Cohesion: 0.11
-Nodes (4): CourseVersion, CourseVersionSnapshot, LessonNote, RecompressImagesCommandTest
 
 ### Community 145 - "Controller"
 Cohesion: 0.04
@@ -737,7 +719,7 @@ Nodes (5): AppServiceProvider, {closure#1}(), {closure#4}(), {closure#5}(), {clo
 
 ### Community 152 - "AdminCalendarDrawer.jsx"
 Cohesion: 0.08
-Nodes (40): react-dom, AdminCalendarDrawer(), getDaysInMonth(), getEventsForDate(), getMonthLabel(), WEEKDAYS, notifyAdminEventsRefresh(), AdminEventDetailModal() (+32 more)
+Nodes (41): react-dom, AdminEventsPage, AdminCalendarDrawer(), getDaysInMonth(), getEventsForDate(), getMonthLabel(), WEEKDAYS, notifyAdminEventsRefresh() (+33 more)
 
 ### Community 153 - "MIGRARE_VPS.md"
 Cohesion: 0.12
@@ -755,17 +737,9 @@ Nodes (10): {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure
 Cohesion: 0.29
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 
-### Community 160 - "pdfTextExtractor.js"
-Cohesion: 0.26
-Nodes (11): pdfjs-dist, configureWorker(), loadDocument(), openPdfFromData(), toPdfBytes(), escapeHtml(), estimatePdfContentPreviewHeight(), extractPdfTextAsHtml() (+3 more)
-
 ### Community 161 - "ref_node_assert"
 Cohesion: 0.16
-Nodes (8): useLessonBarsHidden(), thumbUrlFor(), detectVoltWorkspaceIntent(), normalize(), LESSON_BARS_DELTA_PX, nextLessonBarsHidden(), modules, rootLessons
-
-### Community 162 - "pasteRichTextColor.js"
-Cohesion: 0.49
-Nodes (10): applyPastedCssColorRules(), cleanPastedCssValue(), collectPastedClassColorRules(), elementTextColor(), getDeclarationColor(), isUsefulPastedColor(), normalizePastedHtmlForRichText(), normalizePastedHtmlForTestBuilder() (+2 more)
+Nodes (7): thumbUrlFor(), detectVoltWorkspaceIntent(), normalize(), assertVoltEnabled(), VoltUnavailableError, modules, rootLessons
 
 ### Community 168 - "InlineImageExtractor"
 Cohesion: 0.20
@@ -807,13 +781,17 @@ Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
 Cohesion: 0.29
 Nodes (8): CACHEABLE_GET, cacheKeyFor(), clearApiCache(), fetchRaw(), inFlightGets, responseCache, responseFromRaw(), withResponseCache()
 
+### Community 221 - "{closure#3}"
+Cohesion: 0.32
+Nodes (3): {closure#16}(), {closure#17}(), {closure#3}()
+
 ### Community 232 - "SplashScreen.jsx"
 Cohesion: 0.31
 Nodes (6): three, LiquidEther(), getIsMobileSplash(), LiquidEther, SPLASH_LIQUID_COLORS, SplashScreen()
 
-### Community 248 - "useLessonReachedEnd.js"
-Cohesion: 0.39
-Nodes (8): atScrollEnd(), endIsVisible(), findLessonScrollRoot(), mediaHasSize(), NOT_REACHED, screenBottom(), scrollRemaining(), useLessonReachedEnd()
+### Community 248 - "AuthContext.jsx"
+Cohesion: 0.43
+Nodes (6): resetSessionExpiredNotice(), AuthProvider(), buildContextUser(), readStoredAdminView(), writeStoredAdminView(), setVoltCapabilities()
 
 ### Community 251 - "LmsBackupService.php"
 Cohesion: 0.29
@@ -828,8 +806,8 @@ Cohesion: 0.29
 Nodes (6): Accesibilitate, Checklist Verificare Design, Design System Overview, Teme, Tokenuri CSS (design-system.css), Volta Academy - Design Verification
 
 ### Community 263 - "ExamController"
-Cohesion: 0.11
-Nodes (3): {closure#14}(), {closure#23}(), ExamController
+Cohesion: 0.21
+Nodes (3): {closure#21}(), {closure#23}(), ExamController
 
 ### Community 273 - "graphify reference: query, path, explain"
 Cohesion: 0.33
@@ -852,44 +830,36 @@ Cohesion: 0.50
 Nodes (3): For --cluster-only, For --update (incremental re-extraction), graphify reference: incremental update and cluster-only
 
 ### Community 336 - "ExamQuestion"
-Cohesion: 0.09
-Nodes (6): {closure#5}(), ExamQuestion, {closure#2}(), QuestionObserver, {closure#3}(), {closure#4}()
+Cohesion: 0.18
+Nodes (5): {closure#5}(), ExamQuestion, {closure#2}(), QuestionObserver, {closure#3}()
 
-### Community 373 - "AdminDashboardPage.jsx"
-Cohesion: 0.39
-Nodes (8): recharts, AdminDashboardPage(), formatNumber(), formatPercent(), getPeriodLabel(), numberFormatter, PERIOD_OPTIONS, readMetricValue()
-
-### Community 374 - "LessonPullRefresh.jsx"
-Cohesion: 0.52
-Nodes (5): LessonPullRefresh(), isMobileLessonViewport(), isScrolledToTop(), pageScrollTop(), useLessonPullRefresh()
-
-### Community 378 - "LessonImageLayoutToolbar.jsx"
-Cohesion: 0.67
-Nodes (3): LayoutIcon(), LAYOUTS, LessonImageLayoutToolbar()
+### Community 374 - "useLessonBarsHidden.js"
+Cohesion: 0.70
+Nodes (3): useLessonBarsHidden(), LESSON_BARS_DELTA_PX, nextLessonBarsHidden()
 
 ### Community 383 - "Illuminate\Database\Eloquent\Factories\Factory"
 Cohesion: 0.09
 Nodes (4): CourseFactory, QuestionFactory, TestFactory, UserFactory
 
 ## Knowledge Gaps
-- **396 isolated node(s):** `INSTRUCTOR_BLOCKED_PREFIXES`, `SPLASH_LIQUID_COLORS`, `COURSE_MAP_ACCENT_COLORS`, `STUDENT_COURSE_FILTERS`, `STUDENT_FILTER_TITLES` (+391 more)
+- **396 isolated node(s):** `COURSE_MAP_ACCENT_COLORS`, `STUDENT_COURSE_FILTERS`, `STUDENT_FILTER_TITLES`, `MONTH_LABEL`, `STATUS_FILTERS` (+391 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1746 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **245 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **249 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Teste standalone (tab nou propus `tests`)` connect `ExamResultsPage.jsx` to `App\Models\Test`, `adminService`?**
-  _High betweenness centrality (0.297) - this node is a cross-community bridge._
-- **Why does `SchemaCache` connect `SchemaCache` to `Test`, `CourseProgressService`, `Illuminate\Http\Request`, `TestAttemptService`, `StudentDashboardController.php`, `Course`, `AIKnowledgeService.php`, `Controller`, `ExamAdminController`, `CourseProgressService.php`, `Exam`, `.getNextIncompleteTest`, `AppServiceProvider.php`, `User`, `CourseAdminController.php`, `DashboardAdminController`, `MessageController.php`, `VoltDataInsightService.php`, `AIController.php`, `ExamResultController`, `User.php`, `ExamAdminController.php`, `ExamResultController.php`, `App\Http\Controllers\Controller`, `EventController.php`, `DashboardAdminController.php`, `LmsBackupService`, `App\Models\Test`, `StatisticsAdminController.php`, `.log`, `EventAdminController`, `AiEmbedding`, `UserAssignedCoursesService`, `UserAdminController`, `ExamAttemptLimitService`, `AIController`, `TestAttemptService.php`, `CourseCatalog`, `Team`, `CourseMapController.php`, `LearningVisibility`, `Lesson`, `LmsBackupService.php`?**
-  _High betweenness centrality (0.217) - this node is a cross-community bridge._
-- **Why does `ExamPage()` connect `ExamResultsPage.jsx` to `App.jsx`, `useToast`, `toImageUrl`, `LessonsPage.jsx`, `services/api.js`, `TestStatisticsPanel.jsx`?**
-  _High betweenness centrality (0.213) - this node is a cross-community bridge._
+- **Why does `Teste standalone (tab nou propus `tests`)` connect `ExamResultsPage.jsx` to `TestBuilderService`, `AdminExamsPage.jsx`?**
+  _High betweenness centrality (0.320) - this node is a cross-community bridge._
+- **Why does `SchemaCache` connect `SchemaCache` to `User`, `CourseProgressController`, `CourseProgressService`, `Illuminate\Http\Request`, `TestAttemptService`, `StudentDashboardController.php`, `Course`, `AIKnowledgeService.php`, `Controller`, `ExamAdminController`, `CourseProgressService.php`, `Exam`, `AppServiceProvider.php`, `CourseAdminController.php`, `DashboardAdminController`, `VoltDataInsightService`, `Illuminate\Database\Eloquent\Model`, `MessageController.php`, `VoltDataInsightService.php`, `AIController.php`, `ExamResultController`, `User.php`, `ExamAdminController.php`, `.createCourseVersionSnapshot`, `ExamResultController.php`, `Setting`, `App\Http\Controllers\Controller`, `DashboardAdminController.php`, `LmsBackupService`, `CourseBuilderService.php`, `TestBuilderService`, `StatisticsAdminController.php`, `.log`, `EventAdminController`, `AiEmbedding`, `UserAdminController`, `CourseBuilderService`, `AIController`, `TestAttemptService.php`, `Team`, `CourseMapController.php`, `LearningVisibility`, `LmsBackupService.php`?**
+  _High betweenness centrality (0.238) - this node is a cross-community bridge._
+- **Why does `ExamPage()` connect `ExamResultsPage.jsx` to `App.jsx`, `services/api.js`, `toImageUrl`, `AdminExamsPage.jsx`, `LessonsPage.jsx`, `InlineTestEditorShell.jsx`?**
+  _High betweenness centrality (0.212) - this node is a cross-community bridge._
 - **Are the 48 inferred relationships involving `User` (e.g. with `{closure#2}()` and `.assignableLearners()`) actually correct?**
   _`User` has 48 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 2 inferred relationships involving `Course` (e.g. with `.test_first_lesson_activity_marks_the_course_started()` and `.test_profile_shows_the_test_result_right_after_submit()`) actually correct?**
   _`Course` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 38 inferred relationships involving `Test` (e.g. with `.getCourseAndTestStats()` and `.getTelemetryKpis()`) actually correct?**
   _`Test` has 38 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `INSTRUCTOR_BLOCKED_PREFIXES`, `SPLASH_LIQUID_COLORS`, `COURSE_MAP_ACCENT_COLORS` to the rest of the system?**
+- **What connects `COURSE_MAP_ACCENT_COLORS`, `STUDENT_COURSE_FILTERS`, `STUDENT_FILTER_TITLES` to the rest of the system?**
   _396 weakly-connected nodes found - possible documentation gaps or missing edges._

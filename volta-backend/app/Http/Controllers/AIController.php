@@ -11,6 +11,7 @@ use App\Models\Module;
 use App\Models\Lesson;
 use App\Models\User;
 use App\Services\AIKnowledgeService;
+use App\Services\AiChatClient;
 use App\Services\CourseBuilderService;
 use App\Services\VoltDataInsightService;
 use App\Services\VoltPromptService;
@@ -510,6 +511,7 @@ class AIController extends Controller
                 if ($this->provider === 'openai') {
                     $payload['response_format'] = ['type' => 'json_object'];
                 }
+                $payload = AiChatClient::withoutReasoning($payload);
 
                 try {
                     Log::info("{$providerName} guided course JSON request", [
@@ -1062,7 +1064,7 @@ class AIController extends Controller
 
         $response = Http::withHeaders($headers)->withOptions([
             'verify' => (bool) config('ai.verify_ssl', true),
-        ])->timeout(90)->post("{$this->apiUrl}/chat/completions", [
+        ])->timeout(90)->post("{$this->apiUrl}/chat/completions", AiChatClient::withoutReasoning([
             'model' => $this->model,
             'messages' => [
                 [
@@ -1077,7 +1079,7 @@ class AIController extends Controller
             'temperature' => 0.25,
             'max_tokens' => 1800,
             'response_format' => ['type' => 'json_object'],
-        ]);
+        ]));
 
         if (!$response->successful()) {
             throw new \RuntimeException('AI study tool error: ' . $response->body());
@@ -2492,6 +2494,7 @@ class AIController extends Controller
             if (!$isTutorMode && ($this->provider === 'openai' || ($this->provider === 'groq' && $isBuilderDiff))) {
                 $payload['response_format'] = ['type' => 'json_object'];
             }
+            $payload = AiChatClient::withoutReasoning($payload);
             
             // Use cURL for proper streaming support
             $ch = curl_init($url);
