@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "volta-backend/app/Http/Controllers/Api/Admin/UserAdminController.php": {
-    "mtime": 1795426054.5574832,
-    "seen": 1795426165.576177,
-    "ast_hash": "1a3ff28be9f5d25eccaa30b31c15a0b3",
+    "mtime": 1797334411.526446,
+    "seen": 1797335346.314223,
+    "ast_hash": "4296bf076ad7a34531fc5b35b77b3eb7",
     "semantic_hash": ""
   },
   "volta-backend/app/Http/Controllers/Api/AuthController.php": {
@@ -396,9 +396,9 @@
     "semantic_hash": "c8bbbdaa27cc82c85c8789d8656573c1"
   },
   "volta-backend/app/Http/Middleware/InstructorContentScopeMiddleware.php": {
-    "mtime": 1791030839.400524,
-    "seen": 1791031404.037558,
-    "ast_hash": "5fc8d6eb8d99fa570859d5c41afd72a1",
+    "mtime": 1797330913.7101655,
+    "seen": 1797335346.314239,
+    "ast_hash": "0df10544ab77945be378ab8c5ae027b1",
     "semantic_hash": ""
   },
   "volta-backend/app/Http/Middleware/SecurityHeaders.php": {
@@ -642,9 +642,9 @@
     "semantic_hash": ""
   },
   "volta-backend/app/Models/User.php": {
-    "mtime": 1794464894.7320917,
-    "seen": 1794464954.3064818,
-    "ast_hash": "3b41ce0a8f07a3804e0bf38dfeabcc77",
+    "mtime": 1797330860.576895,
+    "seen": 1797335346.3142679,
+    "ast_hash": "951cea11808407c068d24f83ac53648d",
     "semantic_hash": ""
   },
   "volta-backend/app/Models/UserTestAttemptGrant.php": {
@@ -1890,9 +1890,9 @@
     "semantic_hash": "377340616115d1593af31b35fe05d6a5"
   },
   "volta-backend/routes/api.php": {
-    "mtime": 1797239316.9376929,
-    "seen": 1797240258.6399622,
-    "ast_hash": "b30f3bfb7401e79d38ba134758ab391c",
+    "mtime": 1797331996.0939488,
+    "seen": 1797335346.314412,
+    "ast_hash": "11de9da20621cf534c8f52258aed5f71",
     "semantic_hash": ""
   },
   "volta-backend/routes/console.php": {
@@ -2208,9 +2208,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/App.jsx": {
-    "mtime": 1796976683.552825,
-    "seen": 1796980057.137671,
-    "ast_hash": "4b913dcd3bd783fc90d28c7817848976",
+    "mtime": 1797331111.9336863,
+    "seen": 1797335346.314494,
+    "ast_hash": "ab99660b830d25df1cb58101f973050b",
     "semantic_hash": ""
   },
   "volta-frontend/src/api.js": {
@@ -2220,9 +2220,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/components/AdminRoute.jsx": {
-    "mtime": 1794235159.2660608,
-    "seen": 1794235162.7689779,
-    "ast_hash": "553a23e988d855c9975a8590c39bdf9f",
+    "mtime": 1797331109.5902176,
+    "seen": 1797335346.314495,
+    "ast_hash": "15aeb81cc548d68b3c1a7005746ae26d",
     "semantic_hash": ""
   },
   "volta-frontend/src/components/AdminStylesLoader.jsx": {
@@ -3126,9 +3126,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/admin/AdminUsersPage.jsx": {
-    "mtime": 1795184848.4081843,
-    "seen": 1795184901.675801,
-    "ast_hash": "8ef560e907663a0b64bff1a1f98bb3cf",
+    "mtime": 1797331121.0039227,
+    "seen": 1797335346.314608,
+    "ast_hash": "21f56060e07d1c7c7a52bf96dd77f553",
     "semantic_hash": ""
   },
   "volta-frontend/src/pages/admin/CourseCreationPage.jsx": {
@@ -3150,9 +3150,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/services/api.js": {
-    "mtime": 1797239490.438515,
-    "seen": 1797240258.6401348,
-    "ast_hash": "d051c9f1e105a36a2be26ccabdb10d0a",
+    "mtime": 1797332052.0509615,
+    "seen": 1797335346.31461,
+    "ast_hash": "52b99c507caa9c3aa2bac0d92fd3724a",
     "semantic_hash": ""
   },
   "volta-frontend/src/services/openaiService.js": {
@@ -3294,9 +3294,9 @@
     "semantic_hash": "d67f310cb7766d97dd2d8b1939d06e11"
   },
   "volta-frontend/src/utils/prefetch.js": {
-    "mtime": 1793282248.9480536,
-    "seen": 1793282386.9817111,
-    "ast_hash": "4cd0e1e79ce9f75fa20eedbe75d69ec0",
+    "mtime": 1797331109.5904002,
+    "seen": 1797335346.3146298,
+    "ast_hash": "ff300d4bd5605a285b04c528ff8a8714",
     "semantic_hash": ""
   },
   "volta-frontend/src/utils/publishCourseIssues.js": {
@@ -3744,15 +3744,15 @@
     "semantic_hash": ""
   },
   "volta-backend/database/seeders/E2eSeeder.php": {
-    "mtime": 1796718678.2417588,
-    "seen": 1796719247.757159,
-    "ast_hash": "1292142b463729ee9bf14ad448363839",
+    "mtime": 1797331131.0442114,
+    "seen": 1797335346.3144052,
+    "ast_hash": "cd30786cd36e4c18dc44031a685b2583",
     "semantic_hash": ""
   },
   "volta-frontend/e2e/admin.spec.js": {
-    "mtime": 1792669829.453778,
-    "seen": 1792670159.124798,
-    "ast_hash": "c27fc5e66e0e0623115cd6e7bb0f13e9",
+    "mtime": 1797335828.2533216,
+    "seen": 1797336296.0179179,
+    "ast_hash": "38fface41d03ec9e4f9634b9890d2564",
     "semantic_hash": ""
   },
   "volta-frontend/e2e/auth.spec.js": {
@@ -3768,9 +3768,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/e2e/student.spec.js": {
-    "mtime": 1795181946.4634323,
-    "seen": 1795181957.1307101,
-    "ast_hash": "2a5d0b7750866e93bff59ffc0b932b67",
+    "mtime": 1797335712.2365234,
+    "seen": 1797336296.017925,
+    "ast_hash": "9e9ea8d3a1324b052e7ed09725176b2c",
     "semantic_hash": ""
   },
   "volta-frontend/playwright.config.js": {
@@ -4512,9 +4512,9 @@
     "semantic_hash": ""
   },
   "volta-backend/app/Support/SimpleXlsxWriter.php": {
-    "mtime": 1796806810.0191603,
-    "seen": 1796807430.463113,
-    "ast_hash": "85679d07831b744f440b330928d3b8d7",
+    "mtime": 1797332014.489977,
+    "seen": 1797335346.3142982,
+    "ast_hash": "f01538c083b1127fb49d8e17ba2a0d4c",
     "semantic_hash": ""
   },
   "volta-backend/tests/Feature/ActivityLogContextTest.php": {
@@ -5013,6 +5013,72 @@
     "mtime": 1797316379.6767633,
     "seen": 1797325964.269402,
     "ast_hash": "3d976c524b8dea2f12d636bc1feafa34",
+    "semantic_hash": ""
+  },
+  "volta-backend/app/Http/Controllers/Api/Admin/InternshipAdminController.php": {
+    "mtime": 1797331996.093792,
+    "seen": 1797335346.314215,
+    "ast_hash": "a1d6dc77502263252e72e8b8f0037bd2",
+    "semantic_hash": ""
+  },
+  "volta-backend/app/Models/Internship.php": {
+    "mtime": 1797331996.0933568,
+    "seen": 1797335346.314259,
+    "ast_hash": "709c363c25f0702a3a6f0d10ff4401e5",
+    "semantic_hash": ""
+  },
+  "volta-backend/app/Models/InternshipStatusChange.php": {
+    "mtime": 1797330860.534371,
+    "seen": 1797335346.31426,
+    "ast_hash": "e0372320a36c31a0bbdfda7bff248ae2",
+    "semantic_hash": ""
+  },
+  "volta-backend/app/Services/InternshipService.php": {
+    "mtime": 1797332939.9139457,
+    "seen": 1797335346.3142788,
+    "ast_hash": "bb10c54caf6b8bd0cf97182cb9f89fe3",
+    "semantic_hash": ""
+  },
+  "volta-backend/database/migrations/2026_12_15_100000_create_internships_table.php": {
+    "mtime": 1797331996.0931966,
+    "seen": 1797335346.314403,
+    "ast_hash": "6328e46a6881791493ff7c1c20237429",
+    "semantic_hash": ""
+  },
+  "volta-backend/database/seeders/InternshipDemoSeeder.php": {
+    "mtime": 1797332027.8666258,
+    "seen": 1797335346.3144052,
+    "ast_hash": "fa6e10dfc10fba2e80dcb1088debe6b9",
+    "semantic_hash": ""
+  },
+  "volta-backend/tests/Feature/InternshipAdminTest.php": {
+    "mtime": 1797334418.190774,
+    "seen": 1797335346.31445,
+    "ast_hash": "2cfac7ff2e647aca15093d29d261a7f0",
+    "semantic_hash": ""
+  },
+  "volta-frontend/e2e/internships.spec.js": {
+    "mtime": 1797332957.8126957,
+    "seen": 1797335346.314486,
+    "ast_hash": "a85bd18a176a7cd8b2f87c9caf19dae7",
+    "semantic_hash": ""
+  },
+  "volta-frontend/src/components/admin/internships/InternshipFormModal.jsx": {
+    "mtime": 1797332057.825835,
+    "seen": 1797335346.314521,
+    "ast_hash": "f9306f0ded3c1c27fa1357132f64905c",
+    "semantic_hash": ""
+  },
+  "volta-frontend/src/components/admin/internships/internshipFormat.js": {
+    "mtime": 1797330996.3909338,
+    "seen": 1797335346.314522,
+    "ast_hash": "63296767945e04b99011b4ccebdd7d73",
+    "semantic_hash": ""
+  },
+  "volta-frontend/src/pages/admin/AdminInternshipsPage.jsx": {
+    "mtime": 1797332934.4541016,
+    "seen": 1797335346.314601,
+    "ast_hash": "45d9fadca8652755700ac8715e3d325d",
     "semantic_hash": ""
   }
 }
