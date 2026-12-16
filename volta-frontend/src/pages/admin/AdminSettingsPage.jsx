@@ -9,6 +9,13 @@ import ThemePreferenceControl from '../../components/ThemePreferenceControl';
 import AdminFeedbackPanel from '../../components/admin/AdminFeedbackPanel';
 import { Star } from '@phosphor-icons/react';
 
+// Valoarea salvată câștigă mereu; cea implicită se folosește doar dacă setarea nu există încă.
+const readToggle = (setting, fallback) => {
+	const value = setting?.value;
+	if (value === undefined || value === null) return fallback;
+	return value === true || value === 1 || value === '1' || value === 'true';
+};
+
 const AdminSettingsPage = () => {
 	const { canMutateInAdminArea, user } = useAuth();
 	const canViewFeedback = user?.actualRole === 'admin';
@@ -18,7 +25,7 @@ const AdminSettingsPage = () => {
 	const [settings, setSettings] = useState({
 		maintenance_mode: false,
 		email_notifications: true,
-		backup_enabled: true,
+		backup_enabled: false, // ca pe server: fără setare salvată, backupul nu rulează
 		backup_frequency: 'daily',
 	});
 	const [loading, setLoading] = useState(true);
@@ -38,9 +45,9 @@ const AdminSettingsPage = () => {
 			const data = await adminService.getSettings();
 			setSettings(prev => ({
 				...prev,
-				maintenance_mode: data.maintenance_mode?.value === '1' || data.maintenance_mode?.value === true || prev.maintenance_mode,
-				email_notifications: data.email_notifications?.value !== '0' && data.email_notifications?.value !== false || prev.email_notifications,
-				backup_enabled: data.backup_enabled?.value !== '0' && data.backup_enabled?.value !== false || prev.backup_enabled,
+				maintenance_mode: readToggle(data.maintenance_mode, prev.maintenance_mode),
+				email_notifications: readToggle(data.email_notifications, prev.email_notifications),
+				backup_enabled: readToggle(data.backup_enabled, prev.backup_enabled),
 				backup_frequency: data.backup_frequency?.value || prev.backup_frequency,
 			}));
 		} catch (err) {

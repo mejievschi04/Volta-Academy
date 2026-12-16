@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use App\Support\SchemaCache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
 class LmsBackupService
@@ -51,8 +52,28 @@ class LmsBackupService
         $stamp = now()->format('Ymd_His') . '_' . bin2hex(random_bytes(4));
         $path = $this->backupRoot() . DIRECTORY_SEPARATOR . $stamp;
         $staging = $path . '.partial';
+        $this->deleteStalePartials();
         File::ensureDirectoryExists($staging);
 
+        try {
+            $manifest = $this->writeBackup($staging);
+            File::moveDirectory($staging, $path, true);
+        } catch (\Throwable $e) {
+            File::deleteDirectory($staging);
+
+            throw $e;
+        }
+
+        Setting::set('backup_last_at', now()->toIso8601String(), 'string', 'Ultimul backup LMS');
+
+        return ['path' => $path, 'manifest' => $manifest];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function writeBackup(string $staging): array
+    {
         $databaseArtifact = $this->dumpDatabase($staging);
         $this->copyPublicStorage($staging . DIRECTORY_SEPARATOR . 'storage-public');
 
@@ -65,11 +86,21 @@ class LmsBackupService
             'includes' => ['database', 'storage_public'],
         ];
         File::put($staging . '/manifest.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-        File::moveDirectory($staging, $path, true);
 
-        Setting::set('backup_last_at', now()->toIso8601String(), 'string', 'Ultimul backup LMS');
+        return $manifest;
+    }
 
-        return ['path' => $path, 'manifest' => $manifest];
+    /**
+     * Un proces oprit forțat (kill, lipsă de memorie) nu apucă să-și șteargă dosarul `.partial`.
+     * Cele recente rămân: pot fi ale unui backup care rulează acum.
+     */
+    private function deleteStalePartials(): void
+    {
+        foreach (glob($this->backupRoot() . DIRECTORY_SEPARATOR . '*.partial', GLOB_ONLYDIR) ?: [] as $dir) {
+            if (filemtime($dir) < now()->subHours(6)->getTimestamp()) {
+                File::deleteDirectory($dir);
+            }
+        }
     }
 
     public function restore(string $path): void
@@ -133,12 +164,34 @@ class LmsBackupService
 
     private function dumpAllTablesJson(string $file): void
     {
-        $tables = $this->listDataTables();
-        $payload = ['tables' => []];
-        foreach ($tables as $table) {
-            $payload['tables'][$table] = DB::table($table)->get()->map(fn ($row) => (array) $row)->all();
+        // Rândurile se scriu pe măsură ce se citesc: toată baza în memorie ducea la oprirea procesului.
+        $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
+        $handle = fopen($file, 'w');
+        try {
+            $this->write($handle, '{"tables":{');
+            foreach ($this->listDataTables() as $index => $table) {
+                $this->write($handle, ($index === 0 ? '' : ',') . json_encode($table, $flags) . ':[');
+                $query = DB::table($table);
+                $rows = SchemaCache::hasColumn($table, 'id') ? $query->lazyById(200) : $query->cursor();
+                $first = true;
+                foreach ($rows as $row) {
+                    $this->write($handle, ($first ? '' : ',') . json_encode($row, $flags));
+                    $first = false;
+                }
+                $this->write($handle, ']');
+            }
+            $this->write($handle, '}}');
+        } finally {
+            fclose($handle);
         }
-        File::put($file, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    /** @param resource $handle */
+    private function write($handle, string $text): void
+    {
+        if (fwrite($handle, $text) !== strlen($text)) {
+            throw new \RuntimeException('Backup-ul nu a putut fi scris pe disc.');
+        }
     }
 
     private function restoreDatabaseJsonFromSqliteFile(string $sqlitePath): void
@@ -168,7 +221,7 @@ class LmsBackupService
         }
 
         foreach ($tables as $table => $rows) {
-            if (! is_string($table) || ! is_array($rows) || ! SchemaCache::hasTable($table) || in_array($table, $this->skippedTables(), true)) {
+            if (! is_string($table) || ! is_array($rows) || ! SchemaCache::hasTable($table) || $this->isSkipped($table)) {
                 continue;
             }
             $columns = Schema::getColumnListing($table);
@@ -201,13 +254,13 @@ class LmsBackupService
 
         try {
             foreach (array_keys($tables) as $table) {
-                if (! SchemaCache::hasTable($table) || in_array($table, $this->skippedTables(), true)) {
+                if (! SchemaCache::hasTable($table) || $this->isSkipped($table)) {
                     continue;
                 }
                 DB::table($table)->delete();
             }
             foreach ($tables as $table => $rows) {
-                if (! SchemaCache::hasTable($table) || in_array($table, $this->skippedTables(), true) || ! is_array($rows)) {
+                if (! SchemaCache::hasTable($table) || $this->isSkipped($table) || ! is_array($rows)) {
                     continue;
                 }
                 foreach (array_chunk($rows, 100) as $chunk) {
@@ -250,8 +303,14 @@ class LmsBackupService
     {
         return array_values(array_filter(
             Schema::getTableListing(),
-            fn ($table) => ! in_array($table, $this->skippedTables(), true)
+            fn ($table) => ! $this->isSkipped($table)
         ));
+    }
+
+    /** Laravel 12 listează tabelele cu schema în față (`public.sessions`). */
+    private function isSkipped(string $table): bool
+    {
+        return in_array(Str::afterLast($table, '.'), $this->skippedTables(), true);
     }
 
     /**
