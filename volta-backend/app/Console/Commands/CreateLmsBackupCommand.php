@@ -9,7 +9,7 @@ class CreateLmsBackupCommand extends Command
 {
     protected $signature = 'volta:backup {--force : Rulează chiar dacă backup_enabled este oprit}';
 
-    protected $description = 'Creează un backup LMS (bază + storage public).';
+    protected $description = 'Creează un backup LMS (bază + storage public) și îl șterge pe cel vechi.';
 
     public function handle(LmsBackupService $backups): int
     {
@@ -20,6 +20,7 @@ class CreateLmsBackupCommand extends Command
         }
 
         $result = $backups->createBackup();
+        $backups->deleteOtherBackups($result['path']);
         $this->info('Backup salvat în ' . $result['path']);
 
         return self::SUCCESS;

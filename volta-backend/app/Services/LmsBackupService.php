@@ -57,7 +57,9 @@ class LmsBackupService
 
         try {
             $manifest = $this->writeBackup($staging);
-            File::moveDirectory($staging, $path, true);
+            if (! File::moveDirectory($staging, $path) || ! is_file($path . '/manifest.json')) {
+                throw new \RuntimeException('Backup-ul nu a putut fi finalizat.');
+            }
         } catch (\Throwable $e) {
             File::deleteDirectory($staging);
 
@@ -67,6 +69,17 @@ class LmsBackupService
         Setting::set('backup_last_at', now()->toIso8601String(), 'string', 'Ultimul backup LMS');
 
         return ['path' => $path, 'manifest' => $manifest];
+    }
+
+    /** Se păstrează doar backupul dat; se apelează abia după ce acesta e complet. */
+    public function deleteOtherBackups(string $keep): void
+    {
+        foreach (glob($this->backupRoot() . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $isBackup = preg_match('/^\d{8}_\d{6}(_[0-9a-f]{8})?$/', basename($dir)) === 1 && is_file($dir . '/manifest.json');
+            if ($isBackup && basename($dir) !== basename($keep)) {
+                File::deleteDirectory($dir);
+            }
+        }
     }
 
     /**

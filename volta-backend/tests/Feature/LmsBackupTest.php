@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\LmsBackupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -15,6 +16,22 @@ use Tests\TestCase;
 class LmsBackupTest extends TestCase
 {
     use RefreshDatabase;
+
+    private string $root;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Dosar separat: backupul nou le șterge pe cele vechi, iar testele nu au voie să atingă backupurile reale.
+        $this->root = sys_get_temp_dir() . '/lms-backup-test-' . bin2hex(random_bytes(4));
+        config(['volta.backup_root' => $this->root]);
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->root);
+        parent::tearDown();
+    }
 
     public function test_backup_and_restore_recover_user_and_public_file(): void
     {
@@ -37,9 +54,9 @@ class LmsBackupTest extends TestCase
     public function test_scheduled_backup_is_skipped_when_disabled(): void
     {
         Setting::set('backup_enabled', '0', 'boolean', 'Backup automat activat');
-        $before = glob(storage_path('app/lms-backups/*/manifest.json')) ?: [];
+        $before = glob($this->root . '/*/manifest.json') ?: [];
         $this->artisan('volta:backup')->assertSuccessful();
-        $after = glob(storage_path('app/lms-backups/*/manifest.json')) ?: [];
+        $after = glob($this->root . '/*/manifest.json') ?: [];
         $this->assertCount(count($before), $after);
     }
 
@@ -47,12 +64,11 @@ class LmsBackupTest extends TestCase
     {
         Setting::set('backup_enabled', '0', 'boolean', 'Backup automat activat');
         $this->artisan('volta:backup', ['--force' => true])->assertSuccessful();
-        $this->assertNotFalse(glob(storage_path('app/lms-backups/*/manifest.json')));
+        $this->assertCount(1, glob($this->root . '/*/manifest.json') ?: []);
     }
 
     public function test_dump_keeps_all_rows_and_leaves_out_technical_tables(): void
     {
-        config(['volta.backup_root' => $root = $this->temporaryRoot()]);
         User::factory()->count(205)->create();
         DB::table('cache')->insert(['key' => 'proba', 'value' => 'x', 'expiration' => 1]);
 
@@ -64,25 +80,44 @@ class LmsBackupTest extends TestCase
         $this->assertEqualsCanonicalizing(User::pluck('id')->all(), array_column($tables['users'], 'id'));
         $this->assertArrayNotHasKey('cache', $tables);
         $this->assertArrayNotHasKey('sessions', $tables);
-        File::deleteDirectory($root);
     }
 
     public function test_old_partial_backups_are_deleted_and_recent_ones_kept(): void
     {
-        config(['volta.backup_root' => $root = $this->temporaryRoot()]);
-        File::ensureDirectoryExists($root . '/vechi.partial');
-        File::ensureDirectoryExists($root . '/recent.partial');
-        touch($root . '/vechi.partial', now()->subHours(7)->getTimestamp());
+        File::ensureDirectoryExists($this->root . '/vechi.partial');
+        File::ensureDirectoryExists($this->root . '/recent.partial');
+        touch($this->root . '/vechi.partial', now()->subHours(7)->getTimestamp());
 
         app(LmsBackupService::class)->createBackup();
 
-        $this->assertDirectoryDoesNotExist($root . '/vechi.partial');
-        $this->assertDirectoryExists($root . '/recent.partial');
-        File::deleteDirectory($root);
+        $this->assertDirectoryDoesNotExist($this->root . '/vechi.partial');
+        $this->assertDirectoryExists($this->root . '/recent.partial');
     }
 
-    private function temporaryRoot(): string
+    public function test_only_the_last_backup_is_kept(): void
     {
-        return sys_get_temp_dir() . '/lms-backup-test-' . bin2hex(random_bytes(4));
+        $first = app(LmsBackupService::class)->createBackup()['path'];
+        File::ensureDirectoryExists($this->root . '/alt-dosar');
+        $this->artisan('volta:backup', ['--force' => true])->assertSuccessful();
+
+        $this->assertDirectoryDoesNotExist($first);
+        $this->assertCount(1, glob($this->root . '/*/database.json') ?: []);
+        $this->assertDirectoryExists($this->root . '/alt-dosar');
+    }
+
+    public function test_failed_backup_keeps_the_previous_one(): void
+    {
+        $previous = app(LmsBackupService::class)->createBackup()['path'];
+        Storage::shouldReceive('disk')->andThrow(new \RuntimeException('disc plin'));
+
+        try {
+            Artisan::call('volta:backup', ['--force' => true]);
+            $this->fail('Backupul trebuia să eșueze.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('disc plin', $e->getMessage());
+        }
+
+        $this->assertFileExists($previous . '/manifest.json');
+        $this->assertSame([], glob($this->root . '/*.partial') ?: []);
     }
 }
