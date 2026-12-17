@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Support\SimpleXlsxWriter as X;
 use Carbon\CarbonImmutable;
+use App\Models\Internship;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -67,6 +68,8 @@ class TrainingReportService
             ->whereNull('deleted_at')
             ->where(fn ($q) => $q->where('role', 'student')->orWhereNull('role'))
             ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'pending'))
+            // stagiarii în curs au raportul lor, pe pagina Stagiari
+            ->tap(fn ($q) => Internship::excludeOpenInterns($q))
             ->orderBy('name')
             ->get(['id', 'name']);
         $studentIds = $students->pluck('id')->map(fn ($id) => (int) $id)->all();

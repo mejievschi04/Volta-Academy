@@ -2347,6 +2347,8 @@ class ExamController extends Controller
                     'error' => $e->getMessage(),
                 ]);
             }
+            // ultimul curs al grupei de stagiu poate încheia stagiul
+            app(\App\Services\InternshipService::class)->finishCompletedQuietly((int) $user->id);
         }
     }
 }

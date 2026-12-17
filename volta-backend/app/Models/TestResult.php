@@ -14,6 +14,16 @@ class TestResult extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        // testul final promovat poate încheia stagiul (InternshipService::finishCompleted)
+        static::saved(function (self $result) {
+            if ($result->passed && ($result->wasRecentlyCreated || $result->wasChanged(['passed', 'status']))) {
+                app(\App\Services\InternshipService::class)->finishCompletedQuietly((int) $result->user_id);
+            }
+        });
+    }
+
     protected $table = 'test_results';
 
     protected $fillable = [

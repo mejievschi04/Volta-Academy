@@ -38,13 +38,13 @@ class Internship extends Model
 
     protected $fillable = [
         'user_id',
+        'group_id',
         'phone',
         'team_id',
+        'final_team_id',
         'position',
         'sector',
         'status',
-        'course_map_id',
-        'final_test_id',
         'mentor_id',
         'started_at',
         'due_at',
@@ -74,14 +74,44 @@ class Internship extends Model
         return $this->belongsTo(Team::class);
     }
 
-    public function courseMap(): BelongsTo
+    /** Echipa în care trece după stagiu, aleasă pentru el; goală = cea a grupei. */
+    public function finalTeam(): BelongsTo
     {
-        return $this->belongsTo(CourseMap::class);
+        return $this->belongsTo(Team::class, 'final_team_id');
     }
 
-    public function finalTest(): BelongsTo
+    /** Grupa de stagiu: de la ea vin programul și testul final. */
+    public function group(): BelongsTo
     {
-        return $this->belongsTo(Test::class, 'final_test_id');
+        return $this->belongsTo(InternshipGroup::class, 'group_id');
+    }
+
+    /** Are cursantul un stagiu în curs într-o grupă al cărei examen final e acesta? */
+    public static function isFinalExamOf(int $userId, int $examId): bool
+    {
+        if (! \App\Support\SchemaCache::hasColumn('internship_groups', 'final_exam_id')) {
+            return false;
+        }
+
+        return self::query()
+            ->where('user_id', $userId)
+            ->whereIn('status', self::OPEN)
+            ->whereHas('group', fn ($q) => $q->where('final_exam_id', $examId))
+            ->exists();
+    }
+
+    /**
+     * Lasă pe dinafară cursanții cu stagiu deschis (statistici și rapoarte ale angajaților).
+     *
+     * @param  \Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder  $query
+     */
+    public static function excludeOpenInterns($query, string $userIdColumn = 'users.id')
+    {
+        if (! \App\Support\SchemaCache::hasTable('internships')) {
+            return $query;
+        }
+
+        return $query->whereNotIn($userIdColumn, fn ($sub) => $sub->select('user_id')->from('internships')->whereIn('status', self::OPEN));
     }
 
     public function mentor(): BelongsTo

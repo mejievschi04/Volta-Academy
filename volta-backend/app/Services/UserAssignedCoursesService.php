@@ -21,6 +21,9 @@ class UserAssignedCoursesService
 
     public const SOURCE_DIRECT = 'direct';
 
+    /** Primit prin grupa de stagiu (InternshipService); nu e nici atribuire directă, nici de echipă. */
+    public const SOURCE_INTERNSHIP = 'internship';
+
     /**
      * @return array{
      *     course_stats: array{total_assigned: int, completed: int, failed: int, in_progress: int, not_accessed: int},
@@ -582,7 +585,7 @@ class UserAssignedCoursesService
         if ($source === self::SOURCE_DIRECT) {
             return true;
         }
-        if ($source === self::SOURCE_TEAM) {
+        if ($source === self::SOURCE_TEAM || $source === self::SOURCE_INTERNSHIP) {
             return false;
         }
 
@@ -595,7 +598,9 @@ class UserAssignedCoursesService
         if (! $pivot) {
             return;
         }
-        if ($this->isDirectAssignment($user, $course, $pivot)) {
+        // cursul primit prin grupa de stagiu rămâne cât timp grupa i-l dă (InternshipService)
+        if ($this->isDirectAssignment($user, $course, $pivot)
+            || (string) ($pivot->assignment_source ?? '') === self::SOURCE_INTERNSHIP) {
             return;
         }
 
@@ -683,7 +688,7 @@ class UserAssignedCoursesService
         return array_values(array_unique($out));
     }
 
-    private function forgetUserCourseCaches(User $user): void
+    public function forgetUserCourseCaches(User $user): void
     {
         Cache::forget("dashboard_user_{$user->id}_stats");
         Cache::forget("profile_user_{$user->id}");

@@ -104,6 +104,11 @@ class Exam extends Model
      */
     public function isVisibleToLearner(User $user): bool
     {
+        // examenul final al grupei de stagiu e deschis stagiarilor ei în curs, oricum ar fi setat accesul
+        if (\App\Models\Internship::isFinalExamOf((int) $user->id, (int) $this->id)) {
+            return true;
+        }
+
         $settings = is_array($this->settings) ? $this->settings : [];
         $mode = $settings['access_mode'] ?? 'all_students';
         if ($mode === 'selected_students') {

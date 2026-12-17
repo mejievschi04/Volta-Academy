@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Course;
+use App\Support\CourseMapBuckets;
+use App\Models\Exam;
 use App\Models\CourseMap;
 use App\Models\Internship;
+use App\Models\InternshipGroup;
 use App\Models\Team;
 use App\Models\Test;
 use App\Models\User;
@@ -22,8 +26,10 @@ class InternshipAdminController extends Controller
     private const RELATIONS = [
         'user:id,name,email,status,last_login_at',
         'team:id,name',
-        'courseMap:id,name',
-        'finalTest:id,title',
+        'finalTeam:id,name',
+        'group:id,name,final_test_id,final_exam_id,final_team_id',
+        'group.finalTest:id,title',
+        'group.finalExam:id,title',
         'mentor:id,name',
     ];
 
@@ -33,6 +39,9 @@ class InternshipAdminController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        // lista e mereu la zi: cine a trecut între timp (sau înainte să existe încheierea automată) iese acum
+        $this->internships->finishCompleted();
+
         $query = $this->filtered($request);
 
         // numărătorile pe statut țin cont de celelalte filtre, nu și de statutul ales
@@ -66,10 +75,17 @@ class InternshipAdminController extends Controller
         )->deleteFileAfterSend(true);
     }
 
-    /** Filtrele listei în afară de statut: magazin, post, căutare după nume, email sau telefon. */
+    /** Filtrele listei în afară de statut: grupă, magazin, post, căutare după nume, email sau telefon. */
     private function filtered(Request $request)
     {
         $query = Internship::query()->with(self::RELATIONS)->orderByDesc('id');
+
+        $group = (string) $request->query('group_id', '');
+        if ($group === 'none') {
+            $query->whereNull('group_id');
+        } elseif (ctype_digit($group)) {
+            $query->where('group_id', (int) $group);
+        }
 
         $team = (string) $request->query('team_id', '');
         if (ctype_digit($team)) {
@@ -103,16 +119,23 @@ class InternshipAdminController extends Controller
         }
     }
 
-    /** Ce se poate alege în formular: magazine, programe, teste, responsabili și listele fixe. */
+    /** Ce se poate alege în formulare: grupe, magazine, programe, cursuri, teste, responsabili și listele fixe. */
     public function options(): JsonResponse
     {
         return response()->json([
             'statuses' => Internship::STATUSES,
             'positions' => Internship::POSITIONS,
             'sectors' => Internship::SECTORS,
+            'groups' => InternshipGroup::query()->orderByDesc('id')->get(['id', 'name', 'final_team_id']),
             'teams' => Team::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
-            'course_maps' => CourseMap::query()->orderBy('order')->orderBy('name')->get(['id', 'name']),
-            'tests' => Test::query()->orderBy('title')->get(['id', 'title', 'status']),
+            'courses' => Course::query()->where('status', 'published')->orderBy('title')->get(['id', 'title']),
+            // la grupă se pot adăuga dintr-o dată toate cursurile unei mape
+            'course_maps' => CourseMap::query()->whereNotIn('id', CourseMapBuckets::defaultMapIds())
+                ->with('courses:id')->orderBy('order')->orderBy('name')->get(['id', 'name'])
+                ->map(fn (CourseMap $map) => ['id' => $map->id, 'name' => $map->name, 'course_ids' => $map->courses->pluck('id')->values()]),
+            // evaluarea finală a grupei: doar examene de sine stătătoare și publicate (pagina Examene a cursantului).
+            // Testele rămân în cursurile lor.
+            'exams' => Exam::query()->whereNull('course_id')->where('status', 'published')->orderBy('title')->get(['id', 'title']),
             'mentors' => User::query()->whereIn('role', ['admin', 'instructor'])
                 ->where(fn ($q) => $q->where('status', 'active')->orWhereNull('status'))
                 ->orderBy('name')->get(['id', 'name']),
@@ -134,13 +157,15 @@ class InternshipAdminController extends Controller
             ->with('teams:id,name')
             ->orderBy('name')
             ->limit(20)
-            ->get(['id', 'name', 'email']);
+            ->get(['id', 'name', 'email', 'status']);
 
         return response()->json($users->map(fn (User $user) => [
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
             'team_id' => $user->teams->first()?->id,
+            // contul se reactivează când pornește stagiul (ex. suspendat la un stagiu vechi)
+            'suspended' => $user->status === 'suspended',
         ]));
     }
 
@@ -180,6 +205,23 @@ class InternshipAdminController extends Controller
             return response()->json(['message' => 'Cursantul are deja un stagiu în curs.'], 422);
         }
 
+        // un stagiu nou are nevoie de cont activ, altfel stagiarul nu poate intra să-l facă
+        // (ex. contul suspendat când s-a încheiat un stagiu vechi)
+        if ($user->status === 'suspended') {
+            $user->forceFill(['status' => 'active', 'suspended_reason' => null, 'suspended_until' => null])->save();
+        }
+
+        // magazinul necompletat se ia din echipa cursantului, dacă are una
+        if (empty($data['team_id'])) {
+            $data['team_id'] = $user->teams()->orderBy('teams.id')->value('teams.id');
+        }
+
+        // termenul necompletat se ia din grupă
+        $group = InternshipGroup::find($data['group_id']);
+        if (empty($data['due_at']) && $group?->due_at) {
+            $data['due_at'] = $group->due_at->format('Y-m-d');
+        }
+
         $internship = DB::transaction(function () use ($data, $request) {
             $internship = Internship::create([
                 ...$data,
@@ -198,7 +240,9 @@ class InternshipAdminController extends Controller
             return $internship;
         });
 
-        $assigned = $this->internships->assignProgram($internship);
+        $assigned = $this->internships->syncMember($internship, null, false);
+        $this->internships->finishCompleted([$internship->user_id]);
+        $internship->refresh();
 
         return response()->json([
             'internship' => $this->internships->rows(collect([$internship->load(self::RELATIONS)]))[0],
@@ -211,7 +255,7 @@ class InternshipAdminController extends Controller
         $internship = Internship::findOrFail($id);
         $data = $this->validated($request, false);
         $from = $internship->status;
-        $mapBefore = $internship->course_map_id;
+        $groupBefore = $internship->group_id ? (int) $internship->group_id : null;
 
         if (($data['status'] ?? $from) !== $from && in_array($data['status'], Internship::OPEN, true)
             && Internship::query()->where('user_id', $internship->user_id)->where('id', '!=', $internship->id)
@@ -233,10 +277,14 @@ class InternshipAdminController extends Controller
             }
         });
 
-        // programul se atribuie când stagiul (re)pornește sau primește alt program
-        $assigned = 0;
-        if ($internship->isOpen() && ($internship->course_map_id !== $mapBefore || ! in_array($from, Internship::OPEN, true))) {
-            $assigned = $this->internships->assignProgram($internship);
+        // programul grupei se atribuie când stagiul (re)pornește sau trece în altă grupă
+        $assigned = $this->internships->syncMember($internship, $groupBefore, in_array($from, Internship::OPEN, true));
+        if ($internship->isOpen()) {
+            $this->internships->finishCompleted([$internship->user_id]);
+            $internship->refresh();
+        } elseif ($internship->status === 'finished' && $from !== 'finished') {
+            // încheiat de admin: intră și el în echipa de final a grupei
+            $this->internships->joinFinalTeam($internship->load('group', 'user'));
         }
 
         if (! $internship->isOpen() && $request->boolean('suspend_account')) {
@@ -268,12 +316,12 @@ class InternshipAdminController extends Controller
     {
         $rules = [
             'phone' => ['nullable', 'string', 'max:32', 'regex:/^[0-9+()\-\s]*$/'],
+            'group_id' => [$creating ? 'required' : 'sometimes', 'nullable', 'integer', 'exists:internship_groups,id'],
             'team_id' => ['nullable', 'integer', 'exists:teams,id'],
+            'final_team_id' => ['nullable', 'integer', 'exists:teams,id'],
             'position' => [$creating ? 'required' : 'sometimes', Rule::in(array_keys(Internship::POSITIONS))],
             'sector' => ['nullable', Rule::in(array_keys(Internship::SECTORS))],
             'status' => ['sometimes', Rule::in(array_keys(Internship::STATUSES))],
-            'course_map_id' => ['nullable', 'integer', 'exists:course_maps,id'],
-            'final_test_id' => ['nullable', 'integer', 'exists:tests,id'],
             'mentor_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereIn('role', ['admin', 'instructor'])],
             'started_at' => ['nullable', 'date'],
             'due_at' => ['nullable', 'date', 'after_or_equal:started_at'],
@@ -287,6 +335,7 @@ class InternshipAdminController extends Controller
 
         $data = $request->validate($rules, [
             'due_at.after_or_equal' => 'Termenul nu poate fi înainte de start.',
+            'group_id.required' => 'Alege grupa de stagiu.',
             'phone.regex' => 'Telefonul poate conține doar cifre, spații, +, - și paranteze.',
         ]);
         unset($data['status_note'], $data['suspend_account']);

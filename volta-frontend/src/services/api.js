@@ -1227,6 +1227,34 @@ export const adminService = {
     return response.data;
   },
 
+  // Grupe de stagiu: stagiarii grupați doar între ei, cu cursurile și testul final al grupei.
+  /** `{ groups, ungrouped }`: grupele și câți stagiari în curs n-au încă grupă. */
+  getInternshipGroups: async () => {
+    const response = await api.get('/admin/internships/groups');
+    return {
+      groups: Array.isArray(response.data?.data) ? response.data.data : [],
+      ungrouped: Number(response.data?.ungrouped || 0),
+    };
+  },
+
+  createInternshipGroup: async (payload) => {
+    await ensureApiCsrfCookie();
+    const response = await api.post('/admin/internships/groups', payload);
+    return response.data;
+  },
+
+  updateInternshipGroup: async (id, payload) => {
+    await ensureApiCsrfCookie();
+    const response = await api.put(`/admin/internships/groups/${id}`, payload);
+    return response.data;
+  },
+
+  deleteInternshipGroup: async (id) => {
+    await ensureApiCsrfCookie();
+    const response = await api.delete(`/admin/internships/groups/${id}`);
+    return response.data;
+  },
+
   getUsersPage: async (params = {}) => {
     const response = await api.get('/admin/users', { params: { page: 1, per_page: 50, ...params } });
     return response.data;

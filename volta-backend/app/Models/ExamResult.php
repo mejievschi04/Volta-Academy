@@ -9,6 +9,17 @@ class ExamResult extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        // examenul final promovat (și corectat) poate încheia stagiul (InternshipService::finishCompleted)
+        static::saved(function (self $result) {
+            if ($result->passed && ! $result->needs_manual_review
+                && ($result->wasRecentlyCreated || $result->wasChanged(['passed', 'needs_manual_review']))) {
+                app(\App\Services\InternshipService::class)->finishCompletedQuietly((int) $result->user_id);
+            }
+        });
+    }
+
     protected $fillable = [
         'exam_id',
         'user_id',

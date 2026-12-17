@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Course;
-use App\Models\CourseMap;
 use App\Models\Internship;
+use App\Models\InternshipGroup;
 use App\Models\Team;
 use App\Models\Test;
 use App\Models\TestResult;
@@ -26,7 +26,7 @@ class InternshipAdminTest extends TestCase
 
     private Team $store;
 
-    private CourseMap $program;
+    private InternshipGroup $group;
 
     protected function setUp(): void
     {
@@ -34,7 +34,7 @@ class InternshipAdminTest extends TestCase
         $this->admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);
         $this->student = User::factory()->create(['role' => 'student', 'status' => 'active', 'name' => 'Ion Stagiar', 'last_login_at' => null]);
         $this->store = Team::create(['name' => 'Volta 1', 'owner_id' => $this->admin->id]);
-        $this->program = CourseMap::create(['name' => 'Stagiu Vânzător', 'visibility' => 'public', 'order' => 0]);
+        $this->group = InternshipGroup::create(['name' => 'Grupa ianuarie']);
     }
 
     private function start(array $extra = []): array
@@ -45,7 +45,7 @@ class InternshipAdminTest extends TestCase
                 'team_id' => $this->store->id,
                 'position' => 'vanzator',
                 'sector' => 'tehnic',
-                'course_map_id' => $this->program->id,
+                'group_id' => $this->group->id,
                 ...$extra,
             ])
             ->assertCreated()
@@ -56,7 +56,7 @@ class InternshipAdminTest extends TestCase
     {
         $published = Course::factory()->published()->create();
         $draft = Course::factory()->create(['status' => 'draft']);
-        $this->program->courses()->attach([$published->id => ['order' => 0], $draft->id => ['order' => 1]]);
+        $this->group->courses()->attach([$published->id => ['order' => 0], $draft->id => ['order' => 1]]);
 
         $body = $this->start();
 
@@ -72,9 +72,10 @@ class InternshipAdminTest extends TestCase
     {
         $done = Course::factory()->published()->create();
         $open = Course::factory()->published()->create();
-        $this->program->courses()->attach([$done->id => ['order' => 0], $open->id => ['order' => 1]]);
+        $this->group->courses()->attach([$done->id => ['order' => 0], $open->id => ['order' => 1]]);
         $test = Test::factory()->published()->create();
-        $id = $this->start(['final_test_id' => $test->id])['internship']['id'];
+        $this->group->update(['final_test_id' => $test->id]);
+        $id = $this->start()['internship']['id'];
 
         DB::table('course_user')->where('user_id', $this->student->id)->where('course_id', $done->id)->update(['completed_at' => now()]);
         foreach ([[60, false], [92, true]] as $i => [$percentage, $passed]) {
@@ -117,12 +118,14 @@ class InternshipAdminTest extends TestCase
     {
         $this->start();
         $this->actingAs($this->admin, 'sanctum')
-            ->postJson('/api/admin/internships', ['user_id' => $this->student->id, 'position' => 'casier'])
-            ->assertStatus(422);
+            ->postJson('/api/admin/internships', ['user_id' => $this->student->id, 'position' => 'casier', 'group_id' => $this->group->id])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Cursantul are deja un stagiu în curs.');
 
         $this->actingAs($this->admin, 'sanctum')
-            ->postJson('/api/admin/internships', ['user_id' => $this->admin->id, 'position' => 'casier'])
-            ->assertStatus(422);
+            ->postJson('/api/admin/internships', ['user_id' => $this->admin->id, 'position' => 'casier', 'group_id' => $this->group->id])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Doar un cursant poate fi stagiar.');
 
         $this->actingAs($this->admin, 'sanctum')
             ->getJson('/api/admin/internships/candidates?search=Ion')
@@ -185,7 +188,8 @@ class InternshipAdminTest extends TestCase
     public function test_export_has_the_matrix_columns_and_respects_filters(): void
     {
         $test = Test::factory()->published()->create();
-        $this->start(['phone' => '069 123 456', 'final_test_id' => $test->id]);
+        $this->group->update(['final_test_id' => $test->id]);
+        $this->start(['phone' => '069 123 456']);
         $other = User::factory()->create(['role' => 'student', 'status' => 'active', 'name' => 'Ana Finisat']);
         Internship::create(['user_id' => $other->id, 'position' => 'casier', 'status' => 'finished']);
 
@@ -198,13 +202,14 @@ class InternshipAdminTest extends TestCase
         $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
         $zip->close();
 
-        foreach (['Nume / Prenume', 'Telefon', 'Magazin', 'Cursuri finisate', 'DDL', 'Test Final Stagiu'] as $header) {
+        foreach (['Nume / Prenume', 'Telefon', 'Grupă', 'Magazin', 'Cursuri finisate', 'DDL', 'Test Final Stagiu'] as $header) {
             $this->assertStringContainsString($header, $sheet);
         }
         $this->assertStringContainsString('Ion Stagiar', $sheet);
         $this->assertStringContainsString('069 123 456', $sheet);
         $this->assertStringContainsString('neaccesat', $sheet);
-        $this->assertStringContainsString('<autoFilter ref="A1:N', $sheet);
+        $this->assertStringContainsString('Grupa ianuarie', $sheet);
+        $this->assertStringContainsString('<autoFilter ref="A1:O', $sheet);
         $this->assertStringNotContainsString('>Statut<', $sheet);
         $this->assertStringNotContainsString('Ana Finisat', $sheet);
     }
@@ -215,8 +220,13 @@ class InternshipAdminTest extends TestCase
         \Illuminate\Support\Facades\Schema::drop('internships');
         \App\Support\SchemaCache::flush();
 
-        $this->actingAs($this->admin, 'sanctum')->getJson('/api/admin/users')->assertOk();
-        $this->actingAs($this->admin, 'sanctum')->getJson('/api/admin/users?kind=interns')->assertOk();
+        try {
+            $this->actingAs($this->admin, 'sanctum')->getJson('/api/admin/users')->assertOk();
+            $this->actingAs($this->admin, 'sanctum')->getJson('/api/admin/users?kind=interns')->assertOk();
+        } finally {
+            // tabela revine la rollback; testele următoare nu trebuie să moștenească „nu există”
+            \App\Support\SchemaCache::flush();
+        }
     }
 
     public function test_instructors_cannot_and_analysts_only_read(): void

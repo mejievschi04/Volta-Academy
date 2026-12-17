@@ -9,12 +9,12 @@ import { LEAVING_STATUSES, formatDate, formatDateTime, progressLabel, scoreLabel
 
 const EMPTY = {
 	phone: '',
+	group_id: '',
 	team_id: '',
+	final_team_id: '',
 	position: '',
 	sector: '',
 	status: 'active',
-	course_map_id: '',
-	final_test_id: '',
 	mentor_id: '',
 	started_at: '',
 	due_at: '',
@@ -23,12 +23,12 @@ const EMPTY = {
 
 const fromInternship = (row) => ({
 	phone: row.phone || '',
+	group_id: row.group?.id ? String(row.group.id) : '',
 	team_id: row.team?.id ? String(row.team.id) : '',
+	final_team_id: row.final_team?.id ? String(row.final_team.id) : '',
 	position: row.position || '',
 	sector: row.sector || '',
 	status: row.status,
-	course_map_id: row.course_map?.id ? String(row.course_map.id) : '',
-	final_test_id: row.final_test?.id ? String(row.final_test.id) : '',
 	mentor_id: row.mentor?.id ? String(row.mentor.id) : '',
 	started_at: row.started_at || '',
 	due_at: row.due_at || '',
@@ -45,10 +45,18 @@ const apiMessage = (error, fallback) => {
 	return (Array.isArray(first) ? first[0] : null) || data?.message || fallback;
 };
 
-/** Pornirea și editarea unui stagiu, cu istoricul statutului. `internshipId` lipsă = stagiu nou. */
-const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, onSaved }) => {
+/**
+ * Pornirea și editarea unui stagiu, cu istoricul statutului. `internshipId` lipsă = stagiu nou.
+ * `defaultGroupId` = grupa deschisă pe pagină. Termenul necompletat se ia din grupă.
+ */
+const InternshipFormModal = ({ open, internshipId, options, defaultGroupId = '', canEdit, onClose, onSaved }) => {
 	const { success: showSuccess, error: showError } = useToast();
 	const [form, setForm] = useState(EMPTY);
+	// echipa de după stagiu a grupei alese, ca valoare implicită
+	const groupFinalTeam = useMemo(() => {
+		const teamId = (options?.groups || []).find((group) => String(group.id) === form.group_id)?.final_team_id;
+		return teamId ? (options?.teams || []).find((team) => team.id === teamId) || null : null;
+	}, [options, form.group_id]);
 	const [detail, setDetail] = useState(null);
 	const [fetching, setFetching] = useState(false);
 	const [saving, setSaving] = useState(false);
@@ -57,7 +65,7 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [search, setSearch] = useState('');
 	const [candidates, setCandidates] = useState([]);
-	const [student, setStudent] = useState(null);
+	const [students, setStudents] = useState([]); // stagiu nou: unul sau mai mulți cursanți deodată
 
 	const editing = Boolean(internshipId);
 	const current = detail?.internship;
@@ -71,10 +79,10 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 		setSuspend(false);
 		setSearch('');
 		setCandidates([]);
-		setStudent(null);
+		setStudents([]);
 		setDetail(null);
 		if (!internshipId) {
-			setForm({ ...EMPTY, started_at: today() });
+			setForm({ ...EMPTY, started_at: today(), group_id: defaultGroupId ? String(defaultGroupId) : '' });
 			return;
 		}
 		let cancelled = false;
@@ -88,10 +96,12 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 			.catch((error) => !cancelled && showError(apiMessage(error, 'Nu s-a putut încărca stagiul.')))
 			.finally(() => !cancelled && setFetching(false));
 		return () => { cancelled = true; };
+		// grupa aleasă la deschidere nu redeschide formularul
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [open, internshipId, showError]);
 
 	useEffect(() => {
-		if (editing || student) return undefined;
+		if (editing) return undefined;
 		const query = search.trim();
 		if (query.length < 2) {
 			setCandidates([]);
@@ -107,7 +117,7 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [search, editing, student]);
+	}, [search, editing]);
 
 	const set = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }));
 
@@ -116,31 +126,67 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 	const sectors = useMemo(() => Object.entries(options?.sectors || {}), [options]);
 
 	const pickStudent = (row) => {
-		setStudent(row);
+		const next = students.some((picked) => picked.id === row.id) ? students : [...students, row];
+		setStudents(next);
+		setSearch('');
 		setCandidates([]);
-		// magazinul se ia din echipa cursantului, dacă are una
-		if (row.team_id) setForm((prev) => ({ ...prev, team_id: prev.team_id || String(row.team_id) }));
+		// un singur cursant: magazinul se ia din echipa lui. Mai mulți: fiecare își păstrează magazinul
+		// (serverul îl ia din echipa fiecăruia), dacă adminul nu alege unul comun.
+		setForm((prev) => {
+			if (next.length === 1) return { ...prev, team_id: prev.team_id || (row.team_id ? String(row.team_id) : '') };
+			const autoFilled = prev.team_id && String(next[0].team_id || '') === prev.team_id;
+			return autoFilled ? { ...prev, team_id: '' } : prev;
+		});
 	};
+	const unpickStudent = (id) => setStudents((prev) => prev.filter((picked) => picked.id !== id));
+	const visibleCandidates = candidates.filter((row) => !students.some((picked) => picked.id === row.id));
 
 	const submit = async (event) => {
 		event.preventDefault();
-		if (!editing && !student) {
-			showError('Alege cursantul care începe stagiul.');
+		if (!editing && students.length === 0) {
+			showError('Alege cel puțin un cursant.');
 			return;
 		}
 		setSaving(true);
 		try {
 			const payload = toPayload(form);
-			const result = editing
-				? await adminService.updateInternship(internshipId, {
-					...payload,
-					status_note: statusChanged ? statusNote.trim() || null : null,
-					suspend_account: statusChanged && LEAVING_STATUSES.includes(form.status) && suspend,
-				})
-				: await adminService.createInternship({ ...payload, user_id: student.id });
+			if (!editing) {
+				// fiecare cursant primește stagiul lui; telefonul se completează doar când e unul singur
+				const shared = students.length > 1 ? { ...payload, phone: null } : payload;
+				const failed = [];
+				let assigned = 0;
+				for (const picked of students) {
+					try {
+						const result = await adminService.createInternship({ ...shared, user_id: picked.id });
+						assigned = Number(result?.assigned_courses || 0);
+					} catch (error) {
+						failed.push(`${picked.name}: ${apiMessage(error, 'nu s-a putut porni')}`);
+					}
+				}
+				const started = students.length - failed.length;
+				if (started > 0) {
+					const courses = `${assigned} ${assigned === 1 ? 'curs' : 'cursuri'} ale grupei`;
+					showSuccess(started === 1
+						? `Stagiul a pornit.${assigned > 0 ? ` A primit ${courses}.` : ''}`
+						: `${started} stagii au pornit.${assigned > 0 ? ` Fiecare a primit ${courses}.` : ''}`);
+				}
+				if (failed.length > 0) {
+					showError(failed.join(' · '));
+					setStudents((prev) => prev.filter((picked) => failed.some((line) => line.startsWith(`${picked.name}:`))));
+					if (started > 0) onSaved({ keepOpen: true });
+					return;
+				}
+				onSaved();
+				return;
+			}
+			const result = await adminService.updateInternship(internshipId, {
+				...payload,
+				status_note: statusChanged ? statusNote.trim() || null : null,
+				suspend_account: statusChanged && LEAVING_STATUSES.includes(form.status) && suspend,
+			});
 			const assigned = Number(result?.assigned_courses || 0);
 			showSuccess(assigned > 0
-				? `Stagiul e salvat. Programul i-a fost atribuit: ${assigned} ${assigned === 1 ? 'curs' : 'cursuri'}.`
+				? `Stagiul e salvat. Programul grupei i-a fost atribuit: ${assigned} ${assigned === 1 ? 'curs' : 'cursuri'}.`
 				: 'Stagiul e salvat.');
 			onSaved();
 		} catch (error) {
@@ -197,9 +243,9 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 										<div><dt>Email</dt><dd>{current.user?.email || '—'}</dd></div>
 										<div>
 											<dt>Program</dt>
-											<dd>{progress ? `${progress.completed} din ${progress.total} cursuri` : 'Fără program'}</dd>
+											<dd>{progress ? `${progress.completed} din ${progress.total} cursuri` : current.group ? 'Grupa n-are cursuri' : 'Fără grupă'}</dd>
 										</div>
-										<div><dt>Test final</dt><dd>{score ? score.text : 'Nesusținut'}</dd></div>
+										<div><dt>Evaluare finală</dt><dd>{score ? score.text : current.final_test ? 'Nesusținută' : '—'}</dd></div>
 										<div>
 											<dt>Platforma</dt>
 											<dd>{current.user?.never_logged_in ? 'N-a intrat încă' : 'A intrat'}</dd>
@@ -209,52 +255,86 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 
 								{!editing && (
 									<div className="va-field internship-dialog__student">
-										<label htmlFor="internship-student">Cursant</label>
-										{student ? (
-											<div className="internship-dialog__picked">
-												<b>{student.name}</b>
-												<small>{student.email}</small>
-												<button type="button" className="lms-btn-secondary lms-btn-sm" onClick={() => { setStudent(null); setSearch(''); }}>
-													Schimbă
-												</button>
-											</div>
-										) : (
-											<>
-												<div className="internship-dialog__search">
-													<MagnifyingGlass size={18} aria-hidden="true" />
-													<input
-														id="internship-student"
-														type="search"
-														className="admin-form-input"
-														placeholder="Caută după nume sau email"
-														value={search}
-														onChange={(event) => setSearch(event.target.value)}
-														data-modal-initial-focus
-													/>
-												</div>
-												<p className="va-field__hint">Apar doar cursanții care nu au deja un stagiu în curs.</p>
-												{candidates.length > 0 && (
-													<ul className="va-list va-list--scroll" aria-label="Cursanți găsiți">
-														{candidates.map((row) => (
-															<li key={row.id}>
-																<span className="internship-dialog__candidate">
-																	<b>{row.name}</b>
-																	<small>{row.email}</small>
-																</span>
-																<button type="button" className="lms-btn-secondary lms-btn-sm" onClick={() => pickStudent(row)}>
-																	Alege
-																</button>
-															</li>
-														))}
-													</ul>
-												)}
-											</>
+										<label htmlFor="internship-student">Cursanți</label>
+										{students.length > 0 && (
+											<ul className="va-list" aria-label="Cursanți aleși">
+												{students.map((picked) => (
+													<li key={picked.id}>
+														<span className="internship-dialog__candidate">
+															<b>{picked.name}</b>
+															<small>{picked.email}</small>
+															{picked.suspended && <small className="internship-dialog__suspended">Cont suspendat: se reactivează când pornești stagiul</small>}
+														</span>
+														<button type="button" className="lms-btn-secondary lms-btn-sm" onClick={() => unpickStudent(picked.id)} aria-label={`Scoate ${picked.name}`}>
+															Scoate
+														</button>
+													</li>
+												))}
+											</ul>
+										)}
+										<div className="internship-dialog__search">
+											<MagnifyingGlass size={18} aria-hidden="true" />
+											<input
+												id="internship-student"
+												type="search"
+												className="admin-form-input"
+												placeholder={students.length > 0 ? 'Mai adaugă un cursant' : 'Caută după nume sau email'}
+												value={search}
+												onChange={(event) => setSearch(event.target.value)}
+												data-modal-initial-focus
+											/>
+										</div>
+										<p className="va-field__hint">Poți alege mai mulți cursanți deodată. Apar doar cei care nu au deja un stagiu în curs.</p>
+										{visibleCandidates.length > 0 && (
+											<ul className="va-list va-list--scroll" aria-label="Cursanți găsiți">
+												{visibleCandidates.map((row) => (
+													<li key={row.id}>
+														<span className="internship-dialog__candidate">
+															<b>{row.name}</b>
+															<small>{row.email}{row.suspended ? ' · cont suspendat' : ''}</small>
+														</span>
+														<button type="button" className="lms-btn-secondary lms-btn-sm" onClick={() => pickStudent(row)}>
+															Alege
+														</button>
+													</li>
+												))}
+											</ul>
 										)}
 									</div>
 								)}
 
 								<div className="va-form-grid">
+									<div className="va-field va-field--full">
+										<label htmlFor="internship-group">Grupă</label>
+										<select id="internship-group" className="admin-form-input" value={form.group_id} onChange={set('group_id')} required={!editing}>
+											<option value="" disabled={!editing}>{editing ? 'Fără grupă' : 'Alege grupa'}</option>
+											{(options?.groups || []).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+										</select>
+										<p className="va-field__hint">Primește cursurile grupei. Când le termină și trece evaluarea finală, stagiul se încheie singur.</p>
+									</div>
 									<div className="va-field">
+										<label htmlFor="internship-position">Post</label>
+										<select id="internship-position" className="admin-form-input" value={form.position} onChange={set('position')} required>
+											<option value="" disabled>Alege postul</option>
+											{positions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+										</select>
+									</div>
+									<div className="va-field">
+										<label htmlFor="internship-team">Magazin</label>
+										<select id="internship-team" className="admin-form-input" value={form.team_id} onChange={set('team_id')}>
+											<option value="">{!editing && students.length > 1 ? 'Al fiecăruia (din echipa lui)' : 'Neales'}</option>
+											{(options?.teams || []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+										</select>
+									</div>
+									<div className="va-field va-field--full">
+										<label htmlFor="internship-final-team">Echipa după stagiu</label>
+										<select id="internship-final-team" className="admin-form-input" value={form.final_team_id} onChange={set('final_team_id')}>
+											<option value="">{groupFinalTeam ? `Ca la grupă (${groupFinalTeam.name})` : 'Ca la grupă (nicio echipă)'}</option>
+											{(options?.teams || []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+										</select>
+										<p className="va-field__hint">Când își încheie stagiul, trece singur în această echipă: primește cursurile ei și iese din echipele de dinainte.</p>
+									</div>
+									{(editing || students.length <= 1) && <div className="va-field">
 										<label htmlFor="internship-phone">Telefon <span className="va-field__optional">(opțional)</span></label>
 										<input
 											id="internship-phone"
@@ -267,34 +347,15 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 											onChange={set('phone')}
 											placeholder="069 123 456"
 										/>
-									</div>
-									<div className="va-field">
-										<label htmlFor="internship-team">Magazin</label>
-										<select id="internship-team" className="admin-form-input" value={form.team_id} onChange={set('team_id')}>
-											<option value="">Neales</option>
-											{(options?.teams || []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-										</select>
-									</div>
-									<div className="va-field">
-										<label htmlFor="internship-position">Post</label>
-										<select id="internship-position" className="admin-form-input" value={form.position} onChange={set('position')} required>
-											<option value="" disabled>Alege postul</option>
-											{positions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-										</select>
-									</div>
-									<div className="va-field">
-										<label htmlFor="internship-sector">Sector <span className="va-field__optional">(opțional)</span></label>
-										<select id="internship-sector" className="admin-form-input" value={form.sector} onChange={set('sector')}>
-											<option value="">Fără sector</option>
-											{sectors.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-										</select>
-									</div>
-									<div className="va-field">
-										<label htmlFor="internship-status">Statut</label>
-										<select id="internship-status" className="admin-form-input" value={form.status} onChange={set('status')}>
-											{statuses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-										</select>
-									</div>
+									</div>}
+									{editing && (
+										<div className="va-field">
+											<label htmlFor="internship-status">Statut</label>
+											<select id="internship-status" className="admin-form-input" value={form.status} onChange={set('status')}>
+												{statuses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+											</select>
+										</div>
+									)}
 
 									{statusChanged && (
 										<div className="va-field va-field--full">
@@ -318,43 +379,40 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 											)}
 										</div>
 									)}
-
-									<div className="va-field">
-										<label htmlFor="internship-map">Program de stagiu</label>
-										<select id="internship-map" className="admin-form-input" value={form.course_map_id} onChange={set('course_map_id')}>
-											<option value="">Fără program</option>
-											{(options?.course_maps || []).map((map) => <option key={map.id} value={map.id}>{map.name}</option>)}
-										</select>
-										<p className="va-field__hint">Cursurile publicate din mapă i se atribuie cât timp stagiul e în curs.</p>
-									</div>
-									<div className="va-field">
-										<label htmlFor="internship-test">Test final <span className="va-field__optional">(opțional)</span></label>
-										<select id="internship-test" className="admin-form-input" value={form.final_test_id} onChange={set('final_test_id')}>
-											<option value="">Fără test final</option>
-											{(options?.tests || []).map((test) => <option key={test.id} value={test.id}>{test.title}</option>)}
-										</select>
-										<p className="va-field__hint">Nota se ia din rezultatele cursantului.</p>
-									</div>
-									<div className="va-field">
-										<label htmlFor="internship-started">Start</label>
-										<input id="internship-started" type="date" className="admin-form-input" value={form.started_at} onChange={set('started_at')} />
-									</div>
-									<div className="va-field">
-										<label htmlFor="internship-due">Termen (DDL) <span className="va-field__optional">(opțional)</span></label>
-										<input id="internship-due" type="date" className="admin-form-input" min={form.started_at || undefined} value={form.due_at} onChange={set('due_at')} />
-									</div>
-									<div className="va-field">
-										<label htmlFor="internship-mentor">Responsabil <span className="va-field__optional">(opțional)</span></label>
-										<select id="internship-mentor" className="admin-form-input" value={form.mentor_id} onChange={set('mentor_id')}>
-											<option value="">Nimeni</option>
-											{(options?.mentors || []).map((mentor) => <option key={mentor.id} value={mentor.id}>{mentor.name}</option>)}
-										</select>
-									</div>
-									<div className="va-field va-field--full">
-										<label htmlFor="internship-notes">Note <span className="va-field__optional">(opțional)</span></label>
-										<textarea id="internship-notes" rows={3} value={form.notes} onChange={set('notes')} placeholder="Ex: transferat la Volta 3, revine vara" />
-									</div>
 								</div>
+
+								<details className="internship-dialog__more">
+									<summary>Mai multe detalii</summary>
+									<div className="va-form-grid">
+										<div className="va-field">
+											<label htmlFor="internship-sector">Sector</label>
+											<select id="internship-sector" className="admin-form-input" value={form.sector} onChange={set('sector')}>
+												<option value="">Fără sector</option>
+												{sectors.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+											</select>
+										</div>
+										<div className="va-field">
+											<label htmlFor="internship-mentor">Responsabil</label>
+											<select id="internship-mentor" className="admin-form-input" value={form.mentor_id} onChange={set('mentor_id')}>
+												<option value="">Nimeni</option>
+												{(options?.mentors || []).map((mentor) => <option key={mentor.id} value={mentor.id}>{mentor.name}</option>)}
+											</select>
+										</div>
+										<div className="va-field">
+											<label htmlFor="internship-started">Start</label>
+											<input id="internship-started" type="date" className="admin-form-input" value={form.started_at} onChange={set('started_at')} />
+										</div>
+										<div className="va-field">
+											<label htmlFor="internship-due">Termen (DDL)</label>
+											<input id="internship-due" type="date" className="admin-form-input" min={form.started_at || undefined} value={form.due_at} onChange={set('due_at')} />
+											{!editing && <p className="va-field__hint">Gol = termenul grupei.</p>}
+										</div>
+										<div className="va-field va-field--full">
+											<label htmlFor="internship-notes">Note</label>
+											<textarea id="internship-notes" rows={3} value={form.notes} onChange={set('notes')} placeholder="Ex: transferat la Volta 3, revine vara" />
+										</div>
+									</div>
+								</details>
 							</fieldset>
 						)}
 
@@ -414,7 +472,7 @@ const InternshipFormModal = ({ open, internshipId, options, canEdit, onClose, on
 						</button>
 						{canEdit && (
 							<button type="submit" className="va-btn-save lms-btn-primary" disabled={saving || loading}>
-								{saving ? 'Se salvează…' : editing ? 'Salvează' : 'Pornește stagiul'}
+								{saving ? 'Se salvează…' : editing ? 'Salvează' : students.length > 1 ? `Pornește stagiul (${students.length})` : 'Pornește stagiul'}
 							</button>
 						)}
 					</footer>

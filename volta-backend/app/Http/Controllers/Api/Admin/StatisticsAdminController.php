@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Course;
 use App\Models\Team;
 use App\Models\TestResult;
+use App\Models\Internship;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Support\SchemaCache;
@@ -95,6 +96,8 @@ class StatisticsAdminController extends Controller
             $query = DB::table('course_user')
                 ->join('users', 'users.id', '=', 'course_user.user_id')
                 ->where('users.role', 'student')
+                // stagiarii în curs au raportul lor, pe pagina Stagiari
+                ->tap(fn ($q) => Internship::excludeOpenInterns($q))
                 ->select(
                     'course_user.user_id',
                     'course_user.course_id',
@@ -165,7 +168,9 @@ class StatisticsAdminController extends Controller
 
             $query = DB::table('test_results')
                 ->join('users', 'users.id', '=', 'test_results.user_id')
-                ->where('users.role', 'student');
+                ->where('users.role', 'student')
+                // stagiarii în curs au raportul lor, pe pagina Stagiari
+                ->tap(fn ($q) => Internship::excludeOpenInterns($q));
 
             if ($hasTestsTable && $hasTestIdColumn) {
                 $query->leftJoin('tests', 'tests.id', '=', 'test_results.test_id');
@@ -241,7 +246,9 @@ class StatisticsAdminController extends Controller
 
             $query = DB::table('exam_results')
                 ->join('users', 'users.id', '=', 'exam_results.user_id')
-                ->where('users.role', 'student');
+                ->where('users.role', 'student')
+                // stagiarii în curs au raportul lor, pe pagina Stagiari
+                ->tap(fn ($q) => Internship::excludeOpenInterns($q));
 
             if ($hasExamsTable && $hasExamIdColumn) {
                 $query->leftJoin('exams', 'exams.id', '=', 'exam_results.exam_id');
@@ -329,7 +336,8 @@ class StatisticsAdminController extends Controller
         $studentsQuery = User::select('id', 'name', 'email', 'created_at')
             ->with(['teams:id,name'])
             ->where('role', 'student')
-            ->when($userId, fn ($q) => $q->where('id', (int) $userId));
+            ->when($userId, fn ($q) => $q->where('id', (int) $userId))
+            ->when(! $userId, fn ($q) => Internship::excludeOpenInterns($q));
 
         if ($from && $to && !$userId) {
             if ($activityUserIds->isEmpty()) {
@@ -405,6 +413,8 @@ class StatisticsAdminController extends Controller
         $query = DB::table('lesson_progress as lp')
             ->join('users', 'users.id', '=', 'lp.user_id')
             ->where('users.role', 'student')
+            // stagiarii în curs au raportul lor, pe pagina Stagiari
+            ->tap(fn ($q) => Internship::excludeOpenInterns($q))
             ->join('lessons as l', 'l.id', '=', 'lp.lesson_id');
 
         if ($lessonHasModuleId && $moduleHasCourseId) {

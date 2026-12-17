@@ -372,6 +372,10 @@ Route::middleware([
     Route::get('/internships/options', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'options']);
     Route::get('/internships/export', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'export']);
     Route::get('/internships/candidates', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'candidates']);
+    Route::get('/internships/groups', [\App\Http\Controllers\Api\Admin\InternshipGroupAdminController::class, 'index']);
+    Route::post('/internships/groups', [\App\Http\Controllers\Api\Admin\InternshipGroupAdminController::class, 'store']);
+    Route::put('/internships/groups/{id}', [\App\Http\Controllers\Api\Admin\InternshipGroupAdminController::class, 'update'])->whereNumber('id');
+    Route::delete('/internships/groups/{id}', [\App\Http\Controllers\Api\Admin\InternshipGroupAdminController::class, 'destroy'])->whereNumber('id');
     Route::get('/internships/{id}', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'show'])->whereNumber('id');
     Route::post('/internships', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'store']);
     Route::put('/internships/{id}', [\App\Http\Controllers\Api\Admin\InternshipAdminController::class, 'update'])->whereNumber('id');

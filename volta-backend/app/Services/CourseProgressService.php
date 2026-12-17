@@ -588,6 +588,8 @@ class CourseProgressService
             if (StudentActivityLogger::logCompletedCourseIfFirst($user, $course)) {
                 app(NotificationService::class)->notifyCourseCompleted($user, $course);
             }
+            // ultimul curs al grupei de stagiu poate încheia stagiul
+            app(InternshipService::class)->finishCompletedQuietly((int) $user->id);
         }
     }
 
@@ -616,6 +618,7 @@ class CourseProgressService
             ]);
         }
         $this->forgetUserProgressCache($user, $course->id);
+        app(InternshipService::class)->finishCompletedQuietly((int) $user->id);
     }
 
     /**

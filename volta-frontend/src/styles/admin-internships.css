@@ -1,6 +1,8 @@
 /* Stagiari: grila (ca matricea din Excel) și fereastra unui stagiu. Filtrele vin de la pagina Utilizatori. */
 
-.admin-internships-page {
+/* ferestrele se deschid în afara paginii, deci variabila se pune și pe ele */
+.admin-internships-page,
+.internship-dialog {
 	--internship-danger-text: rgb(185, 28, 28);
 }
 
@@ -228,8 +230,162 @@
 	white-space: nowrap;
 }
 
+/* Grupele de stagiu: un buton pe grupă deasupra grilei, cu numărul de stagiari în curs */
+.internship-groups {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0 0 12px;
+}
+
+/* !important pe culori: light-theme-wcag.css dă tuturor butoanelor fundal și culoare cu o regulă foarte specifică */
+.admin-internships-page .internship-groups__chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+	padding: 6px 14px !important;
+	border: 1px solid var(--btn-outline-border, var(--border-primary)) !important;
+	border-radius: 999px;
+	background: var(--bg-elevated) !important;
+	color: var(--text-primary) !important;
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.admin-internships-page .internship-groups__chip:hover {
+	border-color: var(--btn-outline-border-hover, var(--text-secondary)) !important;
+}
+
+.admin-internships-page .internship-groups__chip[aria-pressed='true'] {
+	border-color: var(--text-primary) !important;
+	background: var(--text-primary) !important;
+	color: var(--bg-elevated) !important;
+}
+
+.internship-groups__chip small {
+	min-width: 20px;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--bg-secondary);
+	color: var(--text-primary);
+	font-size: 0.75rem;
+	font-weight: 700;
+	text-align: center;
+}
+
+.internship-groups__chip[aria-pressed='true'] small {
+	background: var(--bg-elevated);
+	color: var(--text-primary);
+}
+
+/* Rezumatul grupei alese: programul, testul final, perioada și responsabilul */
+.internship-group-summary {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	margin: 0 0 12px;
+	padding: 14px 16px;
+	border: 1px solid var(--border-primary);
+	border-radius: 12px;
+	background: var(--bg-elevated);
+}
+
+.internship-group-summary h2 {
+	margin: 0 0 8px;
+	color: var(--text-primary);
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+.internship-group-summary dl {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 28px;
+	margin: 0;
+}
+
+.internship-group-summary dt {
+	color: var(--text-secondary);
+	font-size: 0.75rem;
+}
+
+.internship-group-summary dd {
+	margin: 0;
+	color: var(--text-primary);
+	font-size: 0.875rem;
+}
+
+/* „Arată și stagiile încheiate”: stagiile încheiate apar estompate, cu statutul sub nume */
+.admin-internships-page .internship-ended-toggle {
+	font-size: 0.875rem;
+	white-space: nowrap;
+}
+
+.internship-grid tbody tr.internship-row--ended > * {
+	color: var(--text-secondary);
+}
+
+.internship-grid .internship-ended {
+	display: block;
+	color: var(--text-secondary);
+	font-size: 0.75rem;
+}
+
+.internship-dialog__lead {
+	margin: 0 0 16px;
+	color: var(--text-secondary);
+	font-size: 0.875rem;
+}
+
+/* Detaliile rar folosite ale stagiului stau strânse */
+.internship-dialog__more {
+	margin-top: 16px;
+	border-top: 1px solid var(--border-primary);
+	padding-top: 12px;
+}
+
+.internship-dialog__more summary {
+	margin-bottom: 12px;
+	color: var(--text-primary);
+	font-size: 0.875rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.internship-dialog__more:not([open]) summary {
+	margin-bottom: 0;
+}
+
+.internship-group-courses__add {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 8px;
+}
+
+.internship-group-courses {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.internship-group-courses .va-dialog__section-title {
+	margin: 0;
+}
+
 /* Pe telefon fiecare stagiar e un card: numele sus, restul ca perechi etichetă–valoare */
 @media (max-width: 768px) {
+	.internship-group-summary {
+		flex-direction: column;
+	}
+
+	.internship-group-courses__add {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
 	.internship-grid-wrap {
 		max-height: none;
 		overflow: visible;
@@ -354,8 +510,9 @@
 	pointer-events: none;
 }
 
-html body .internship-dialog .internship-dialog__search input {
-	padding-left: 38px;
+/* dialog-system.css pune padding cu !important pe toate câmpurile; aici e nevoie de loc pentru lupă */
+html body .va-dialog.internship-dialog .internship-dialog__fields .internship-dialog__search input[type='search'].admin-form-input {
+	padding-left: 38px !important;
 }
 
 .internship-dialog__picked {
@@ -441,4 +598,26 @@ html body .internship-dialog .internship-dialog__delete {
 		order: 1;
 		margin-right: 0;
 	}
+}
+
+/* Avertisment în fereastra grupei (ex.: testul final nu e în cursurile grupei) */
+/* !important: tema luminoasă dă tuturor paragrafelor culoarea textului, tot cu !important */
+html body .internship-dialog p.va-field__error {
+	margin: 4px 0 0;
+	color: var(--internship-danger-text) !important;
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+/* !important: tema luminoasă dă tuturor paragrafelor culoarea textului, tot cu !important */
+html body .admin-internships-page p.internship-group-summary__warning {
+	margin: 10px 0 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--internship-danger-text) !important;
+}
+
+html body .internship-dialog small.internship-dialog__suspended {
+	color: var(--internship-danger-text) !important;
+	font-weight: 600;
 }

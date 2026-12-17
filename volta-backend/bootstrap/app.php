@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule): void {
         $schedule->command('volta:backup')->hourly();
         $schedule->command('volta:remind-invitation-expiry')->hourly();
+        $schedule->command('volta:finish-internships')->hourly();
         $schedule->command('volta:compact-activity')->weeklyOn(0, '03:30');
         $schedule->command('volta:generate-thumbnails')->dailyAt('03:00');
     })

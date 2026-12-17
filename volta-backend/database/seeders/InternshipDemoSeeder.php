@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Course;
 use App\Models\CourseMap;
 use App\Models\Internship;
+use App\Models\InternshipGroup;
 use App\Models\Team;
 use App\Models\Test;
 use App\Models\TestResult;
@@ -25,6 +26,9 @@ class InternshipDemoSeeder extends Seeder
     public const EMAIL_DOMAIN = 'stagiari.test';
 
     public const MAP_NAME = 'Program stagiu (date de test)';
+
+    /** Grupele de stagiu create de seeder; prima ia stagiarii cu index par, a doua pe cei cu index impar. */
+    public const GROUP_NAMES = ['Grupa magazine (date de test)', 'Grupa Call Center și casieri (date de test)'];
 
     public function run(): void
     {
@@ -48,6 +52,17 @@ class InternshipDemoSeeder extends Seeder
         $map = CourseMap::create(['name' => self::MAP_NAME, 'description' => 'Creată de InternshipDemoSeeder.', 'visibility' => 'private', 'created_by' => $admin?->id, 'order' => 999]);
         $map->courses()->attach($courseIds->mapWithKeys(fn ($id, $i) => [$id => ['order' => $i]])->all());
         $finalTest = Test::where('status', 'published')->orderBy('id')->first();
+        $groups = collect(self::GROUP_NAMES)->map(function ($name) use ($admin, $finalTest, $courseIds) {
+            $group = InternshipGroup::create([
+                'name' => $name,
+                'final_test_id' => $finalTest?->id,
+                'due_at' => now()->addDays(30)->toDateString(),
+                'created_by' => $admin?->id,
+            ]);
+            $group->courses()->attach($courseIds->mapWithKeys(fn ($id, $i) => [$id => ['order' => $i]])->all());
+
+            return $group;
+        });
 
         // [nume, magazin, post, sector, statut, zile de la start, zile până la termen, cursuri terminate, nota la test, a intrat]
         $rows = [
@@ -92,8 +107,7 @@ class InternshipDemoSeeder extends Seeder
                 'position' => $position,
                 'sector' => $sector,
                 'status' => $status,
-                'course_map_id' => $map->id,
-                'final_test_id' => $finalTest?->id,
+                'group_id' => $groups[$i % 2]->id,
                 'mentor_id' => $admin?->id,
                 'started_at' => $start->toDateString(),
                 'due_at' => now()->addDays($dueIn)->toDateString(),
@@ -134,7 +148,7 @@ class InternshipDemoSeeder extends Seeder
                     'started_at' => $index < $done ? $start->copy()->addDays($index + 1) : null,
                     'completed_at' => $index < $done ? $start->copy()->addDays($index + 2) : null,
                     'progress_percentage' => $index < $done ? 100 : 0,
-                    'assignment_source' => 'direct',
+                    'assignment_source' => 'internship',
                     'created_at' => $start,
                     'updated_at' => now(),
                 ]);
@@ -158,7 +172,7 @@ class InternshipDemoSeeder extends Seeder
         $this->command?->info(count($rows).' stagiari de test creați (parola: volta2026, emailuri @'.self::EMAIL_DOMAIN.').');
     }
 
-    /** Conturile de test (cu stagiile, cursurile și rezultatele lor) și mapa de test. Magazinele rămân. */
+    /** Conturile de test (cu stagiile, cursurile și rezultatele lor), grupele și mapa de test. Magazinele rămân. */
     private function remove(): void
     {
         $ids = User::withTrashed()->where('email', 'like', '%@'.self::EMAIL_DOMAIN)->pluck('id');
@@ -167,6 +181,7 @@ class InternshipDemoSeeder extends Seeder
             DB::table('course_user')->whereIn('user_id', $ids)->delete();
             User::withTrashed()->whereIn('id', $ids)->forceDelete();
         }
+        InternshipGroup::whereIn('name', self::GROUP_NAMES)->delete();
         CourseMap::where('name', self::MAP_NAME)->get()->each->delete();
     }
 }
