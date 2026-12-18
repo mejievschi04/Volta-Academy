@@ -5034,9 +5034,9 @@
     "semantic_hash": ""
   },
   "volta-backend/app/Services/InternshipService.php": {
-    "mtime": 1797505262.3968093,
-    "seen": 1797505335.084775,
-    "ast_hash": "b2da64b433dd1c03cfe5959be6c3c688",
+    "mtime": 1797506594.7663436,
+    "seen": 1797506914.87429,
+    "ast_hash": "d4591202922f9fea3b32737f93d0cfb5",
     "semantic_hash": ""
   },
   "volta-backend/database/migrations/2026_12_15_100000_create_internships_table.php": {
@@ -5064,9 +5064,9 @@
     "semantic_hash": ""
   },
   "volta-frontend/src/components/admin/internships/InternshipFormModal.jsx": {
-    "mtime": 1797506302.2579212,
-    "seen": 1797506394.645505,
-    "ast_hash": "d77518254f892201b6eb357dfdb27395",
+    "mtime": 1797506603.5237906,
+    "seen": 1797506914.8745449,
+    "ast_hash": "980ab96490ee986c388994e72444e37a",
     "semantic_hash": ""
   },
   "volta-frontend/src/components/admin/internships/internshipFormat.js": {
@@ -5100,15 +5100,15 @@
     "semantic_hash": ""
   },
   "volta-backend/tests/Feature/InternshipGroupTest.php": {
-    "mtime": 1797506321.2585552,
-    "seen": 1797506394.6454349,
-    "ast_hash": "9b2f077a91251688a916416809434112",
+    "mtime": 1797506594.7664971,
+    "seen": 1797506914.87447,
+    "ast_hash": "ae8b6a78a01dc044927e1283ea35d4c9",
     "semantic_hash": ""
   },
   "volta-frontend/src/components/admin/internships/InternshipGroupModal.jsx": {
-    "mtime": 1797506313.0593193,
-    "seen": 1797506394.6455061,
-    "ast_hash": "d46fee5a1ff77d0856a4abff9f4071c1",
+    "mtime": 1797506603.5211606,
+    "seen": 1797506914.8745449,
+    "ast_hash": "09b8f73ab94ed66db4a1ee4882cf8388",
     "semantic_hash": ""
   },
   "volta-backend/app/Console/Commands/FinishCompletedInternshipsCommand.php": {
