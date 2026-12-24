@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Înlocuiește imaginile base64 din text (HTML sau JSON) cu fișiere comprimate din
@@ -12,7 +13,7 @@ use Illuminate\Http\UploadedFile;
 class InlineImageExtractor
 {
     // În JSON slash-urile pot fi scăpate (`data:image\/png`), iar base64 poate conține `\/`.
-    public const PATTERN = '#data:image(\\\\?/)(png|jpe?g|gif|webp);base64,((?:[A-Za-z0-9+/=]|\\\\/)+)#i';
+    public const PATTERN = '#data:image(\\\\?/)(png|jpe?g|gif|webp);base64,((?:[A-Za-z0-9+=]|\\\\?/)++)#i';
 
     /** @var array<string, string> sha1 → URL */
     private array $stored = [];
@@ -32,7 +33,9 @@ class InlineImageExtractor
             return $value;
         }
 
-        return preg_replace_callback(self::PATTERN, function (array $m) {
+        // Cuantificatorul posesiv (++) evită backtracking-ul: pe imagini de câțiva MB varianta veche
+        // depășea stiva JIT, preg întorcea null și imaginea rămânea base64 fără nicio eroare.
+        $result = preg_replace_callback(self::PATTERN, function (array $m) {
             $escaped = $m[1] === '\\/';
             $bytes = base64_decode(str_replace('\\/', '/', $m[3]), true);
             if ($bytes === false || $bytes === '') {
@@ -44,7 +47,15 @@ class InlineImageExtractor
                 : $this->store($bytes, strtolower($m[2]));
 
             return $escaped ? str_replace('/', '\\/', $url) : $url;
-        }, $value) ?? $value;
+        }, $value);
+
+        if ($result === null) {
+            Log::warning('Imaginile inline nu au putut fi extrase', ['error' => preg_last_error_msg(), 'bytes' => strlen($value)]);
+
+            return $value;
+        }
+
+        return $result;
     }
 
     public function uniqueFiles(): int

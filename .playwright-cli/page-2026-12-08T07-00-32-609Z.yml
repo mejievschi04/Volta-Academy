@@ -1,0 +1,18 @@
+- generic [ref=e7]:
+  - generic [ref=e8]:
+    - generic [ref=e9]:
+      - img "Volta Academy"
+    - heading "Bine ai revenit" [level=1] [ref=e10]
+    - paragraph [ref=e11]: Autentifică-te pentru a continua călătoria ta de învățare
+  - generic [ref=e12]:
+    - generic [ref=e13]:
+      - generic [ref=e14]: Email
+      - textbox "Email" [ref=e16]:
+        - /placeholder: Adresa de email
+    - generic [ref=e17]:
+      - generic [ref=e18]: Parolă
+      - generic [ref=e19]:
+        - textbox "Parolă" [ref=e20]:
+          - /placeholder: ••••••••
+        - button "Arată parola" [ref=e21] [cursor=pointer]
+    - button "Autentificare" [ref=e25] [cursor=pointer]

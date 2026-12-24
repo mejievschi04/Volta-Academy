@@ -66,13 +66,18 @@ class StudentDashboardController extends Controller
         ]);
     }
 
+    /** Coloanele lecției pentru liste și „lecția următoare”: fără content (poate avea MB). */
+    private const LESSON_LIST_COLUMNS = [
+        'id', 'course_id', 'module_id', 'title', 'type', 'order', 'status', 'duration_minutes', 'is_preview',
+    ];
+
     /** @return array<string, \Closure> relațiile cu lecțiile publicate (din module și fără modul) */
     private function courseLessonRelations(): array
     {
         return [
             'modules' => fn ($q) => $q->where('status', 'published')->orderBy('order'),
-            'modules.lessons' => fn ($q) => $q->where('status', 'published')->orderBy('order'),
-            'lessons' => fn ($q) => $q->whereNull('module_id')->where('status', 'published')->orderBy('order'),
+            'modules.lessons' => fn ($q) => $q->select(self::LESSON_LIST_COLUMNS)->where('status', 'published')->orderBy('order'),
+            'lessons' => fn ($q) => $q->select(self::LESSON_LIST_COLUMNS)->whereNull('module_id')->where('status', 'published')->orderBy('order'),
         ];
     }
 

@@ -185,7 +185,8 @@ class LmsBackupService
             foreach ($this->listDataTables() as $index => $table) {
                 $this->write($handle, ($index === 0 ? '' : ',') . json_encode($table, $flags) . ':[');
                 $query = DB::table($table);
-                $rows = SchemaCache::hasColumn($table, 'id') ? $query->lazyById(200) : $query->cursor();
+                // Loturi mici: un rând (snapshot, log) poate avea câțiva MB; 200 depășeau memoria.
+                $rows = SchemaCache::hasColumn($table, 'id') ? $query->lazyById(20) : $query->cursor();
                 $first = true;
                 foreach ($rows as $row) {
                     $this->write($handle, ($first ? '' : ',') . json_encode($row, $flags));
