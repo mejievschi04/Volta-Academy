@@ -138,6 +138,17 @@ export const AuthProvider = ({ children }) => {
 		return () => window.removeEventListener('volta:session-expired', onExpired);
 	}, []);
 
+	// Serverul cere schimbarea parolei: marcăm utilizatorul, ca să apară fereastra
+	useEffect(() => {
+		const onRequired = () => {
+			setRawUser((current) => (current && !current.must_change_password
+				? { ...current, must_change_password: true }
+				: current));
+		};
+		window.addEventListener('volta:password-change-required', onRequired);
+		return () => window.removeEventListener('volta:password-change-required', onRequired);
+	}, []);
+
 	const login = async (email, password) => {
 		authCheckId.current += 1;
 		const data = await authService.login(email, password);

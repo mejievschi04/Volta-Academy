@@ -176,4 +176,62 @@ class TestStartScreenTest extends TestCase
             'answers' => [$question->id => 0],
         ])->assertOk()->assertJsonPath('result.score', 1);
     }
+
+    public function test_late_monthly_submit_grades_only_the_answers_saved_in_time(): void
+    {
+        $student = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        [$exam, $first, $second] = $this->timedExam();
+        $url = "/api/exams/{$exam->id}";
+        $this->actingAs($student, 'sanctum')->getJson("$url?kind=exam&start=1")->assertOk();
+        $this->postJson("$url/progress?kind=exam", ['answers' => [$first->id => 0]])->assertOk();
+
+        $this->travel(16)->minutes();
+        $late = ['answers' => [$first->id => 0, $second->id => 0]];
+        $this->postJson("$url/progress?kind=exam", $late)->assertForbidden()->assertJsonPath('time_expired', true);
+        $this->postJson("$url/submit?kind=exam", $late)->assertOk()
+            ->assertJsonPath('result.time_expired', true)
+            ->assertJsonPath('result.score', 1)
+            ->assertJsonPath('result.answers', [$first->id => 0]);
+    }
+
+    public function test_monthly_submit_at_the_limit_is_accepted(): void
+    {
+        $student = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        [$exam, $first, $second] = $this->timedExam();
+        $url = "/api/exams/{$exam->id}";
+        $this->actingAs($student, 'sanctum')->getJson("$url?kind=exam&start=1")->assertOk();
+
+        $this->travel(15 * 60 + 5)->seconds();
+        $this->postJson("$url/submit?kind=exam", ['answers' => [$first->id => 0, $second->id => 0]])->assertOk()
+            ->assertJsonPath('result.time_expired', false)
+            ->assertJsonPath('result.score', 2);
+    }
+
+    public function test_timed_monthly_exam_cannot_be_submitted_without_starting_it(): void
+    {
+        $student = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        [$exam, $first] = $this->timedExam();
+
+        $this->actingAs($student, 'sanctum')
+            ->postJson("/api/exams/{$exam->id}/submit?kind=exam", ['answers' => [$first->id => 0]])
+            ->assertForbidden();
+        $this->assertDatabaseCount('exam_results', 0);
+    }
+
+    private function timedExam(): array
+    {
+        $exam = Exam::create([
+            'title' => 'Test lunar', 'status' => 'published', 'time_limit_minutes' => 15,
+            'settings' => ['access_mode' => 'all_students', 'manual_review' => false],
+        ]);
+        $questions = [];
+        foreach (['Unu', 'Doi'] as $i => $label) {
+            $question = $exam->questions()->create(['question_text' => $label, 'question_type' => 'single_choice', 'points' => 1, 'order' => $i]);
+            $question->answers()->create(['answer_text' => 'Da', 'is_correct' => true, 'order' => 0]);
+            $question->answers()->create(['answer_text' => 'Nu', 'is_correct' => false, 'order' => 1]);
+            $questions[] = $question;
+        }
+
+        return [$exam, ...$questions];
+    }
 }

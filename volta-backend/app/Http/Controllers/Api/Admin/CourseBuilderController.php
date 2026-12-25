@@ -19,6 +19,19 @@ use App\Support\ImageOptimizer;
 
 class CourseBuilderController extends Controller
 {
+    private const UPLOAD_MIME_TYPES = [
+        'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/heic', 'image/heif',
+        'video/*', 'audio/*', 'application/ogg',
+        'application/pdf', 'text/plain', 'text/csv', 'application/csv', 'application/rtf', 'text/rtf', 'application/zip',
+        'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint', 'application/vnd.ms-office',
+        'application/x-ole-storage', 'application/CDFV2',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.spreadsheet',
+        'application/vnd.oasis.opendocument.presentation',
+    ];
+
     public function __construct(
         protected CourseBuilderService $courseBuilderService,
         protected CourseBuilderValidator $courseBuilderValidator
@@ -79,8 +92,12 @@ class CourseBuilderController extends Controller
         $this->ensureCourseAccess($courseId);
 
         $validated = $request->validate([
-            'file' => 'required|file|max:10240', // 10MB
+            // Tipul se citește din conținut, nu din nume. HTML și SVG lipsesc intenționat: fișierele sunt
+            // publice, iar deschise direct ar rula cod pe domeniul platformei.
+            'file' => ['required', 'file', 'max:10240', 'mimetypes:' . implode(',', self::UPLOAD_MIME_TYPES)], // 10MB
             'type' => 'nullable|in:image,video,audio,document,other',
+        ], [
+            'file.mimetypes' => 'Tip de fișier neacceptat. Poți încărca imagini, video, audio, PDF, documente Office, text sau ZIP.',
         ]);
 
         $file = $request->file('file');
@@ -174,7 +191,13 @@ class CourseBuilderController extends Controller
             'X-Content-Type-Options' => 'nosniff',
         ];
 
-        return Storage::disk($disk)->response($path, $filename, $headers, 'inline');
+        return Storage::disk($disk)->response($path, $filename, $headers, $this->mediaDisposition($asset));
+    }
+
+    /** Fișierele HTML/SVG/XML încărcate înainte de filtrarea tipurilor se descarcă, nu se deschid în pagină. */
+    private function mediaDisposition(MediaAsset $asset): string
+    {
+        return preg_match('#html|svg|xml(?!formats)|javascript#i', (string) $asset->mime_type) ? 'attachment' : 'inline';
     }
 
     public function serveMediaFilePublic(Request $request, int $courseId, int $mediaId)
@@ -201,7 +224,7 @@ class CourseBuilderController extends Controller
             'X-Content-Type-Options' => 'nosniff',
         ];
 
-        return Storage::disk($disk)->response($path, $filename, $headers, 'inline');
+        return Storage::disk($disk)->response($path, $filename, $headers, $this->mediaDisposition($asset));
     }
 
     public function createModule(Request $request, int $courseId)

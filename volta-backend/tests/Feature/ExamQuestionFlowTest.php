@@ -335,6 +335,35 @@ class ExamQuestionFlowTest extends TestCase
         $this->assertSame(['Una', 'Doua', 'Trei'], array_column($response->json('questions'), 'text'));
     }
 
+    public function test_list_shows_the_same_passing_score_as_the_start_screen(): void
+    {
+        $student = User::factory()->create(['role' => 'student']);
+        // 2 întrebări: 70% devine 1 din 2; 3 în folder, dar 2 pe încercare: la fel
+        foreach ([[2, 0], [3, 2]] as [$pool, $perAttempt]) {
+            $exam = Exam::create([
+                'title' => "Test {$pool}/{$perAttempt}",
+                'status' => 'published',
+                'course_id' => null,
+                'passing_score' => 70,
+                'max_attempts' => 2,
+                'settings' => ['access_mode' => 'all_students', 'question_count' => $perAttempt],
+            ]);
+            foreach (range(1, $pool) as $order) {
+                $question = $exam->questions()->create([
+                    'question_text' => "Întrebarea {$order}", 'question_type' => 'single_choice', 'points' => 1, 'order' => $order,
+                ]);
+                $question->answers()->create(['answer_text' => 'Da', 'is_correct' => true, 'order' => 0]);
+                $question->answers()->create(['answer_text' => 'Nu', 'is_correct' => false, 'order' => 1]);
+            }
+
+            $listed = collect($this->actingAs($student, 'sanctum')->getJson('/api/exams')->assertOk()->json('data'))->firstWhere('id', $exam->id);
+            $start = $this->actingAs($student, 'sanctum')->getJson("/api/exams/{$exam->id}")->assertOk();
+
+            $this->assertTrue($start->json('requires_start'));
+            $this->assertEquals($start->json('passing_score'), $listed['passing_score']);
+        }
+    }
+
     public function test_team_access_includes_current_members_and_skips_exclusions(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

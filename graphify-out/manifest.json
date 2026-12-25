@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   "volta-backend/app/Http/Controllers/Api/StudentDashboardController.php": {
-    "mtime": 1793711175.8049421,
-    "seen": 1793712741.5381691,
-    "ast_hash": "9a45da7e5bca24bd39107071995be84e",
+    "mtime": 1798094013.2093024,
+    "seen": 1798094080.984441,
+    "ast_hash": "d2098d2a8b5dbb53c0085c4e379aabed",
     "semantic_hash": ""
   },
   "volta-backend/app/Http/Controllers/Api/TelemetryController.php": {
@@ -708,9 +708,9 @@
     "semantic_hash": "17ca9cbcdf742bb918165545dcc2d086"
   },
   "volta-backend/app/Services/LmsBackupService.php": {
-    "mtime": 1797421977.8645377,
-    "seen": 1797421998.876395,
-    "ast_hash": "0bdc649c9fd80332b2de0a1f366d9c53",
+    "mtime": 1798094013.2094238,
+    "seen": 1798094080.9844842,
+    "ast_hash": "35e4efda79e462ec99c37b053e712a87",
     "semantic_hash": ""
   },
   "volta-backend/app/Services/NotificationService.php": {
@@ -4362,9 +4362,9 @@
     "semantic_hash": ""
   },
   "volta-backend/app/Support/InlineImageExtractor.php": {
-    "mtime": 1793799772.8752,
-    "seen": 1793800297.40141,
-    "ast_hash": "f3f81a8e1b84e6a29dcdd1c98740e3dc",
+    "mtime": 1798094013.2089348,
+    "seen": 1798094080.9844968,
+    "ast_hash": "952bb559e2ea17de1149bd642b4460f9",
     "semantic_hash": ""
   },
   "volta-backend/tests/Feature/AdminTextSearchTest.php": {

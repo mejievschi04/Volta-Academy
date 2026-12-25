@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use App\Support\SchemaCache;
 use Illuminate\Database\QueryException;
 
@@ -36,6 +37,46 @@ class ExamAdminController extends Controller
         $user = auth()->user();
         if ($user->isInstructor() && ! $exam->isOwnedByInstructor($user)) {
             abort(403, 'Acces interzis.');
+        }
+    }
+
+    /** Un examen se poate lega doar de cursurile și modulele proprii ale instructorului. */
+    private function assertInstructorOwnsTarget(?int $courseId, ?int $moduleId): void
+    {
+        if (! auth()->user()->isInstructor()) {
+            return;
+        }
+        $courseIds = array_filter([
+            $courseId,
+            $moduleId ? (int) \App\Models\Module::whereKey($moduleId)->value('course_id') : null,
+        ]);
+        foreach (array_unique($courseIds) as $id) {
+            if ((int) Course::whereKey($id)->value('teacher_id') !== (int) auth()->id()) {
+                abort(403, 'Acces interzis. Poți lega examene doar de cursurile tale.');
+            }
+        }
+    }
+
+    /**
+     * Regulile „exists” acceptă orice id din tabel: întrebările trebuie să fie ale acestui examen,
+     * iar răspunsurile ale întrebării lor.
+     */
+    private function assertQuestionsBelongToExam(Exam $exam, array $questions): void
+    {
+        $answerIdsByQuestion = ExamQuestion::where('exam_id', $exam->id)->with('answers:id,exam_question_id')->get()
+            ->mapWithKeys(fn (ExamQuestion $q) => [(int) $q->id => $q->answers->pluck('id')->map(fn ($id) => (int) $id)->all()]);
+
+        foreach ($questions as $index => $question) {
+            $questionId = isset($question['id']) ? (int) $question['id'] : null;
+            if ($questionId !== null && ! $answerIdsByQuestion->has($questionId)) {
+                throw ValidationException::withMessages(["questions.{$index}.id" => 'Întrebarea nu face parte din acest examen.']);
+            }
+            $ownAnswerIds = $questionId !== null ? $answerIdsByQuestion->get($questionId) : [];
+            foreach ($question['answers'] ?? [] as $answer) {
+                if (isset($answer['id']) && ! in_array((int) $answer['id'], $ownAnswerIds, true)) {
+                    throw ValidationException::withMessages(["questions.{$index}.answers" => 'Răspunsul nu face parte din această întrebare.']);
+                }
+            }
         }
     }
 
@@ -205,6 +246,7 @@ class ExamAdminController extends Controller
             } elseif (! SchemaCache::hasColumn('exams', 'created_by')) {
                 abort(403, 'Acces interzis. Instructorii trebuie să aleagă un curs.');
             }
+            $this->assertInstructorOwnsTarget($courseId, isset($validated['module_id']) ? (int) $validated['module_id'] : null);
         }
         
         \Log::info('Creating exam with associations', [
@@ -404,6 +446,12 @@ class ExamAdminController extends Controller
             $newCourseId = $exam->course_id;
         }
         
+        $this->assertInstructorOwnsTarget(
+            $newCourseId ? (int) $newCourseId : null,
+            isset($validated['module_id']) ? (int) $validated['module_id'] : null
+        );
+        $this->assertQuestionsBelongToExam($exam, $validated['questions'] ?? []);
+
         // Update exam basic info
         $updateData = [
             'title' => $validated['title'] ?? $exam->title,

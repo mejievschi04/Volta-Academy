@@ -861,6 +861,7 @@ class ExamController extends Controller
         $exams = Exam::query()
             ->where('status', 'published')
             ->whereNull('course_id')
+            ->withCount('questions')
             ->orderBy('title')
             ->get()
             ->filter(fn (Exam $e) => $e->isVisibleToLearner($user) && ! $this->resolveExamDeadline($e, $user)['is_overdue'])
@@ -871,7 +872,11 @@ class ExamController extends Controller
                 'id' => $e->id,
                 'title' => $e->title,
                 'description' => $e->description,
-                'passing_score' => $e->passing_score,
+                // același prag ca pe ecranul de start și la corectare (aliniat la numărul de întrebări din încercare)
+                'passing_score' => $this->passingScoreForQuestionCount(
+                    (float) ($e->passing_score ?? 70),
+                    $this->examAttemptSessionService->attemptQuestionTotal($e)
+                ),
                 'time_limit_minutes' => $e->time_limit_minutes,
                 'max_attempts' => $e->max_attempts,
                 // ce îi rămâne cursantului (cu încercările acordate în plus), nu limita generală a examenului
@@ -1542,6 +1547,12 @@ class ExamController extends Controller
                     if ($stale = $this->staleQuestions($request, $session)) {
                         return $stale;
                     }
+                    if ($session && ! $user->isLearningActivityExempt() && $this->examAttemptSessionService->hasExpired($session)) {
+                        return response()->json([
+                            'message' => 'Limita de timp a testului a expirat.',
+                            'time_expired' => true,
+                        ], 403);
+                    }
                     if ($session && ! ExamResult::where('exam_id', $exam->id)->where('user_id', $user->id)->where('attempt_number', $attemptNumber)->exists()) {
                         $this->examAttemptSessionService->rememberAnswers($session, $answers);
                     }
@@ -2061,6 +2072,7 @@ class ExamController extends Controller
         }
 
         $answers = $request->input('answers', []);
+        $answers = is_array($answers) ? $answers : [];
         $settings = is_array($exam->settings) ? $exam->settings : [];
         $manualReviewEnabled = array_key_exists('manual_review', $settings)
             ? (bool) $settings['manual_review']
@@ -2081,12 +2093,20 @@ class ExamController extends Controller
             return $stale;
         }
 
+        if ($trackLearning && ! $openSession && (int) ($exam->time_limit_minutes ?? 0) > 0) {
+            // fără sesiune nu există cronometru: testul cu limită de timp se trimite doar după ce a fost început
+            return response()->json(['message' => 'Deschide testul înainte de a trimite răspunsurile.'], 403);
+        }
+        // Trimis după limită: se notează răspunsurile salvate până atunci, nu cele primite acum.
+        $timeExpired = $trackLearning && $openSession && $this->examAttemptSessionService->hasExpired($openSession);
+        if ($timeExpired) {
+            $answers = $openSession->answers ?? [];
+        }
+
         $autoGradableTypes = ['multiple_choice', 'single_choice', 'true_false', 'yes_no', 'matching', 'image_matching', 'ordering'];
         $session = $openSession ?: $this->examAttemptSessionService->ensure($exam, $user, $nextAttempt);
         $attemptQuestions = $this->examAttemptSessionService->questions($session);
-        if (is_array($answers)) {
-            $answers = $this->examAttemptSessionService->toStoredAnswerIndices($session, $answers);
-        }
+        $answers = $this->examAttemptSessionService->toStoredAnswerIndices($session, $answers);
         $hasManualQuestions = $attemptQuestions->contains(function ($q) use ($autoGradableTypes) {
             return ! in_array((string) ($q->question_type ?? 'multiple_choice'), $autoGradableTypes, true);
         });
@@ -2244,7 +2264,8 @@ class ExamController extends Controller
                 'has_manual_questions' => $hasManualQuestions,
                 'completed_at' => $examResult?->completed_at,
                 'status' => $needsManualReview ? 'pending_review' : 'completed',
-                'answers' => is_array($answers) ? $answers : [],
+                'answers' => $answers,
+                'time_expired' => $timeExpired,
                 'review_questions' => $reviewQuestions,
             ],
         ]);

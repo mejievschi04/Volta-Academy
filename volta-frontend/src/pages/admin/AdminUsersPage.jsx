@@ -815,7 +815,7 @@ const AdminUsersPage = () => {
 										value={formData.password}
 										onChange={(e) => setFormData({ ...formData, password: e.target.value })}
 										placeholder={!editingUser ? 'Implicit: volta2026' : 'Neschimbată'}
-										minLength={formData.password ? 6 : undefined}
+										minLength={formData.password ? 8 : undefined}
 									/>
 									<button
 										type="button"
@@ -989,7 +989,7 @@ const AdminUsersPage = () => {
 				message={confirmAction?.type === 'reject'
 					? 'Sigur dorești să respingi această cerere? Utilizatorul va fi șters.'
 					: confirmAction?.type === 'force'
-						? 'Utilizatorul și tot progresul lui (rezultate, lecții, mesaje) vor fi șterse definitiv. Cursurile, testele și echipele create de el trec pe contul tău. Acțiunea nu poate fi anulată.'
+						? 'Utilizatorul și tot progresul lui (rezultate, lecții, mesaje) vor fi șterse definitiv. Cursurile, testele, echipele și materialele din bibliotecă și ghiduri create de el trec pe contul tău. Acțiunea nu poate fi anulată.'
 						: 'Utilizatorul va fi mutat în coș și poate fi restabilit ulterior cu tot progresul. Continuă?'}
 				confirmLabel={confirmAction?.type === 'reject'
 					? 'Respinge'

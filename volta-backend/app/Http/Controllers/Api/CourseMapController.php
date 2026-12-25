@@ -282,31 +282,37 @@ class CourseMapController extends Controller
             ->keyBy('course_id');
         $touched = $this->coursesWithLearningActivity($user, $courseIds);
 
-        $progressService = app(CourseProgressService::class);
-        foreach ($courseModels as $courseId => $course) {
-            $assigned = $assignedRows->has($courseId);
+        // Un curs neînceput are 0%: fără recalcul complet pentru fiecare dintre zecile de cursuri atribuite
+        // (lista de mape dura 3–5 s). Orice urmă de activitate sau valoare salvată trece prin calculul complet.
+        $toCalculate = $courseModels->filter(function (Course $course, int $courseId) use ($assignedRows, $touched) {
             $row = $assignedRows->get($courseId);
-            // Un curs neînceput are 0%: fără recalcul complet pentru fiecare dintre zecile de cursuri atribuite
-            // (lista de mape dura 3–5 s). Orice urmă de activitate sau valoare salvată trece prin calculul complet.
-            $untouched = $row
-                && ! isset($touched[$courseId])
-                && empty($row->completed_at)
-                && (int) ($row->progress_percentage ?? 0) === 0
-                && empty($row->manually_completed)
-                && ($row->progress_floor ?? null) === null;
-            $percent = $assigned && ! $untouched
-                ? (int) round($progressService->calculateCourseProgress($user, $course))
-                : 0;
-            $completedAt = $assigned
-                ? ($untouched ? null : DB::table('course_user')
-                    ->where('user_id', $user->id)
-                    ->where('course_id', $courseId)
-                    ->value('completed_at'))
-                : null;
+
+            return $row && (
+                isset($touched[$courseId])
+                || ! empty($row->completed_at)
+                || (int) ($row->progress_percentage ?? 0) !== 0
+                || ! empty($row->manually_completed)
+                || ($row->progress_floor ?? null) !== null
+            );
+        });
+
+        // Lecțiile și testele tuturor cursurilor se încarcă dintr-o dată, nu curs cu curs.
+        $progressService = app(CourseProgressService::class);
+        $progressService->preloadCourses($user, $toCalculate->keys()->all());
+        $percents = $toCalculate->map(
+            fn (Course $course) => (int) round($progressService->calculateCourseProgress($user, $course))
+        );
+        // Calculul poate schimba completed_at, deci se citește după el.
+        $completedAt = $toCalculate->isEmpty() ? collect() : DB::table('course_user')
+            ->where('user_id', $user->id)
+            ->whereIn('course_id', $toCalculate->keys())
+            ->pluck('completed_at', 'course_id');
+
+        foreach ($courseIds as $courseId) {
             $progress[$courseId] = [
-                'progress_percentage' => $percent,
-                'completed_at' => $completedAt,
-                'assigned' => $assigned,
+                'progress_percentage' => $percents->get($courseId, 0),
+                'completed_at' => $completedAt->get($courseId),
+                'assigned' => $assignedRows->has($courseId),
             ];
         }
 

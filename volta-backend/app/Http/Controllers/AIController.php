@@ -1171,7 +1171,18 @@ class AIController extends Controller
     {
         $user = $request->user();
         $canSeeDrafts = $user && in_array($user->role ?? '', ['admin', 'instructor'], true);
+        // null = fără restricție (admin)
+        $ownCourseIds = $user?->isInstructor()
+            ? Course::where('teacher_id', $user->id)->pluck('id')->map(fn ($id) => (int) $id)->all()
+            : null;
         $catalog = $this->getTutorCourseCatalog($canSeeDrafts);
+        if ($ownCourseIds !== null) {
+            $catalog['courses'] = array_values(array_filter(
+                $catalog['courses'],
+                fn (array $course) => $this->tutorCourseVisible($ownCourseIds, $course['id'], $course['status'] ?? null)
+            ));
+            $catalog['summary']['total_courses'] = count($catalog['courses']);
+        }
         $isCatalogQuestion = $this->isCatalogQuestion($prompt);
         $matchedCourse = null;
         $matchedLesson = null;
@@ -1190,7 +1201,15 @@ class AIController extends Controller
 
         if ($lessonId) {
             $matchedLesson = $this->getTutorLessonSummaryById((int) $lessonId, $canSeeDrafts);
+            if ($matchedLesson && ! $this->tutorCourseVisible($ownCourseIds, $matchedLesson['course_id'], $matchedLesson['course_status'])) {
+                $matchedLesson = null;
+            }
         }
+
+        // fragmentele din ciorne: instructorului doar când întrebarea e legată de un curs al lui
+        $chunkCourseId = $matchedLesson['course_id'] ?? ($matchedCourse['id'] ?? null);
+        $chunksFromDrafts = $canSeeDrafts
+            && ($ownCourseIds === null || in_array((int) $chunkCourseId, $ownCourseIds, true));
 
         $knowledgeChunks = [];
         if (!$isCatalogQuestion) {
@@ -1199,7 +1218,7 @@ class AIController extends Controller
                     $prompt,
                     $matchedCourse['id'] ?? null,
                     $matchedLesson['lesson_id'] ?? ($matchedLesson['id'] ?? null),
-                    $canSeeDrafts,
+                    $chunksFromDrafts,
                     5
                 );
             } catch (\Throwable $e) {
@@ -1211,7 +1230,10 @@ class AIController extends Controller
         }
 
         if (empty($knowledgeChunks) && (!$matchedCourse || !$matchedLesson)) {
-            $lessonIndex = $this->getTutorLessonIndex($canSeeDrafts);
+            $lessonIndex = array_values(array_filter(
+                $this->getTutorLessonIndex($canSeeDrafts),
+                fn (array $lesson) => $this->tutorCourseVisible($ownCourseIds, $lesson['course_id'], $lesson['course_status'])
+            ));
 
             if (!$matchedCourse || !$matchedLesson) {
                 $contentMatch = $this->findCourseAndLessonFromContent($prompt, $lessonIndex);
@@ -1974,8 +1996,43 @@ class AIController extends Controller
         return mb_substr($text, 0, 1800);
     }
 
+    /** Cursul generat aparține celui care cere; doar adminul îl poate pune pe numele altcuiva. */
+    private function requestedTeacherId(Request $request): int
+    {
+        $requested = (int) $request->input('teacher_id');
+
+        return $requested > 0 && Auth::user()?->isAdmin() ? $requested : (int) Auth::id();
+    }
+
+    /** Instructorul poate citi și rescrie prin Volt doar cursurile lui. */
+    private function assertInstructorMayUseCourse(Request $request, string $type): void
+    {
+        $courseId = (int) $request->input('courseId');
+        if ($courseId <= 0 || ! Auth::user()?->isInstructor()) {
+            return;
+        }
+        // întrebările despre un curs publicat rămân permise; contextul lor e filtrat în buildTutorContext
+        if ($type === 'tutor' && ! str_contains((string) $request->input('mode'), 'builder_diff')) {
+            return;
+        }
+        if ((int) Course::whereKey($courseId)->value('teacher_id') !== (int) Auth::id()) {
+            abort(403, 'Acces interzis. Poți folosi Volt doar pe cursurile tale.');
+        }
+    }
+
+    /**
+     * Listele tutorelui sunt ținute în cache pentru tot staff-ul: instructorul vede din ele
+     * cursurile publicate și pe ale lui, nu ciornele altora.
+     */
+    private function tutorCourseVisible(?array $ownCourseIds, $courseId, ?string $status): bool
+    {
+        return $ownCourseIds === null || $status === 'published' || in_array((int) $courseId, $ownCourseIds, true);
+    }
+
     private function streamResponse(Request $request, $type)
     {
+        $this->assertInstructorMayUseCourse($request, (string) $type);
+
         if (!$this->apiKey) {
             // 503: serviciul AI nu e disponibil (configurare), nu o eroare a serverului
             return response()->json(['error' => 'Volt nu este configurat: lipsește cheia AI.'], 503);
@@ -1984,7 +2041,7 @@ class AIController extends Controller
         $prompt = $request->input('prompt');
         $messages = $request->input('messages', []);
         $courseId = $request->input('courseId');
-        $teacherId = $request->input('teacher_id') ?? Auth::id();
+        $teacherId = $this->requestedTeacherId($request);
 
         if (!$prompt) {
             return response()->json([
@@ -2005,7 +2062,7 @@ class AIController extends Controller
 
         // Verifică dacă este o cerere de clarificare
         $isClarification = $this->isClarificationRequest($prompt, $messages);
-        $teacherId = $request->input('teacher_id') ?? Auth::id();
+        $teacherId = $this->requestedTeacherId($request);
 
         $mode = (string) $request->input('mode', $type === 'tutor' ? 'admin_tutor' : '');
         $guidedBrief = null;

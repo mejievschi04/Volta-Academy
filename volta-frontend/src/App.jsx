@@ -733,6 +733,24 @@ function AuthenticatedLayout({ children, authContext }) {
 			? adminNavItemsAll.filter((item) => !instructorHiddenAdminNavPaths.has(item.path))
 			: adminNavItemsAll;
 	const adminContentSubmenuChildren = adminNavItems.find((i) => i.children)?.children ?? [];
+	// editoarele (curs, lecție, test, folder de întrebări) țin tot de „Conținut”
+	const isContentSection = /^\/admin\/(content|maps|courses|modules|lessons|tests|question-banks)(\/|$)/.test(location.pathname);
+
+	const adminPageTitle = (() => {
+		if (isContentSection) return adminContentSubmenuChildren.find(isAdminContentSubmenuChildActive)?.label ?? 'Conținut';
+		if (location.pathname.startsWith('/admin/alerts')) return 'Alerte';
+		return adminNavItems.find((item) => (
+			location.pathname === item.path || (item.path !== '/admin' && location.pathname.startsWith(`${item.path}/`))
+		))?.label ?? 'Volta Academy';
+	})();
+	const pageTitle = !showUserLayout && hasStaffAdminShell ? adminPageTitle : mobileTopnavTitle;
+
+	React.useEffect(() => {
+		document.title = pageTitle === 'Volta Academy' ? pageTitle : `${pageTitle} · Volta Academy`;
+		return () => {
+			document.title = 'Volta Academy';
+		};
+	}, [pageTitle]);
 
 	React.useEffect(() => {
 		setMoreMenuOpen(false);
@@ -809,8 +827,7 @@ function AuthenticatedLayout({ children, authContext }) {
 	if (isLibraryReaderPage) {
 		return (
 			<div className="va-library-reader-shell">
-				{mustChangePassword && <ChangePasswordModal />}
-				{children}
+				{mustChangePassword ? <ChangePasswordModal /> : children}
 			</div>
 		);
 	}
@@ -886,7 +903,7 @@ function AuthenticatedLayout({ children, authContext }) {
 												{isSidebarExpanded ? (
 													<button
 														type="button"
-														className={`modern-nav-item modern-nav-group-label va-nav-btn ${contentSubmenuOpen ? 'submenu-open' : ''}`}
+														className={`modern-nav-item modern-nav-group-label va-nav-btn ${contentSubmenuOpen ? 'submenu-open' : ''} ${isContentSection && !contentSubmenuOpen ? 'active is-active' : ''}`}
 														aria-expanded={contentSubmenuOpen}
 														aria-haspopup="true"
 														data-tooltip={undefined}
@@ -902,7 +919,7 @@ function AuthenticatedLayout({ children, authContext }) {
 												) : (
 													<button
 														type="button"
-														className={`modern-nav-item modern-nav-group-label va-nav-btn ${contentSubmenuOpen ? 'submenu-open' : ''}`}
+														className={`modern-nav-item modern-nav-group-label va-nav-btn ${contentSubmenuOpen ? 'submenu-open' : ''} ${isContentSection ? 'active is-active' : ''}`}
 														aria-expanded={contentSubmenuOpen}
 														aria-haspopup="true"
 														data-tooltip={contentSubmenuOpen ? undefined : item.label}
@@ -1155,7 +1172,7 @@ function AuthenticatedLayout({ children, authContext }) {
 					</header>
 
 					<div className="va-shell-main">
-						<main className="va-main">{children}</main>
+						<main className="va-main">{mustChangePassword ? null : children}</main>
 					</div>
 					
 				</>
@@ -1356,7 +1373,7 @@ function AuthenticatedLayout({ children, authContext }) {
 						<StudentFeedback key={user.id} required />
 					)}
 					<div className="va-shell-main va-shell-main-topnav">
-						<main className="va-main">{children}</main>
+						<main className="va-main">{mustChangePassword ? null : children}</main>
 					</div>
 					
 

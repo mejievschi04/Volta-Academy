@@ -29,7 +29,7 @@ import {
 } from '@phosphor-icons/react';
 import { adminService } from '../../../services/api';
 import { toImageUrl } from '../../../utils/imageUrl';
-import { normalizePastedHtmlForRichText } from '../../../utils/pasteRichTextColor';
+import { normalizePastedHtmlForRichText, removeLocalPastedImages } from '../../../utils/pasteRichTextColor';
 import { useToast } from '../../../contexts/ToastContextShared.js';
 import LessonCallout from './callout/lessonCallout.js';
 import LessonCalloutPanel from './callout/LessonCalloutPanel.jsx';
@@ -174,6 +174,7 @@ const LessonTipTapEditor = ({
 	const onChangeRef = useRef(onChange);
 	const onBlurRef = useRef(onBlur);
 	const lastHtmlRef = useRef(value || '');
+	const insertImageFileRef = useRef(null);
 	const [calloutPanel, setCalloutPanel] = useState(null);
 
 	useEffect(() => {
@@ -209,8 +210,23 @@ const LessonTipTapEditor = ({
 			attributes: {
 				class: 'lesson-tiptap-surface',
 			},
+			handlePaste(view, event) {
+				const data = event.clipboardData;
+				const files = Array.from(data?.files || []).filter((file) => file.type.startsWith('image/'));
+				if (!files.length) return false;
+				// Word pune în clipboard și o poză a textului: dacă există text formatat, lipim textul.
+				// Fără HTML, textul e doar numele fișierului copiat (Finder).
+				if (data.getData('text/html') && data.getData('text/plain').trim()) return false;
+				event.preventDefault();
+				(async () => {
+					for (const file of files) await insertImageFileRef.current?.(file);
+				})();
+				return true;
+			},
 			transformPastedHTML(html) {
-				return normalizePastedHtmlForRichText(html);
+				const { html: cleaned, removed } = removeLocalPastedImages(normalizePastedHtmlForRichText(html));
+				if (removed) showWarning('Imaginile din textul lipit nu pot fi preluate. Adaugă-le separat.');
+				return cleaned;
 			},
 		},
 		onUpdate: ({ editor: current }) => {
@@ -339,6 +355,10 @@ const LessonTipTapEditor = ({
 			showWarning('Imaginea nu a putut fi încărcată.');
 		}
 	};
+
+	useEffect(() => {
+		insertImageFileRef.current = insertImageFile;
+	});
 
 	return (
 		<div className="lesson-tiptap" style={style}>

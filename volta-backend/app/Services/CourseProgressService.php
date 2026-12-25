@@ -32,6 +32,18 @@ class CourseProgressService
     /** @var array<string, array|null> */
     private array $learnerOutlineMemo = [];
 
+    /** @var array<int, \Illuminate\Support\Collection> lecțiile obligatorii pe curs (preloadCourses) */
+    private array $preloadedLessonIds = [];
+
+    /** @var array<int, \Illuminate\Support\Collection> testele publicate pe curs (preloadCourses) */
+    private array $preloadedTests = [];
+
+    /** @var array<string, object|null> rândul course_user pe „user:curs” (preloadCourses) */
+    private array $preloadedEnrollments = [];
+
+    /** @var array<int, array<int, true>> testele trecute pe utilizator (preloadCourses) */
+    private array $preloadedPassedTests = [];
+
     public function __construct(ProgressionEngine $progressionEngine)
     {
         $this->progressionEngine = $progressionEngine;
@@ -40,6 +52,7 @@ class CourseProgressService
     private function forgetUserProgressCache(User $user, ?int $courseId = null): void
     {
         unset($this->lessonProgressByUser[$user->id]);
+        $this->forgetPreloadedCourses();
         $this->progressionEngine->forgetUser((int) $user->id);
         if ($courseId !== null) {
             unset($this->courseProgressMemo[$user->id . ':' . $courseId], $this->accessStatusMemo[$user->id . ':' . $courseId]);
@@ -56,6 +69,65 @@ class CourseProgressService
                 unset($this->accessStatusMemo[$key]);
             }
         }
+    }
+
+    /**
+     * Încarcă dintr-o dată datele din care calculateCourseProgress calculează progresul mai multor cursuri,
+     * în loc de câteva interogări pentru fiecare curs. Doar pentru liste, imediat înainte de calcul.
+     *
+     * @param  list<int>  $courseIds
+     */
+    public function preloadCourses(User $user, array $courseIds): void
+    {
+        $this->forgetPreloadedCourses();
+        if ($courseIds === [] || $user->isLearningActivityExempt()) {
+            return;
+        }
+
+        $enrollments = DB::table('course_user')
+            ->where('user_id', $user->id)
+            ->whereIn('course_id', $courseIds)
+            ->get($this->enrollmentColumns())
+            ->keyBy('course_id');
+
+        // Aceeași regulă ca în requiredLessonIds: lecții fără modul sau din module publicate.
+        $lessons = DB::table('lessons')
+            ->leftJoin('modules', 'modules.id', '=', 'lessons.module_id')
+            ->where('lessons.status', 'published')
+            ->where(function ($query) use ($courseIds) {
+                $query->where(fn ($root) => $root->whereNull('lessons.module_id')->whereIn('lessons.course_id', $courseIds))
+                    ->orWhere(fn ($inner) => $inner->where('modules.status', 'published')->whereIn('modules.course_id', $courseIds));
+            })
+            ->selectRaw('lessons.id as id, CASE WHEN lessons.module_id IS NULL THEN lessons.course_id ELSE modules.course_id END as owner_course_id')
+            ->get()
+            ->groupBy('owner_course_id');
+
+        $tests = $this->publishedAttachedTestsQuery()
+            ->whereIn('course_id', $courseIds)
+            ->get()
+            ->groupBy('course_id');
+
+        foreach ($courseIds as $courseId) {
+            $this->preloadedEnrollments[$user->id . ':' . $courseId] = $enrollments->get($courseId);
+            $this->preloadedLessonIds[$courseId] = $lessons->get($courseId, collect())->pluck('id');
+            $this->preloadedTests[$courseId] = $tests->get($courseId, collect());
+        }
+        $this->preloadedPassedTests[$user->id] = $this->passedTestIdSet($user, 0);
+    }
+
+    private function forgetPreloadedCourses(): void
+    {
+        $this->preloadedLessonIds = $this->preloadedTests = [];
+        $this->preloadedEnrollments = $this->preloadedPassedTests = [];
+    }
+
+    /** @return list<string> coloanele din course_user de care are nevoie calculul progresului */
+    private function enrollmentColumns(): array
+    {
+        return array_merge(
+            ['course_id', 'progress_percentage', 'completed_at', 'manually_completed'],
+            SchemaCache::hasColumn('course_user', 'progress_floor') ? ['progress_floor'] : []
+        );
     }
 
     /**
@@ -161,13 +233,12 @@ class CourseProgressService
             return $this->courseProgressMemo[$memoKey];
         }
 
-        $row = DB::table('course_user')
-            ->where('user_id', $user->id)
-            ->where('course_id', $course->id)
-            ->first(array_merge(
-                ['progress_percentage', 'completed_at', 'manually_completed'],
-                SchemaCache::hasColumn('course_user', 'progress_floor') ? ['progress_floor'] : []
-            ));
+        $row = array_key_exists($memoKey, $this->preloadedEnrollments)
+            ? $this->preloadedEnrollments[$memoKey]
+            : DB::table('course_user')
+                ->where('user_id', $user->id)
+                ->where('course_id', $course->id)
+                ->first($this->enrollmentColumns());
 
         if ($row && SchemaCache::hasColumn('course_user', 'manually_completed') && ($row->manually_completed ?? false)) {
             return $this->courseProgressMemo[$memoKey] = 100.0;
@@ -751,6 +822,9 @@ class CourseProgressService
         if ($outline !== null) {
             return collect($outline['lessons'])->map(fn ($row) => (int) $row['id'])->values();
         }
+        if (isset($this->preloadedLessonIds[$course->id])) {
+            return $this->preloadedLessonIds[$course->id];
+        }
 
         return Lesson::query()
             ->where('status', 'published')
@@ -965,10 +1039,15 @@ class CourseProgressService
 
     private function publishedAttachedTests(Course $course)
     {
-        return CourseTest::where('course_id', $course->id)
+        return $this->preloadedTests[$course->id]
+            ?? $this->publishedAttachedTestsQuery()->where('course_id', $course->id)->get();
+    }
+
+    private function publishedAttachedTestsQuery()
+    {
+        return CourseTest::query()
             ->whereHas('test', fn ($q) => $q->where('status', 'published'))
-            ->with('test:id,status')
-            ->get();
+            ->with('test:id,status');
     }
 
     private function allCourseTestsMeetCompletionThreshold(User $user, Course $course, $publishedTests = null): bool
@@ -989,6 +1068,10 @@ class CourseProgressService
 
     private function hasPassedCourseTestThreshold(User $user, int $testId, int $courseId): bool
     {
+        if (isset($this->preloadedPassedTests[$user->id])) {
+            return isset($this->preloadedPassedTests[$user->id][$testId]);
+        }
+
         $query = DB::table('test_results')
             ->where('user_id', $user->id)
             ->where('test_id', $testId)

@@ -2309,8 +2309,8 @@ body.admin-course-builder-lesson-drag-active .admin-course-builder-outline-lesso
 }
 
 /*
- * Canvasul editorului e mereu alb (ca lecția văzută de cursant), deci textul e mereu închis,
- * și în tema întunecată. Culorile alese explicit în editor (stil inline) rămân neatinse.
+ * Textul e negru pe foaia albă; în tema întunecată blocurile se inversează, ca în lecția cursantului
+ * (dark-theme.css). Culorile alese explicit în editor (stil inline) rămân neatinse.
  */
 .admin-course-builder-direct-editor-wrap .lesson-tiptap .ProseMirror,
 .admin-course-builder-direct-editor-wrap .lesson-tiptap .ProseMirror :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th) {
@@ -3229,27 +3229,15 @@ body.sidebar-expanded .admin-course-builder-sidebar-show-btn {
 	color: #000000 !important;
 }
 
-/* Peste dark-theme.css în foaia lecției */
+/* Tema întunecată: foaia lecției arată ca lecția cursantului (culorile textului sunt în dark-theme.css) */
 html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean,
 html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-workspace-content,
 html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-lesson-heading-row,
 html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-lesson-title-inline,
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap,
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-container,
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-editor,
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-editor-shell,
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-editor-shell > .rte-editor {
-	background-color: #ffffff !important;
-	color: #000000 !important;
-}
-
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-editor h1:not([style*="color"]),
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-editor h2:not([style*="color"]),
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-editor h3:not([style*="color"]),
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-editor h4:not([style*="color"]),
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-editor p:not([style*="color"]),
-html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap .rte-editor li:not([style*="color"]) {
-	color: #000000 !important;
+html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-lesson-title-inline:focus,
+html[data-theme='dark'] .admin-course-builder-page .admin-course-builder-workspace-clean .admin-course-builder-direct-editor-wrap {
+	background-color: var(--bg-elevated) !important;
+	color: var(--text-primary) !important;
 }
 
 @media (max-width: 768px) {

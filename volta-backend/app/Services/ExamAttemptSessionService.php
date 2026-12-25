@@ -62,6 +62,15 @@ class ExamAttemptSessionService
         return $this->questionSync->selectForAttempt($exam, (int) $user->id, $attemptNumber)->count();
     }
 
+    /** Câte întrebări primește o încercare, fără să încarce întrebările (cere `questions_count`). */
+    public function attemptQuestionTotal(Exam $exam): int
+    {
+        $pool = (int) ($exam->questions_count ?? $exam->questions()->count());
+        $configured = max(0, (int) (($exam->settings ?? [])['question_count'] ?? 0));
+
+        return $configured > 0 ? min($configured, $pool) : $pool;
+    }
+
     public function ensure(Exam $exam, User $user, int $attemptNumber): ExamAttemptSession
     {
         $existing = $this->find($exam, $user, $attemptNumber);
@@ -105,6 +114,12 @@ class ExamAttemptSessionService
 
             throw $e;
         }
+    }
+
+    /** Aceleași 15 secunde de toleranță ca la teste (TestAttemptService::attemptHasExpired), pentru trimiterea automată. */
+    public function hasExpired(ExamAttemptSession $session): bool
+    {
+        return $session->expires_at !== null && $session->expires_at->copy()->addSeconds(15)->isPast();
     }
 
     public function rememberAnswers(ExamAttemptSession $session, array $answers): ExamAttemptSession

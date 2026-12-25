@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\ExtractsInlineImages;
+use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Concerns\InvalidatesTutorKnowledgeCache;
@@ -56,6 +57,27 @@ class ContentBlock extends Model
     protected static function boot()
     {
         parent::boot();
+
+        // după ExtractsInlineImages: imaginile base64 sunt deja fișiere
+        static::saving(function (self $block) {
+            if ($block->type !== 'text') {
+                return;
+            }
+            if (is_string($block->source)) {
+                $block->source = HtmlSanitizer::cleanLesson($block->source);
+            }
+            if (is_array($block->payload)) {
+                $payload = $block->payload;
+                foreach (['html', 'text', 'content', 'body'] as $key) {
+                    if (is_string($payload[$key] ?? null)) {
+                        $payload[$key] = HtmlSanitizer::cleanLesson($payload[$key]);
+                    }
+                }
+                if ($payload !== $block->payload) {
+                    $block->payload = $payload;
+                }
+            }
+        });
 
         static::saved(function (self $block) {
             $courseId = (int) ($block->lesson?->course_id ?? 0);

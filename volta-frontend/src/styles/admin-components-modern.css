@@ -2482,3 +2482,8 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* Pe telefon, stilul general al câmpurilor punea textul sub lupă */
+.admin-courses-search > svg ~ input[type="text"] {
+	padding-left: var(--space-10);
+}

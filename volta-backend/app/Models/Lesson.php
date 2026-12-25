@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\ExtractsInlineImages;
+use App\Support\HtmlSanitizer;
 use App\Jobs\RecalculateCourseProgressJob;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -95,6 +96,13 @@ class Lesson extends Model
     protected static function boot()
     {
         parent::boot();
+
+        // după ExtractsInlineImages: imaginile base64 sunt deja fișiere
+        static::saving(function (self $model) {
+            if ($model->isDirty('content') && is_string($model->content)) {
+                $model->content = HtmlSanitizer::cleanLesson($model->content);
+            }
+        });
 
         // Progresul cursanților se recalculează în coadă (vezi RecalculateCourseProgressJob)
         static::saved(function ($lesson) {

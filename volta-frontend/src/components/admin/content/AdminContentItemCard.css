@@ -235,3 +235,13 @@ html[data-theme='dark'] .admin-content-card__action.is-danger:hover:not(:disable
 	color: #fee2e2 !important;
 	background-color: rgba(239, 68, 68, 0.22) !important;
 }
+
+/* Telefon: butoanele au lățimea textului și trec pe rândul următor, ca textul să nu iasă din ele */
+@media (max-width: 768px) {
+	.admin-content-card .admin-content-card__actions .admin-content-card__action {
+		flex: 1 1 auto;
+		width: auto;
+		min-width: max-content;
+		white-space: nowrap;
+	}
+}

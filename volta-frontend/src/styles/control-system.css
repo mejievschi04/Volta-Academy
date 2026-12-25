@@ -337,8 +337,9 @@ html body .admin-course-builder-actions-delete.admin-course-builder-actions-dele
 }
 
 /* iconița și textul din interior au culoarea butonului (albă): un <span> moștenea textul închis de la
-   .lms-btn-secondary și „Șterge curs” ieșea negru pe roșu (contrast 3.77) */
-html body :is(
+   .lms-btn-secondary și „Șterge curs” ieșea negru pe roșu (contrast 3.77).
+   [data-theme] e necesar ca să treacă peste „[data-theme] span” din light-theme-wcag.css */
+html[data-theme] body :is(
 	.va-btn-delete,
 	.va-btn-danger,
 	.btn-danger,

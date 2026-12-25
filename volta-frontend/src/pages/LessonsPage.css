@@ -1181,6 +1181,10 @@ html[data-theme='dark'] .lessons-page-lesson-viewer .lessons-page-lesson-body {
 	text-align: center;
 }
 
+html[data-theme='dark'] .lessons-page-lesson-viewer .lessons-page-lesson-eyebrow {
+	color: var(--text-secondary);
+}
+
 .lessons-page-context-bar {
 	display: none;
 }

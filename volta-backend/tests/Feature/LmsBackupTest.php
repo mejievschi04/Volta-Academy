@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Course;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\LmsBackupService;
+use App\Support\BackupRowReader;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -119,5 +121,66 @@ class LmsBackupTest extends TestCase
 
         $this->assertFileExists($previous . '/manifest.json');
         $this->assertSame([], glob($this->root . '/*.partial') ?: []);
+    }
+
+    /** Rulat și pe Postgres (DB_CONNECTION=pgsql …): acolo contează ordinea tabelelor și contoarele de id. */
+    public function test_restore_keeps_linked_rows_and_new_rows_get_free_ids(): void
+    {
+        $teacher = User::factory()->create(['role' => 'instructor']);
+        $course = Course::factory()->create(['teacher_id' => $teacher->id, 'title' => 'Curs "cu" {acolade} \\ și ț']);
+        $path = app(LmsBackupService::class)->createBackup()['path'];
+        $extra = User::factory()->create();
+
+        app(LmsBackupService::class)->restore($path);
+
+        $this->assertSame('Curs "cu" {acolade} \\ și ț', $course->fresh()->title);
+        $this->assertSame($teacher->id, (int) $course->fresh()->teacher_id);
+        $this->assertNull($extra->fresh());
+        $this->assertGreaterThan($teacher->id, User::factory()->create()->id);
+    }
+
+    public function test_incomplete_dump_is_refused_and_data_stays(): void
+    {
+        $user = User::factory()->create();
+        $path = app(LmsBackupService::class)->createBackup()['path'];
+        $json = file_get_contents($path . '/database.json');
+        file_put_contents($path . '/database.json', substr($json, 0, -20));
+
+        try {
+            app(LmsBackupService::class)->restore($path);
+            $this->fail('Backupul incomplet trebuia refuzat.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('Backup invalid', $e->getMessage());
+        }
+        $this->assertNotNull($user->fresh());
+    }
+
+    public function test_dump_leaves_out_the_migrations_table(): void
+    {
+        $path = app(LmsBackupService::class)->createBackup()['path'];
+        $tables = [];
+        foreach (BackupRowReader::read($path . '/database.json') as [$table]) {
+            $tables[Str::afterLast($table, '.')] = true;
+        }
+
+        $this->assertArrayHasKey('users', $tables);
+        $this->assertArrayNotHasKey('migrations', $tables);
+    }
+
+    public function test_reader_handles_rows_larger_than_a_read_chunk(): void
+    {
+        File::ensureDirectoryExists($this->root);
+        $file = $this->root . '/mare.json';
+        $rows = [];
+        foreach ([262100, 262143, 600001] as $i => $size) {
+            $rows[] = ['id' => $i, 'text' => str_repeat('a', $size) . '\\"}]{', 'nimic' => null];
+        }
+        file_put_contents($file, json_encode(['tables' => ['goale' => [], 'mari' => $rows]]));
+
+        $read = iterator_to_array(BackupRowReader::read($file), false);
+
+        $this->assertSame(['goale', null], $read[0]);
+        $this->assertSame(['mari', null], $read[1]);
+        $this->assertSame($rows, array_column(array_slice($read, 2), 1));
     }
 }

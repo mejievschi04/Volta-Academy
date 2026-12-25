@@ -1,15 +1,17 @@
 import { useLessonPullRefresh } from '../../hooks/useLessonPullRefresh';
 import { createPortal } from 'react-dom';
+import { useT } from '../../contexts/LanguageContextShared.js';
 import './LessonPullRefresh.css';
 
 export default function LessonPullRefresh({ onRefresh }) {
+	const t = useT();
 	const { pull, refreshing, ready } = useLessonPullRefresh(onRefresh);
 	const visible = pull > 6 || refreshing;
 	const label = refreshing
-		? 'Se actualizează'
+		? t('Se actualizează')
 		: ready
-			? 'Eliberează pentru actualizare'
-			: 'Trage pentru actualizare';
+			? t('Eliberează pentru actualizare')
+			: t('Trage pentru actualizare');
 
 	return createPortal((
 		<div

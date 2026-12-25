@@ -1,11 +1,10 @@
 /** Helpers pentru jurnalul de activitate — texte în română, fără coduri brute în UI. */
 import { formatPercent } from './formatPercent.js';
+import { htmlToText } from './sanitizeHtml.js';
 
 function stripHtml(html) {
 	if (!html) return '';
-	const tmp = document.createElement('DIV');
-	tmp.innerHTML = html;
-	return tmp.textContent || tmp.innerText || '';
+	return htmlToText(html);
 }
 
 /** Titlurile lecției / testului / cursului: întâi cele atașate de server, apoi cele salvate la eveniment. */

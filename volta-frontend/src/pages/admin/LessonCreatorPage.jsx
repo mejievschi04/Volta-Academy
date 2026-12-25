@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import { ArrowLeft } from 'lucide-react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { adminService } from '../../services/api';
@@ -538,7 +539,7 @@ const LessonCreatorPage = () => {
 									{formData.content && (
 										<div 
 											className="lesson-preview-content"
-											dangerouslySetInnerHTML={{ __html: formData.content }}
+											dangerouslySetInnerHTML={{ __html: sanitizeHtml(formData.content) }}
 										/>
 									)}
 									{!formData.content && (

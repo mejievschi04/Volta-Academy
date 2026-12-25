@@ -198,6 +198,11 @@ api.interceptors.response.use(
       }
       window.dispatchEvent(new CustomEvent('volta:session-expired'));
     }
+    // Adminul a cerut schimbarea parolei cât timp pagina era deschisă: AuthContext reîncarcă utilizatorul
+    // și apare fereastra de schimbare a parolei.
+    if (error.response?.data?.password_change_required && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('volta:password-change-required'));
+    }
     const status = error.response?.status;
     const is5xx = status >= 500 && status < 600;
     const isNetwork = error.code === 'ECONNABORTED' || error.code === 'ERR_NETWORK';

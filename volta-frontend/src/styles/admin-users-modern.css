@@ -1159,10 +1159,12 @@
     white-space: normal;
 }
 .admin-users-table--directory th:nth-child(1) { width: 20%; }
-.admin-users-table--directory th:nth-child(2) { width: 22%; }
-.admin-users-table--directory th:nth-child(3) { width: 12%; }
-.admin-users-table--directory th:nth-child(4) { width: 14%; }
+.admin-users-table--directory th:nth-child(2) { width: 20%; }
+/* încap eticheta ADMINISTRATOR și cuvântul „Procentaj” */
+.admin-users-table--directory th:nth-child(3) { width: 156px; }
+.admin-users-table--directory th:nth-child(4) { width: 11%; }
 .admin-users-table--directory th:nth-child(5) { width: 10%; }
+.admin-users-table--directory th:nth-child(6) { width: 104px; }
 /* Trei acțiuni de 44px (invitație, editare, ștergere) + spațiere + padding */
 .admin-users-page .admin-users-table th:last-child { width: 172px; }
 .admin-users-page .admin-invitations-table th:last-child { width: 172px; }

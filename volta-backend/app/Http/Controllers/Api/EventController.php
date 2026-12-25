@@ -20,7 +20,7 @@ class EventController extends Controller
     {
         $now = now();
         $isHistory = in_array($request->date_filter, ['past', 'completed'], true);
-        $query = Event::with(['instructor:id,name,email,avatar', 'course:id,title'])
+        $query = Event::with($this->publicRelations())
             ->whereNotIn('status', ['draft', 'cancelled']);
 
         if ($isHistory) {
@@ -64,7 +64,7 @@ class EventController extends Controller
 
         $query->orderBy($sortBy, $sortDirection)->orderBy('id', $sortDirection);
 
-        $perPage = $request->get('per_page', 20);
+        $perPage = min(max((int) $request->get('per_page', 20), 1), 100);
         $events = $query->paginate($perPage);
 
         $user = Auth::user();
@@ -106,7 +106,7 @@ class EventController extends Controller
      */
     public function show($id)
     {
-        $query = Event::with(['instructor', 'course'])
+        $query = Event::with($this->publicRelations())
             ->whereIn('status', ['published', 'upcoming', 'live', 'completed']);
         $this->applyAudienceScope($query, Auth::user());
         $event = $query->findOrFail($id);
@@ -429,6 +429,15 @@ class EventController extends Controller
             ->where('user_id', $user->id)
             ->where('registered', true)
             ->exists();
+    }
+
+    /** Evenimentele se văd și fără login: din profesor pleacă doar numele și poza, iar cursul doar dacă e publicat. */
+    private function publicRelations(): array
+    {
+        return [
+            'instructor:id,name,avatar',
+            'course' => fn ($course) => $course->select('id', 'title')->where('status', 'published'),
+        ];
     }
 
     private function hideRestrictedEventLinks($event)

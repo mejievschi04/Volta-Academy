@@ -1940,3 +1940,24 @@ html body .va-profile-section-admin-courses .va-course-card-actions > a + button
 		font-weight: 700;
 	}
 }
+
+/* Telefon, vederea de admin: cardul are două butoane, care nu încap lângă titlu; stau pe rândul lor, sub conținut */
+@media (max-width: 640px) {
+	html body .va-up-card:has(.va-up-card-actions > button) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	html body .va-up-card:has(.va-up-card-actions > button) > .va-up-card-actions {
+		grid-column: 1;
+		grid-row: auto;
+		flex-wrap: wrap;
+		width: 100% !important;
+		margin-top: 8px !important;
+	}
+
+	html body .va-up-card .va-up-card-actions:has(> button) > :is(a, button) {
+		flex: 1 1 auto !important;
+		min-width: max-content !important;
+		padding: 0 14px !important;
+	}
+}

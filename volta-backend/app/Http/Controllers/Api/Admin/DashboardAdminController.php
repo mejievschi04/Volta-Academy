@@ -25,7 +25,7 @@ use Carbon\Carbon;
 class DashboardAdminController extends Controller
 {
     /** Secunde cât rămân în cache agregatele dashboard-ului (comune tuturor adminilor). */
-    private const SHARED_CACHE_TTL = 60;
+    private const SHARED_CACHE_TTL = 300;
 
     /** @var array<int, array{enrolled: int, completed: int, completed_enrolled: int, started: int}>|null */
     private ?array $courseEnrollmentStats = null;

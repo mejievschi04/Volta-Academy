@@ -323,12 +323,20 @@ class UserAdminController extends Controller
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'email' => 'sometimes|required|string|email|max:255|unique:users,email,' . $id,
-            'password' => 'nullable|string|min:6',
+            'password' => ['nullable', 'string', 'min:8', 'regex:/[a-z]/', 'regex:/[A-Z]/', 'regex:/[0-9]/'],
             'role' => 'sometimes|required|string|in:student,admin,instructor,analyst',
             'bio' => 'nullable|string|max:1000',
         ], [
+            'password.min' => 'Parola trebuie să conțină cel puțin 8 caractere, incluzând o literă mare, o literă mică și o cifră.',
+            'password.regex' => 'Parola trebuie să conțină cel puțin 8 caractere, incluzând o literă mare, o literă mică și o cifră.',
             'email.unique' => 'Există deja un cont cu acest email.',
         ]);
+
+        if ($user->isAdmin() && ($validated['role'] ?? 'admin') !== 'admin' && ! $this->anotherActiveAdminExists($user)) {
+            return response()->json([
+                'message' => 'Este singurul administrator activ. Numește întâi alt administrator.',
+            ], 422);
+        }
 
         if (isset($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);
@@ -340,10 +348,11 @@ class UserAdminController extends Controller
 
         $user->update($validated);
 
-        // Parolă schimbată de admin: dispozitivele „ținute minte” trebuie să se logheze din nou
+        // Parolă schimbată de admin: dispozitivele „ținute minte” și aplicația mobilă trebuie să se logheze din nou
         if (isset($validated['password'])) {
             $user->setRememberToken(\Illuminate\Support\Str::random(60));
             $user->save();
+            $user->tokens()->delete();
         }
 
         return response()->json([
@@ -385,7 +394,7 @@ class UserAdminController extends Controller
 
     /**
      * Ștergere definitivă din coș. Progresul utilizatorului se șterge prin cascadă;
-     * conținutul creat de el (cursuri, teste, bănci, echipe) este transferat adminului curent,
+     * conținutul creat de el (cursuri, teste, bănci, echipe, bibliotecă, ghiduri) este transferat adminului curent,
      * altfel cheile străine cu cascade l-ar șterge.
      */
     public function forceDestroy($id)
@@ -401,6 +410,9 @@ class UserAdminController extends Controller
             'tests' => 'created_by',
             'question_banks' => 'created_by',
             'teams' => 'owner_id',
+            'library_items' => 'user_id',
+            'guide_items' => 'user_id',
+            'guide_documents' => 'user_id',
         ];
 
         $email = $user->email;
@@ -642,6 +654,15 @@ class UserAdminController extends Controller
         ]);
     }
 
+
+    private function anotherActiveAdminExists(User $except): bool
+    {
+        return User::query()
+            ->where('role', 'admin')
+            ->whereKeyNot($except->id)
+            ->where(fn ($q) => $q->where('status', 'active')->orWhereNull('status'))
+            ->exists();
+    }
 
     /** Emailul se compară cu litere mici: „Ion@x.com” trecea de unique și cădea în baza de date (500). */
     private function normalizeEmailInput(Request $request): void

@@ -31,6 +31,7 @@
     "@tiptap/react": "^3.31.4",
     "@tiptap/starter-kit": "^3.31.4",
     "axios": "^1.13.2",
+    "dompurify": "^3.5.2",
     "laravel-echo": "^2.6.3",
     "lucide-react": "^1.7.0",
     "pdf-lib": "^1.17.1",

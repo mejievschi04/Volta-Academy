@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Course;
 use App\Models\Event;
 use App\Models\Team;
 use App\Models\User;
@@ -198,5 +199,26 @@ class EventAudienceTest extends TestCase
             'event_id' => $full->id,
             'user_id' => $this->student->id,
         ]);
+    }
+
+    public function test_guests_see_only_the_instructor_name_and_published_courses(): void
+    {
+        $instructor = User::factory()->create(['role' => 'instructor', 'email' => 'prof@example.test', 'suspended_reason' => 'intern']);
+        $course = Course::factory()->create(['status' => 'draft', 'title' => 'Curs ciornă']);
+        $event = $this->event('Public', null, 2);
+        $event->update(['instructor_id' => $instructor->id, 'course_id' => $course->id]);
+        $public = ['id' => $instructor->id, 'name' => $instructor->name, 'avatar' => $instructor->avatar];
+
+        $this->getJson("/api/events/{$event->id}")->assertOk()
+            ->assertJsonPath('instructor', $public)
+            ->assertJsonPath('course', null);
+        $this->getJson('/api/events')->assertOk()
+            ->assertJsonPath('data.0.instructor', $public)
+            ->assertJsonPath('data.0.course', null);
+
+        $course->update(['status' => 'published']);
+        $this->getJson("/api/events/{$event->id}")->assertOk()
+            ->assertJsonPath('course.title', 'Curs ciornă')
+            ->assertJsonMissingPath('course.status');
     }
 }

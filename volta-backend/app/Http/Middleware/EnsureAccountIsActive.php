@@ -8,6 +8,13 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureAccountIsActive
 {
+    /** Ce rămâne deschis cât timp parola trebuie schimbată. */
+    private const ALLOWED_BEFORE_PASSWORD_CHANGE = [
+        'api/auth/me',
+        'api/auth/logout',
+        'api/auth/change-password',
+    ];
+
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
@@ -23,8 +30,7 @@ class EnsureAccountIsActive
                 'suspended_reason' => null,
                 'suspended_until' => null,
             ])->save();
-
-            return $next($request);
+            $status = 'active';
         }
 
         if ($status === 'pending') {
@@ -38,6 +44,13 @@ class EnsureAccountIsActive
             return response()->json([
                 'message' => 'Contul tău a fost suspendat.',
                 'account_status' => 'suspended',
+            ], 403);
+        }
+
+        if ($user->must_change_password && ! $request->is(self::ALLOWED_BEFORE_PASSWORD_CHANGE)) {
+            return response()->json([
+                'message' => 'Schimbă parola înainte de a continua.',
+                'password_change_required' => true,
             ], 403);
         }
 

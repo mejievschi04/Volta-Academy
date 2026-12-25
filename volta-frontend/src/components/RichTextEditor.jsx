@@ -31,6 +31,7 @@ import { useToast } from '../contexts/ToastContextShared.js';
 import { logger } from '../utils/logger';
 import { toImageUrl } from '../utils/imageUrl';
 import { stripRichTextEditorChrome } from '../utils/richTextContent';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { normalizePastedHtmlForRichText } from '../utils/pasteRichTextColor';
 import { adminService } from '../services/api';
 import './RichTextEditor.css';
@@ -514,7 +515,7 @@ const RichTextEditor = ({ value, onChange, onBlur, placeholder, style, toolbarVa
 	// Initialize editor content
 	useEffect(() => {
 		if (editorRef.current && !editorRef.current.innerHTML && value) {
-			const cleaned = stripRichTextEditorChrome(value);
+			const cleaned = sanitizeHtml(stripRichTextEditorChrome(value));
 			editorRef.current.innerHTML = cleaned;
 			setInternalValue(cleaned);
 		}
@@ -531,7 +532,7 @@ const RichTextEditor = ({ value, onChange, onBlur, placeholder, style, toolbarVa
 		}
 		const editor = editorRef.current;
 		if (editor.contains(document.activeElement)) return;
-		const cleaned = stripRichTextEditorChrome(value || '');
+		const cleaned = sanitizeHtml(stripRichTextEditorChrome(value || ''));
 		if (editor.innerHTML !== cleaned) {
 			editor.innerHTML = cleaned;
 			setInternalValue(cleaned);

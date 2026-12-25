@@ -404,6 +404,10 @@ const ExamPage = () => {
 				const questionList = reviewQs?.length ? reviewQs : exam?.questions || [];
 				setAnswers((prev) => ({ ...prev, ...normalizeAnswersFromApi(submittedResult.answers, questionList) }));
 			}
+			if (submittedResult?.time_expired) {
+				setAnswers(normalizeAnswersFromApi(submittedResult.answers || {}, reviewQs?.length ? reviewQs : exam?.questions || []));
+				showWarning(t('Timpul a expirat. S-au notat răspunsurile salvate până la limită.'));
+			}
 			setSubmitted(true);
 			void testTelemetryRef.current.trackSubmitted(submittedResult);
 			try {

@@ -180,6 +180,16 @@ export function normalizePastedHtmlForRichText(html) {
 	return doc.body.innerHTML || html;
 }
 
+/** Scoate imaginile care există doar pe calculatorul autorului (file:, blob:): cursanții nu le-ar vedea. */
+export function removeLocalPastedImages(html) {
+	if (!html || typeof DOMParser === 'undefined') return { html, removed: 0 };
+	const doc = new DOMParser().parseFromString(html, 'text/html');
+	const local = doc.querySelectorAll('img[src^="file:" i], img[src^="blob:" i]');
+	if (!local.length) return { html, removed: 0 };
+	local.forEach((img) => img.remove());
+	return { html: doc.body.innerHTML, removed: local.length };
+}
+
 /**
  * Test-question editors use a contenteditable surface instead of TipTap's schema.
  * Keep semantic markup and the same text colors as the lesson builder, but drop

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { login, ADMIN_EMAIL } from './helpers.js';
 
 const imagePath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures-pixel.png');
@@ -153,4 +154,46 @@ test('editorul de lecții formatează, inserează și salvează conținutul', as
 
 	// TipTap anunță în consolă extensiile duplicate sau opțiunile greșite
 	expect(consoleProblems.filter((text) => /tiptap|extension/i.test(text))).toEqual([]);
+});
+
+// Lipirea unei capturi salva uneori adresa de pe calculatorul autorului (file:///C:/...), nu imaginea.
+test('imaginile lipite se încarcă pe server, iar cele locale din text sunt scoase cu avertisment', async ({ page }, testInfo) => {
+	await login(page, ADMIN_EMAIL);
+	const title = `Curs editor ${testInfo.project.name}`;
+	const courseId = await page.evaluate(async (q) => {
+		const res = await fetch(`/api/admin/courses?search=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
+		return (await res.json()).data.find((item) => item.title === q)?.id;
+	}, title);
+	await page.goto(`/admin/courses/${courseId}/builder`);
+	const surface = page.locator('.lesson-tiptap-surface');
+	await expect(surface).toContainText('Text inițial.');
+	const before = await surface.locator('img').count();
+
+	const paste = (payload) => surface.evaluate((root, { html, text, images, png }) => {
+		root.focus();
+		const data = new DataTransfer();
+		if (html) data.setData('text/html', html);
+		if (text) data.setData('text/plain', text);
+		const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+		for (let i = 0; i < images; i += 1) data.items.add(new File([bytes], `captura-${i}.png`, { type: 'image/png' }));
+		root.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+	}, { html: '', text: '', images: 0, png: readFileSync(imagePath).toString('base64'), ...payload });
+
+	const localImage = '<img src="file:///C:/Users/autor/AppData/Local/Temp/msohtmlclip1/image001.png">';
+
+	// doar imagine, cu adresa locală în HTML (Word)
+	await paste({ html: localImage, images: 1 });
+	await expect(surface.locator('img')).toHaveCount(before + 1);
+	// două fișiere copiate odată; prima imagine rămâne
+	await paste({ images: 2 });
+	await expect(surface.locator('img')).toHaveCount(before + 3);
+
+	// text formatat cu imagine: rămâne textul, imaginea locală e scoasă
+	await paste({ html: `<p>Text din Word</p>${localImage}`, text: 'Text din Word', images: 1 });
+	await expect(surface).toContainText('Text din Word');
+	await expect(page.getByText('Imaginile din textul lipit nu pot fi preluate. Adaugă-le separat.').first()).toBeVisible();
+
+	const sources = await surface.locator('img').evaluateAll((images) => images.map((img) => img.getAttribute('src')));
+	expect(sources.filter((src) => /^(file|blob|data):/i.test(src))).toEqual([]);
+	expect(sources).toHaveLength(before + 3);
 });

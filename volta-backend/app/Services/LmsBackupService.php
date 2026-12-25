@@ -6,6 +6,7 @@ use App\Models\Setting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use App\Support\BackupRowReader;
 use App\Support\SchemaCache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -127,10 +128,7 @@ class LmsBackupService
         $jsonPath = $path . '/database.json';
         $sqlitePath = $path . '/database.sqlite';
         if (is_file($jsonPath)) {
-            $payload = json_decode((string) File::get($jsonPath), true);
-            $tables = is_array($payload['tables'] ?? null) ? $payload['tables'] : [];
-            $this->assertRestoreTables($tables);
-            DB::transaction(fn () => $this->replaceTables($tables));
+            $this->replaceDatabase(fn () => BackupRowReader::read($jsonPath));
         } elseif (is_file($sqlitePath) && config('database.default') === 'sqlite') {
             $target = config('database.connections.sqlite.database');
             if (! is_string($target) || $target === ':memory:') {
@@ -216,79 +214,148 @@ class LmsBackupService
         $tables = [];
         foreach ($names as $row) {
             $name = $row['name'] ?? null;
-            if (! is_string($name) || in_array($name, $this->skippedTables(), true)) {
-                continue;
+            if (is_string($name) && ! $this->isSkipped($name)) {
+                $tables[] = $name;
             }
-            $tables[$name] = $pdo->query('SELECT * FROM ' . $name)->fetchAll();
         }
-        $this->assertRestoreTables($tables);
-        DB::transaction(fn () => $this->replaceTables($tables));
+        $this->replaceDatabase(function () use ($pdo, $tables) {
+            foreach ($tables as $name) {
+                yield [$name, null];
+                foreach ($pdo->query('SELECT * FROM ' . $name) as $row) {
+                    yield [$name, $row];
+                }
+            }
+        });
     }
 
     /**
-     * @param array<string, mixed> $tables
+     * @param  callable(): iterable<array{0: string, 1: array<string, mixed>|null}>  $read  vezi BackupRowReader::read
      */
-    private function assertRestoreTables(array $tables): void
+    private function replaceDatabase(callable $read): void
     {
-        if ($tables === []) {
+        $tables = $this->assertRestorable($read());
+        DB::transaction(fn () => $this->replaceTables($tables, $read()));
+    }
+
+    /**
+     * Verifică tot backupul înainte să fie atinsă baza.
+     *
+     * @return list<string> tabelele care se înlocuiesc
+     */
+    private function assertRestorable(iterable $rows): array
+    {
+        $columns = [];
+        $empty = true;
+        foreach ($rows as [$table, $row]) {
+            $empty = false;
+            if (! array_key_exists($table, $columns)) {
+                $columns[$table] = $this->isSkipped($table) || ! SchemaCache::hasTable($table)
+                    ? null
+                    : array_flip(Schema::getColumnListing($table));
+            }
+            if ($row === null || $columns[$table] === null) {
+                continue;
+            }
+            $unknown = array_keys(array_diff_key($row, $columns[$table]));
+            if ($unknown !== []) {
+                throw new \InvalidArgumentException(
+                    "Backup invalid: coloane necunoscute în {$table}: " . implode(', ', $unknown)
+                );
+            }
+        }
+        if ($empty) {
             throw new \InvalidArgumentException('Backup invalid: nu conține tabele.');
         }
 
-        foreach ($tables as $table => $rows) {
-            if (! is_string($table) || ! is_array($rows) || ! SchemaCache::hasTable($table) || $this->isSkipped($table)) {
-                continue;
-            }
-            $columns = Schema::getColumnListing($table);
-            foreach ($rows as $index => $row) {
-                if (! is_array($row)) {
-                    throw new \InvalidArgumentException("Backup invalid: rând corupt în {$table}.");
-                }
-                $unknown = array_diff(array_keys($row), $columns);
-                if ($unknown !== []) {
-                    throw new \InvalidArgumentException(
-                        "Backup invalid: coloane necunoscute în {$table}: " . implode(', ', $unknown)
-                    );
-                }
-                unset($index);
-            }
-        }
+        return array_keys(array_filter($columns, fn ($list) => $list !== null));
     }
 
     /**
-     * @param array<string, array<int, array<string, mixed>>> $tables
+     * @param  list<string>  $tables
      */
-    private function replaceTables(array $tables): void
+    private function replaceTables(array $tables, iterable $rows): void
     {
         $driver = DB::connection()->getDriverName();
-        if ($driver === 'sqlite') {
-            DB::statement('PRAGMA foreign_keys = OFF');
+        $foreignKeys = [];
+        if ($driver === 'pgsql') {
+            // Tabelele vin alfabetic, deci copiii înaintea părinților. Pe Postgres cheile externe nu pot fi
+            // amânate, așa că se scot și se pun la loc în aceeași tranzacție; punerea la loc verifică datele.
+            $foreignKeys = $this->dropPostgresForeignKeys();
+        } elseif ($driver === 'sqlite') {
+            // `foreign_keys = OFF` nu are efect într-o tranzacție; verificarea se amână până la final
+            DB::statement('PRAGMA defer_foreign_keys = ON');
         } else {
             Schema::disableForeignKeyConstraints();
         }
 
         try {
-            foreach (array_keys($tables) as $table) {
-                if (! SchemaCache::hasTable($table) || $this->isSkipped($table)) {
-                    continue;
-                }
+            foreach ($tables as $table) {
                 DB::table($table)->delete();
             }
-            foreach ($tables as $table => $rows) {
-                if (! SchemaCache::hasTable($table) || $this->isSkipped($table) || ! is_array($rows)) {
-                    continue;
+            $restored = array_flip($tables);
+            $batch = [];
+            $batchTable = null;
+            foreach ($rows as [$table, $row]) {
+                // loturi mici: un rând poate avea câțiva MB
+                if ($batch !== [] && ($table !== $batchTable || count($batch) >= 20)) {
+                    DB::table($batchTable)->insert($batch);
+                    $batch = [];
                 }
-                foreach (array_chunk($rows, 100) as $chunk) {
-                    if ($chunk === []) {
-                        continue;
-                    }
-                    DB::table($table)->insert($chunk);
+                if ($row !== null && isset($restored[$table])) {
+                    $batchTable = $table;
+                    $batch[] = $row;
                 }
             }
+            if ($batch !== []) {
+                DB::table($batchTable)->insert($batch);
+            }
         } finally {
-            if ($driver === 'sqlite') {
-                DB::statement('PRAGMA foreign_keys = ON');
-            } else {
+            if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
                 Schema::enableForeignKeyConstraints();
+            }
+        }
+
+        if ($driver === 'pgsql') {
+            foreach ($foreignKeys as $key) {
+                DB::statement("ALTER TABLE {$key->table_name} ADD CONSTRAINT {$key->name} {$key->definition}");
+            }
+            $this->syncPostgresSequences($tables);
+        }
+    }
+
+    /**
+     * @return list<object{table_name: string, name: string, definition: string}>
+     */
+    private function dropPostgresForeignKeys(): array
+    {
+        $keys = DB::select(
+            "select c.conrelid::regclass::text as table_name, quote_ident(c.conname) as name,
+                    pg_get_constraintdef(c.oid) as definition
+             from pg_constraint c join pg_namespace n on n.oid = c.connamespace
+             where c.contype = 'f' and c.conparentid = 0 and n.nspname = current_schema()"
+        );
+        foreach ($keys as $key) {
+            DB::statement("ALTER TABLE {$key->table_name} DROP CONSTRAINT {$key->name}");
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Rândurile restaurate au id-urile lor; fără asta, următorul rând nou ar primi un id deja folosit.
+     *
+     * @param  list<string>  $tables
+     */
+    private function syncPostgresSequences(array $tables): void
+    {
+        foreach ($tables as $table) {
+            if (! SchemaCache::hasColumn($table, 'id')) {
+                continue;
+            }
+            $sequence = DB::selectOne("select pg_get_serial_sequence(?, 'id') as name", [$table])?->name;
+            if ($sequence) {
+                $max = DB::table($table)->max('id');
+                DB::select('select setval(?::regclass, ?::bigint, ?::boolean)', [$sequence, $max ?? 1, $max === null ? 'false' : 'true']);
             }
         }
     }
@@ -334,6 +401,8 @@ class LmsBackupService
     {
         return [
             'sqlite_sequence',
+            // ține de structura bazei, nu de date: una veche ar face `migrate` să ruleze din nou migrări deja aplicate
+            'migrations',
             'sessions',
             'cache',
             'cache_locks',

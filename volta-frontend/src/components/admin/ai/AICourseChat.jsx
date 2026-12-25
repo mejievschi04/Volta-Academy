@@ -22,6 +22,7 @@ import { logger } from '../../../utils/logger';
 import VoltCard from '../../ai/VoltCards';
 import VoltComposer from '../../ai/VoltComposer';
 import VoltMessage from '../../ai/VoltMessage';
+import { htmlToText } from '../../../utils/sanitizeHtml';
 import './AIChat.css';
 
 const ICONS = { ask: ChatCircle, course: BookOpen, test: Exam, map: MapTrifold, report: ChartBar, guides: Books };
@@ -65,13 +66,11 @@ const stripHtmlToText = (html) => {
 		return '';
 	}
 
-	if (typeof document === 'undefined') {
+	if (typeof DOMParser === 'undefined') {
 		return html.replace(/<[^>]*>/g, ' ');
 	}
 
-	const wrapper = document.createElement('div');
-	wrapper.innerHTML = html;
-	return (wrapper.textContent || wrapper.innerText || '').replace(/\s+/g, ' ').trim();
+	return htmlToText(html).replace(/\s+/g, ' ').trim();
 };
 
 const normalizeAttachmentText = (text) => {

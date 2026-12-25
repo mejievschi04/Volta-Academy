@@ -435,6 +435,9 @@ class AIKnowledgeService
                 ->when(!$canSeeDrafts, function ($visibleQuery) {
                     $visibleQuery->where('visible', true);
                 })
+                ->when(!$canSeeDrafts && SchemaCache::hasColumn('courses', 'status'), function ($publishedQuery) {
+                    $publishedQuery->whereHas('course', fn ($courseQuery) => $courseQuery->where('status', 'published'));
+                })
                 ->when($lessonId, function ($fallbackQuery) use ($lessonId) {
                     $fallbackQuery->where('lesson_id', $lessonId);
                 })

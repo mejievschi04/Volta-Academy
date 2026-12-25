@@ -4,6 +4,7 @@ export const phrases = {
 	'Înapoi la teste': 'Назад к тестам',
 	'Înapoi la teste lunare': 'Назад к ежемесячным тестам',
 	'Testul nu a fost găsit': 'Тест не найден',
+	'Timpul a expirat. S-au notat răspunsurile salvate până la limită.': 'Время вышло. Оценены ответы, сохранённые до окончания времени.',
 	'Răspunsurile tale sunt păstrate. Poți trimite din nou.': 'Ваши ответы сохранены. Вы можете отправить ещё раз.',
 	'Eroare la trimiterea testului. Răspunsurile tale sunt păstrate. Poți trimite din nou.': 'Не удалось отправить тест. Ваши ответы сохранены. Вы можете отправить ещё раз.',
 	'Întrebările s-au actualizat. Verifică răspunsurile înainte de trimitere.': 'Вопросы обновились. Проверьте ответы перед отправкой.',

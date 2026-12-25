@@ -2,6 +2,7 @@ import React from 'react';
 import { toImageUrl } from '../../../utils/imageUrl';
 import { normalizeRichTextMediaHtml } from '../../../utils/richTextContent';
 import { resolveContentBlockSource } from '../../../utils/lessonContent';
+import { safeFrameUrl, safeUrl } from '../../../utils/sanitizeHtml';
 import { isDirectLessonVideoUrl } from '../../../utils/lessonReadCompletion';
 
 const normalizeYouTubeEmbed = (url) => {
@@ -92,7 +93,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 							{embed ? (
 								<div style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border-primary)' }}>
 									<iframe
-										src={embed}
+										src={safeFrameUrl(embed) || undefined}
 										title={`video-${b.id || idx}`}
 										data-lesson-embed="video"
 										style={{ width: '100%', aspectRatio: '16 / 9', border: 'none', display: 'block' }}
@@ -111,7 +112,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 									style={{ width: '100%', borderRadius: 12, display: 'block', background: '#000' }}
 								/>
 							) : (
-								<a href={videoSrc || '#'} target="_blank" rel="noreferrer" className="lms-btn-secondary">
+								<a href={safeUrl(videoSrc) || '#'} target="_blank" rel="noreferrer" className="lms-btn-secondary">
 									Deschide video
 								</a>
 							)}
@@ -124,7 +125,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 						<BlockCard key={b.id || idx} title={label} showLabel={showLabels}>
 							<div style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border-primary)' }}>
 								<iframe
-									src={b.source || ''}
+									src={safeFrameUrl(b.source) || undefined}
 									title={`embed-${b.id || idx}`}
 									style={{ width: '100%', height: 420, border: 'none', display: 'block', background: 'var(--bg-primary)' }}
 									loading="lazy"
@@ -136,7 +137,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 
 				if (b.type === 'quiz_embed') {
 					const quizTitle = b?.metadata?.test_title || (b?.metadata?.test_id ? `Test #${b.metadata.test_id}` : 'Quiz');
-					const quizUrl = (b.source || '').trim();
+					const quizUrl = safeUrl(b.source);
 					return (
 						<BlockCard key={b.id || idx} title={label} showLabel={showLabels}>
 							<div style={{ display: 'grid', gap: 'var(--space-2)' }}>
@@ -157,7 +158,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 				}
 
 				if (b.type === 'pdf') {
-					const pdfUrl = (b.source || '').trim();
+					const pdfUrl = safeUrl(b.source);
 					return (
 						<BlockCard key={b.id || idx} title={label} showLabel={showLabels}>
 							{pdfUrl ? (
@@ -272,7 +273,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 							</audio>
 							{b.source ? (
 								<div style={{ marginTop: 'var(--space-2)' }}>
-									<a href={b.source} target="_blank" rel="noreferrer">
+									<a href={safeUrl(b.source) || '#'} target="_blank" rel="noreferrer">
 										{b.source}
 									</a>
 								</div>
@@ -282,7 +283,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 				}
 
 				if (b.type === 'file') {
-					const fileUrl = (b.source || '').trim();
+					const fileUrl = safeUrl(b.source);
 					if (fileUrl && isPdfSource(b)) {
 						return (
 							<BlockCard key={b.id || idx} title={label} showLabel={showLabels}>
@@ -316,7 +317,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 					}
 					return (
 						<BlockCard key={b.id || idx} title={label} showLabel={showLabels}>
-							<a href={b.source || '#'} target="_blank" rel="noreferrer" className="lms-btn-secondary">
+							<a href={safeUrl(b.source) || '#'} target="_blank" rel="noreferrer" className="lms-btn-secondary">
 								Deschide fișier
 							</a>
 							{b.source ? (
@@ -331,7 +332,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 				if (b.type === 'link') {
 					return (
 						<BlockCard key={b.id || idx} title={label} showLabel={showLabels}>
-							<a href={b.source || '#'} target="_blank" rel="noreferrer" className="lms-btn-secondary">
+							<a href={safeUrl(b.source) || '#'} target="_blank" rel="noreferrer" className="lms-btn-secondary">
 								Deschide link
 							</a>
 							{b.source ? (

@@ -1,4 +1,5 @@
 import { toImageUrl } from './imageUrl';
+import { htmlToText, sanitizeHtml } from './sanitizeHtml';
 
 /** Spațiile lipite din editor (`&nbsp;`, inclusiv dublu codate) devin spații normale. */
 export function replaceHtmlSpaces(value) {
@@ -90,10 +91,8 @@ export function stripRichTextToPlain(html) {
 		.replace(/<br\s*\/?>/gi, '\n')
 		.replace(/<\/(p|div|li|h[1-6]|tr)>/gi, '\n');
 
-	if (typeof document !== 'undefined') {
-		const div = document.createElement('div');
-		div.innerHTML = withBreaks;
-		return (div.textContent || div.innerText || '')
+	if (typeof DOMParser !== 'undefined') {
+		return htmlToText(withBreaks)
 			.replace(/\u00a0/g, ' ')
 			.replace(/\s+/g, ' ')
 			.trim();
@@ -110,7 +109,7 @@ export function normalizeRichTextMediaHtml(html) {
 		return '';
 	}
 
-	const withoutChrome = stripRichTextEditorChrome(replaceHtmlSpaces(html));
+	const withoutChrome = sanitizeHtml(stripRichTextEditorChrome(replaceHtmlSpaces(html)));
 
 	return withoutChrome.replace(
 		/(<img\b[^>]*\bsrc=["'])([^"']+)(["'][^>]*>)/gi,
