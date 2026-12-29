@@ -181,6 +181,7 @@ class ExamResultsApiTest extends TestCase
             'passed' => true,
             'attempt_number' => 1,
             'answers' => ['1' => 0],
+            'question_snapshot' => [['id' => 1, 'content' => 'Q1'], ['id' => 2, 'content' => 'Q2']],
             'completed_at' => now()->subMinutes(2),
             'status' => 'completed',
         ]);
@@ -197,7 +198,10 @@ class ExamResultsApiTest extends TestCase
         $cards = $this->actingAs($student, 'sanctum')->getJson('/api/exam-results?view=cards')->assertOk()->json();
         $this->assertCount(1, $cards);
         $this->assertSame($latest->id, $cards[0]['id']);
-        $this->assertIsArray($cards[0]['exam']['questions'] ?? null);
+        // lista are doar numărul întrebărilor; ele vin la deschiderea rezultatului
+        $this->assertSame(2, $cards[0]['exam']['questions_count']);
+        $this->assertArrayNotHasKey('questions', $cards[0]['exam']);
+        $this->assertArrayNotHasKey('answers', $cards[0]);
         $this->assertSame('Curs B', $results->first()['exam']['course']['title']);
         $this->assertTrue($results->contains(fn ($row) => $row['course_id'] === $firstCourse->id && $row['exam']['course']['title'] === 'Curs A'));
 

@@ -20,6 +20,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use App\Support\SchemaCache;
 
 class ExamResultController extends Controller
@@ -69,17 +70,63 @@ class ExamResultController extends Controller
         return array_values($byTest);
     }
 
-    protected function resultCard(array $row): array
+    /**
+     * Lista de rezultate: fără întrebări și răspunsuri, doar numărul lor. Detaliile vin din show() la deschidere.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    protected function resultCards(array $rows): array
     {
-        $type = (string) ($row['type'] ?? 'test');
-        $detailRequest = Request::create('/api/exam-results/'.$row['id'].'?type='.urlencode($type), 'GET');
-        $response = $this->show($detailRequest, $row['id']);
-        $payload = $response->getData(true);
-        if ($response->getStatusCode() !== 200 || ! is_array($payload) || isset($payload['error'])) {
+        $testRows = collect($rows)->where('type', 'test');
+        $snapshots = $testRows->isEmpty()
+            ? collect()
+            : TestResult::query()->whereIn('id', $testRows->pluck('id'))->pluck('question_snapshot', 'id');
+        $examIds = collect($rows)->where('type', 'exam')->pluck('exam_id')->filter()->unique();
+        $examCounts = $examIds->isEmpty()
+            ? collect()
+            : Exam::query()->whereIn('id', $examIds)->withCount('questions')->pluck('questions_count', 'id');
+
+        return array_map(function (array $row) use ($snapshots, $examCounts) {
+            if (! empty($row['exam'])) {
+                $row['exam']['questions_count'] = $row['type'] === 'exam'
+                    ? (int) $examCounts->get($row['exam_id'], 0)
+                    : $this->attemptQuestionCount($row, $snapshots->get($row['id']));
+            }
+            unset($row['answers'], $row['total_questions']);
+
             return $row;
+        }, $rows);
+    }
+
+    /** @return list<string> */
+    private function columnsWithout(string $table, array $excluded): array
+    {
+        return array_values(array_diff(Schema::getColumnListing($table), $excluded));
+    }
+
+    private function attemptQuestionCount(array $row, mixed $snapshot): int
+    {
+        $count = collect(is_array($snapshot) ? $snapshot : [])->filter(fn ($q) => (int) ($q['id'] ?? 0) > 0)->count();
+        if ($count === 0) {
+            $count = (int) ($row['total_questions'] ?? 0);
+        }
+        if ($count > 0) {
+            return $count;
         }
 
-        return $payload;
+        // Încercări vechi, fără întrebările salvate și fără număr: se reface selecția, ca în show().
+        try {
+            $test = Test::with('questionBank')->find($row['test_id']);
+
+            return $test
+                ? $this->selectQuestionsForTestAttempt($test, (int) $row['user_id'], (int) ($row['attempt_number'] ?? 1))->count()
+                : 0;
+        } catch (\Exception $e) {
+            Log::warning('Error counting attempt questions', ['test_result_id' => $row['id'], 'error' => $e->getMessage()]);
+
+            return 0;
+        }
     }
 
     protected function coursePayloadFromTestResult(TestResult $result): ?array
@@ -1078,6 +1125,7 @@ class ExamResultController extends Controller
     {
         try {
             $user = Auth::user();
+            $asCards = $request->query('view') === 'cards';
             
             // Get legacy exam results (only if exam_results table exists)
             $examResults = collect();
@@ -1087,6 +1135,7 @@ class ExamResultController extends Controller
                         'exam.course:id,title',
                     ])
                     ->where('user_id', $user->id)
+                    ->when($asCards, fn ($q) => $q->select($this->columnsWithout('exam_results', ['answers', 'manual_review_scores'])))
                     ->get()
                     ->map(function($result) {
                         return [
@@ -1130,6 +1179,8 @@ class ExamResultController extends Controller
                 'test.courses:id,title', // Get courses via pivot
             ])
             ->where('user_id', $user->id)
+            // răspunsurile și întrebările salvate pot avea sute de KB: lista nu le citește
+            ->when($asCards, fn ($q) => $q->select($this->columnsWithout('test_results', ['answers', 'question_snapshot', 'manual_review_scores'])))
             ->get()
             ->map(function($result) {
                 $course = $this->coursePayloadFromTestResult($result);
@@ -1152,6 +1203,7 @@ class ExamResultController extends Controller
                     'needs_manual_review' => $result->status === 'pending_review' || (bool) ($result->needs_manual_review ?? false),
                     'reviewed_at' => $result->reviewed_at,
                     'status' => $result->status,
+                    'total_questions' => $result->total_questions,
                     'test' => $result->test ? [
                         'id' => $result->test->id,
                         'title' => $result->test->title,
@@ -1165,7 +1217,7 @@ class ExamResultController extends Controller
                 ];
             });
             
-            $includePending = $request->query('view') === 'cards';
+            $includePending = $asCards;
             // Combine every saved attempt. The UI displays attempt numbers, so hiding older attempts here is misleading.
             $allResults = $examResults->concat($testResults)
                 ->filter(function ($row) use ($includePending) {
@@ -1187,13 +1239,8 @@ class ExamResultController extends Controller
                 })
                 ->values();
 
-            if ($request->query('view') === 'cards') {
-                $cards = [];
-                foreach ($this->latestResultRows($allResults) as $row) {
-                    $cards[] = $this->resultCard($row);
-                }
-
-                return response()->json($cards);
+            if ($asCards) {
+                return response()->json($this->resultCards($this->latestResultRows($allResults)));
             }
             
             return response()->json($allResults);

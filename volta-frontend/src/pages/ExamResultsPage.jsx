@@ -117,8 +117,31 @@ function ResultCard({ result }) {
 	const [showAnswers, setShowAnswers] = useState(false);
 	const state = getResultState(result);
 	const percent = formatPercent(toNumber(result.percentage));
-	const questions = asArray(result?.exam?.questions);
-	const submittedOnly = Boolean(result?.show_only_submitted_answers);
+	const [details, setDetails] = useState(null);
+	const [detailsFailed, setDetailsFailed] = useState(false);
+	const questions = asArray(details?.exam?.questions);
+	const questionCount = details ? questions.length : toNumber(result?.exam?.questions_count);
+	const submittedOnly = Boolean(details?.show_only_submitted_answers);
+	const { id: resultId, type: resultType } = result;
+
+	// Întrebările se cer abia la deschidere; `result` e nou după o reîmprospătare, deci se cer din nou.
+	useEffect(() => {
+		if (!showAnswers) return undefined;
+		let cancelled = false;
+		examResultsService.getById(resultId, resultType)
+			.then((data) => {
+				if (cancelled) return;
+				setDetails(data);
+				setDetailsFailed(false);
+			})
+			.catch((err) => {
+				if (cancelled) return;
+				handleApiError(err, 'fetchResultDetails');
+				setDetailsFailed(true);
+			});
+		return () => { cancelled = true; };
+	}, [showAnswers, result, resultId, resultType]);
+
 	const answersId = `exam-result-answers-${result.type || 'exam'}-${result.id}`;
 	const StateIcon = state.key === 'passed' ? CheckCircle : state.key === 'pending' ? HourglassMedium : XCircle;
 
@@ -135,7 +158,7 @@ function ResultCard({ result }) {
 				</div>
 				{state.key !== 'pending' && <span className="exam-results-test-percent">{percent}</span>}
 			</div>
-			{questions.length > 0 ? (
+			{questionCount > 0 ? (
 				<>
 					<button
 						type="button"
@@ -144,17 +167,22 @@ function ResultCard({ result }) {
 						aria-controls={answersId}
 						onClick={() => setShowAnswers((open) => !open)}
 					>
-						{showAnswers ? t('Ascunde răspunsurile') : t('Vezi răspunsurile ({count})', { count: questions.length })}
+						{showAnswers ? t('Ascunde răspunsurile') : t('Vezi răspunsurile ({count})', { count: questionCount })}
 						<CaretDown size={14} weight="bold" aria-hidden className="exam-results-test-toggle-caret" />
 					</button>
 					{showAnswers && (
-						<div id={answersId} className="student-exam-final-feedback exam-results-test-answers">
+						<div id={answersId} className="student-exam-final-feedback exam-results-test-answers" aria-busy={!details && !detailsFailed}>
+							{!details && (
+								<p className="exam-results-test-missing" role="status">
+									{detailsFailed ? t('Nu s-au putut încărca răspunsurile.') : t('Se încarcă răspunsurile...')}
+								</p>
+							)}
 							{questions.map((question, index) => (
 								<ExamQuestionReview
 									key={question.id ?? index}
 									question={question}
 									index={index}
-									result={result}
+									result={details}
 									submittedOnly={submittedOnly}
 								/>
 							))}
@@ -205,20 +233,7 @@ const ExamResultsPage = () => {
 				setError(null);
 			}
 			const data = await examResultsService.getAll({ view: 'cards' });
-			const list = latestResultPerTest(Array.isArray(data) ? data : []);
-			const detailed = await Promise.all(list.map(async (row) => {
-				if (Array.isArray(row?.exam?.questions)) {
-					return row;
-				}
-				try {
-					const details = await examResultsService.getById(row.id, row.type);
-					return { ...row, ...details };
-				} catch (detailError) {
-					handleApiError(detailError, 'fetchResultDetails');
-					return row;
-				}
-			}));
-			setResults(detailed);
+			setResults(latestResultPerTest(Array.isArray(data) ? data : []));
 		} catch (err) {
 			handleApiError(err, 'fetchExamResults');
 			if (!silent) setError('Nu s-au putut încărca rezultatele testelor.');

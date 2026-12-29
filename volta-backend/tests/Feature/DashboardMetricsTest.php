@@ -386,6 +386,17 @@ class DashboardMetricsTest extends TestCase
         $this->assertSame($test->id, $byKind['test']['test_id'] ?? null);
         $this->assertSame($exam->id, $byKind['exam']['test_id'] ?? null);
         $this->assertSame($exam->title, $byKind['exam']['test_title'] ?? null);
+
+        // pagina Statistică cere forma compactă: aceleași rânduri, ca liste de valori
+        $compact = $this->getJson('/api/admin/statistics/course-test-detail?format=compact&course_id=' . $course->id)->assertOk()->json();
+        foreach (['enrollments', 'test_results'] as $table) {
+            $columns = $compact[$table]['columns'];
+            $this->assertSame(
+                array_map(fn ($row) => array_map(fn ($c) => $row[$c], $columns), $response->json($table)),
+                $compact[$table]['rows']
+            );
+        }
+        $this->assertSame($exam->title, $compact['test_titles']["exam:{$exam->id}"]);
     }
 
     /**

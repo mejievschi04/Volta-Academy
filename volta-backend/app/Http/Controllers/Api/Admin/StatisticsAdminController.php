@@ -43,7 +43,43 @@ class StatisticsAdminController extends Controller
      */
     public function courseTestDetail(Request $request)
     {
-        return response()->json($this->buildCourseTestDetailData($request));
+        $data = $this->buildCourseTestDetailData($request);
+
+        return response()->json($request->query('format') === 'compact' ? $this->compactDetailData($data) : $data);
+    }
+
+    /** Câmpurile folosite de pagina Statistică; pagina le reface în statisticsReport.js. */
+    private const COMPACT_ENROLLMENT = [
+        'user_id', 'course_id', 'progress_percentage', 'completed_at', 'enrolled_at', 'lessons_completed', 'time_spent_seconds',
+    ];
+
+    private const COMPACT_RESULT = [
+        'kind', 'user_id', 'test_id', 'course_id', 'passed', 'percentage', 'completed_at', 'attempt_number', 'needs_manual_review',
+    ];
+
+    /** Aceleași rânduri, ca liste de valori: numele câmpurilor și titlurile testelor se trimit o singură dată. */
+    private function compactDetailData(array $data): array
+    {
+        $titles = [];
+        foreach ($data['test_results'] as $row) {
+            $titles[$row['kind'] . ':' . $row['test_id']] = $row['test_title'];
+        }
+        $pack = fn (array $rows, array $columns) => [
+            'columns' => $columns,
+            'rows' => array_map(fn ($row) => array_map(fn ($column) => $row[$column], $columns), $rows),
+        ];
+
+        return array_merge(array_diff_key($data, ['course_tests' => true]), [
+            'enrollments' => $pack($data['enrollments'], self::COMPACT_ENROLLMENT),
+            'test_results' => $pack($data['test_results'], self::COMPACT_RESULT),
+            'test_titles' => (object) $titles,
+        ]);
+    }
+
+    /** Data din bază în format ISO 8601; mii de rânduri, deci fără un obiect Carbon pentru fiecare. */
+    private function isoDate(?string $value): ?string
+    {
+        return $value ? date('c', strtotime($value)) : null;
     }
 
     /**
@@ -141,9 +177,9 @@ class StatisticsAdminController extends Controller
                 'user_id' => $r->user_id,
                 'course_id' => $r->course_id,
                 'progress_percentage' => (int) ($r->progress_percentage ?? 0),
-                'completed_at' => $r->completed_at ? Carbon::parse($r->completed_at)->toIso8601String() : null,
-                'enrolled_at' => $r->enrolled_at ? Carbon::parse($r->enrolled_at)->toIso8601String() : null,
-                'updated_at' => $r->updated_at ? Carbon::parse($r->updated_at)->toIso8601String() : null,
+                'completed_at' => $this->isoDate($r->completed_at),
+                'enrolled_at' => $this->isoDate($r->enrolled_at),
+                'updated_at' => $this->isoDate($r->updated_at),
             ])->all();
         }
 
@@ -224,7 +260,7 @@ class StatisticsAdminController extends Controller
                         'max_score' => $r->max_score,
                         'correct_answers_count' => $r->correct_answers_count ?? null,
                         'total_questions' => $r->total_questions ?? null,
-                        'completed_at' => $r->completed_at ? Carbon::parse($r->completed_at)->toIso8601String() : null,
+                        'completed_at' => $this->isoDate($r->completed_at),
                         'attempt_number' => $r->attempt_number,
                         'needs_manual_review' => (bool) $r->needs_manual_review,
                     ];
@@ -299,7 +335,7 @@ class StatisticsAdminController extends Controller
                         'max_score' => $r->max_score,
                         'correct_answers_count' => null,
                         'total_questions' => null,
-                        'completed_at' => $r->completed_at ? Carbon::parse($r->completed_at)->toIso8601String() : null,
+                        'completed_at' => $this->isoDate($r->completed_at),
                         'attempt_number' => $r->attempt_number,
                         'needs_manual_review' => (bool) $r->needs_manual_review,
                     ];
@@ -308,24 +344,28 @@ class StatisticsAdminController extends Controller
             $testResults = array_merge($testResults, $results);
         }
 
-        usort($testResults, function ($a, $b) {
-            return strtotime($b['completed_at'] ?? '') <=> strtotime($a['completed_at'] ?? '');
-        });
-
-        $testResults = collect($testResults)
-            ->unique(function (array $row) {
-                return implode('|', [
-                    $row['kind'] ?? '',
-                    $row['user_id'] ?? '',
-                    $row['test_id'] ?? '',
-                    $row['attempt_number'] ?? '',
-                    $row['percentage'] ?? '',
-                    $row['score'] ?? '',
-                    $row['completed_at'] ?? '',
-                ]);
-            })
-            ->values()
-            ->all();
+        // Un test legat de mai multe cursuri dă același rezultat de mai multe ori: rămâne primul rând.
+        $sorted = [];
+        foreach ($testResults as $row) {
+            $row['_at'] = strtotime($row['completed_at'] ?? '');
+            $sorted[] = $row;
+        }
+        usort($sorted, fn ($a, $b) => $b['_at'] <=> $a['_at']);
+        $testResults = [];
+        foreach ($sorted as $row) {
+            unset($row['_at']);
+            $key = implode('|', [
+                $row['kind'] ?? '',
+                $row['user_id'] ?? '',
+                $row['test_id'] ?? '',
+                $row['attempt_number'] ?? '',
+                $row['percentage'] ?? '',
+                $row['score'] ?? '',
+                $row['completed_at'] ?? '',
+            ]);
+            $testResults[$key] ??= $row;
+        }
+        $testResults = array_values($testResults);
 
         $activityUserIds = collect($enrollments)->pluck('user_id')
             ->merge(collect($testResults)->pluck('user_id'))

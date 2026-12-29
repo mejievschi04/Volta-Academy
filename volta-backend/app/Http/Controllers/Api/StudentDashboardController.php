@@ -49,14 +49,17 @@ class StudentDashboardController extends Controller
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        // Cursurile se încarcă pe rând, de la ultimul lucrat: de obicei răspunsul e chiar primul,
-        // iar încărcarea tuturor cursurilor cu lecțiile lor dura ~2 s la zeci de cursuri atribuite.
-        $ordered = $this->orderByLastWorked($user, $ids);
-        $courses = (function () use ($ordered) {
-            foreach ($ordered as $id) {
-                $course = Course::with($this->courseLessonRelations())->find($id);
-                if ($course) {
-                    yield $course;
+        // Cursurile fără nicio lecție neterminată se sar dintr-o singură interogare. Restul se încarcă de la
+        // ultimul lucrat: întâi primul (de obicei el e răspunsul), apoi în grupuri.
+        $ordered = $this->orderByLastWorked($user, $this->coursesWithIncompleteLessons($user, $ids));
+        $chunks = $ordered === [] ? [] : [[$ordered[0]], ...array_chunk(array_slice($ordered, 1), 10)];
+        $courses = (function () use ($chunks) {
+            foreach ($chunks as $chunk) {
+                $loaded = Course::with($this->courseLessonRelations())->whereIn('id', $chunk)->get()->keyBy('id');
+                foreach ($chunk as $id) {
+                    if ($loaded->has($id)) {
+                        yield $loaded->get($id);
+                    }
                 }
             }
         })();
@@ -64,6 +67,38 @@ class StudentDashboardController extends Controller
         return response()->json([
             'next_lesson' => $this->getNextRecommendedLesson($user, $courses, false),
         ]);
+    }
+
+    /**
+     * Cursurile în care cursantul mai are o lecție publicată neterminată. Se uită la lecții, nu la
+     * course_user.completed_at: o lecție adăugată după finalizare trebuie propusă în continuare.
+     *
+     * @param  list<int>  $courseIds
+     * @return list<int>
+     */
+    private function coursesWithIncompleteLessons($user, array $courseIds): array
+    {
+        if ($courseIds === [] || $user->isLearningActivityExempt()) {
+            return $courseIds;
+        }
+
+        $incomplete = DB::table('lessons')
+            ->leftJoin('modules', 'modules.id', '=', 'lessons.module_id')
+            ->where('lessons.status', 'published')
+            ->where(fn ($q) => $q
+                ->where(fn ($root) => $root->whereNull('lessons.module_id')->whereIn('lessons.course_id', $courseIds))
+                ->orWhere(fn ($in) => $in->where('modules.status', 'published')->whereIn('modules.course_id', $courseIds)))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('lesson_progress')
+                ->whereColumn('lesson_progress.lesson_id', 'lessons.id')
+                ->where('lesson_progress.user_id', $user->id)
+                ->where(fn ($done) => $done->where('completed', true)->orWhere('progress_percentage', '>=', 100)))
+            ->selectRaw('distinct coalesce(modules.course_id, lessons.course_id) as course_id')
+            ->pluck('course_id');
+        // Un curs în editare se arată cursantului după versiunea publicată, nu după tabelul de lecții.
+        $editing = Course::query()->whereIn('id', $courseIds)->where('workflow_status', 'editing')->pluck('id');
+        $keep = $incomplete->merge($editing)->mapWithKeys(fn ($id) => [(int) $id => true]);
+
+        return array_values(array_filter($courseIds, fn ($id) => $keep->has($id)));
     }
 
     /** Coloanele lecției pentru liste și „lecția următoare”: fără content (poate avea MB). */

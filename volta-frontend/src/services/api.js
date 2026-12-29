@@ -1,6 +1,7 @@
 import api, { ensureApiCsrfCookie, refreshApiCsrfCookie } from '../api.js';
 import { logger } from '../utils/logger';
 import { assertVoltEnabled } from '../utils/voltAvailability.js';
+import { expandStatisticsReport } from '../utils/statisticsReport.js';
 
 // Categories are no longer supported
 
@@ -1505,8 +1506,8 @@ export const adminService = {
   // Course Quick Actions
   // Course Bulk Actions
   getStatisticsCourseTestDetail: async (params = {}) => {
-    const response = await api.get('/admin/statistics/course-test-detail', { params });
-    return response.data;
+    const response = await api.get('/admin/statistics/course-test-detail', { params: { ...params, format: 'compact' } });
+    return expandStatisticsReport(response.data);
   },
 
   generateStatisticsExportWithVolt: async (payload = {}) => {

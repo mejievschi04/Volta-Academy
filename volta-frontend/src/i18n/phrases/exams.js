@@ -105,6 +105,8 @@ export const phrases = {
 	'Fără dată': 'Без даты',
 	'Scor {score} / {total}': 'Балл {score} / {total}',
 	'Ascunde răspunsurile': 'Скрыть ответы',
+	'Se încarcă răspunsurile...': 'Загрузка ответов...',
+	'Nu s-au putut încărca răspunsurile.': 'Не удалось загрузить ответы.',
 	'Vezi răspunsurile ({count})': 'Посмотреть ответы ({count})',
 	'Detaliile întrebărilor nu sunt disponibile.': 'Подробности вопросов недоступны.',
 	'Toate': 'Все',

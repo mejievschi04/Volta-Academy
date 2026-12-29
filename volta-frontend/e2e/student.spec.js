@@ -128,6 +128,14 @@ test('rezultatul apare în istoricul testelor', async ({ page }) => {
 	await expect(page.getByText('Test final E2E').first()).toBeVisible();
 	// Cardul e compact: întrebările se văd doar după „Vezi răspunsurile”.
 	await expect(page.getByText('Care este capitala României?')).toHaveCount(0);
+	// Întrebările se cer la deschidere; dacă cererea pică, se reia la următoarea deschidere.
+	const details = /\/api\/exam-results\/\d+/;
+	await page.route(details, (route) => route.abort());
+	await page.getByRole('button', { name: /Vezi răspunsurile/ }).first().click();
+	await expect(page.getByText('Nu s-au putut încărca răspunsurile.')).toBeVisible();
+	await page.unroute(details);
+	await page.getByRole('button', { name: 'Ascunde răspunsurile' }).first().click();
 	await page.getByRole('button', { name: /Vezi răspunsurile/ }).first().click();
 	await expect(page.getByText('Care este capitala României?').first()).toBeVisible();
+	await expect(page.getByText('Nu s-au putut încărca răspunsurile.')).toHaveCount(0);
 });

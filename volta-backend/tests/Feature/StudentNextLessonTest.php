@@ -113,6 +113,40 @@ class StudentNextLessonTest extends TestCase
             ->assertJsonPath('global_progress.completed_lessons', 2);
     }
 
+    public function test_finished_courses_are_skipped_without_loading_them(): void
+    {
+        $next = $this->course('Neterminat');
+        $this->lesson($next, 'De făcut', 1);
+        $finish = fn (int $from, int $to) => collect(range($from, $to))->each(
+            fn ($i) => $this->complete($this->lesson($this->course("Gata {$i}"), "G{$i}", 1), '2026-11-02 10:00:00')
+        );
+        $count = function () {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($this->student, 'sanctum')->getJson('/api/student/next-lesson')
+                ->assertOk()->assertJsonPath('next_lesson.title', 'De făcut');
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        $finish(1, 2);
+        $few = $count();
+        $finish(3, 20);
+        $this->assertLessThanOrEqual($few, $count());
+    }
+
+    public function test_lesson_added_after_the_course_was_finished_is_still_offered(): void
+    {
+        $course = $this->course('Terminat');
+        $this->complete($this->lesson($course, 'Prima', 1), '2026-11-02 10:00:00');
+        DB::table('course_user')->where('user_id', $this->student->id)->update(['completed_at' => now(), 'progress_percentage' => 100]);
+        $module = Module::withoutEvents(fn () => Module::create(['course_id' => $course->id, 'title' => 'M', 'order' => 1, 'status' => 'published']));
+        $this->lesson($course, 'Adăugată', 1, $module->id);
+
+        $this->actingAs($this->student, 'sanctum')->getJson('/api/student/next-lesson')
+            ->assertOk()->assertJsonPath('next_lesson.title', 'Adăugată');
+    }
+
     public function test_next_lesson_does_not_load_every_assigned_course(): void
     {
         $recent = $this->course('Curs recent');
