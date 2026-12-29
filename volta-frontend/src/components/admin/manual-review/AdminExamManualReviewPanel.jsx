@@ -162,7 +162,7 @@ export default function AdminExamManualReviewPanel() {
 			<div className="admin-exams-manual-review-head admin-exams-manual-review-head--toolbar">
 				<div>
 					<h2>Examene</h2>
-					<p>Lucrări în așteptare cu întrebări deschise — notezi manual și salvezi feedback-ul.</p>
+					<p>Lucrări care așteaptă verificarea ta: confirmi scorul sau notezi răspunsurile și lași un feedback.</p>
 				</div>
 				<div className="admin-manual-review-toolbar">
 					<button type="button" className="admin-manual-review-refresh-btn" onClick={() => loadPending()} disabled={loading}>

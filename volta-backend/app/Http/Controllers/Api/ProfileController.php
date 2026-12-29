@@ -57,6 +57,7 @@ class ProfileController extends Controller
                 'coursesAssigned' => $cachedData['courses_assigned'],
                 'coursesInProgress' => $cachedData['courses_in_progress'],
                 'coursesCompleted' => $cachedData['courses_completed'],
+                'coursesFailed' => $cachedData['courses_failed'] ?? [],
                 'coursesNotAccessed' => $cachedData['courses_not_accessed'],
             ]);
         } catch (\Exception $e) {

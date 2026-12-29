@@ -162,6 +162,7 @@ class CourseProgressController extends Controller
                 $accessStatus['next_exam'] = $nextTest ? [
                     'id' => $nextTest->id,
                     'title' => $nextTest->title ?? '',
+                    'can_take' => app(\App\Services\TestAttemptService::class)->canStillTake($nextTest, (int) $user->id),
                     'module_id' => null, // Tests are linked via CourseTest, not directly to modules
                 ] : null;
             } catch (\Exception $e) {

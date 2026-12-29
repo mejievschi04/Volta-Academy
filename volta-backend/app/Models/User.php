@@ -102,6 +102,18 @@ class User extends Authenticatable
         return ($this->role ?? '') === 'instructor';
     }
 
+    /** Părerea despre platformă se cere după prima lecție terminată sau primul test dat, nu la prima intrare. */
+    public function isFeedbackPromptDue(): bool
+    {
+        if ($this->role !== 'student' || $this->feedback_prompt_completed_at !== null) {
+            return false;
+        }
+
+        return \Illuminate\Support\Facades\DB::table('lesson_progress')->where('user_id', $this->id)->where('completed', true)->exists()
+            || TestResult::where('user_id', $this->id)->whereNotNull('completed_at')->exists()
+            || ExamResult::where('user_id', $this->id)->whereNotNull('completed_at')->exists();
+    }
+
     public function isAnalyst(): bool
     {
         return ($this->role ?? '') === 'analyst';

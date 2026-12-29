@@ -217,6 +217,13 @@ class MessageController extends Controller
         // conversațiile directe șterse „doar pentru mine” nu apar până la un mesaj nou
         $clears = $this->clearsFor((int) $user->id, $conversations->pluck('id')->all());
         $conversations = $conversations->reject(fn ($c) => (bool) ($clears[$c->id]->hidden ?? false))->values();
+        // o conversație directă deschisă de altcineva apare abia după primul mesaj
+        $emptyForMe = $conversations->filter(fn ($c) => ! $c->is_group && $c->created_by
+            && (int) $c->created_by !== (int) $user->id && ! isset($clears[$c->id]))->pluck('id');
+        if ($emptyForMe->isNotEmpty()) {
+            $withMessages = Message::whereIn('conversation_id', $emptyForMe)->distinct()->pluck('conversation_id');
+            $conversations = $conversations->whereNotIn('id', $emptyForMe->diff($withMessages)->all())->values();
+        }
         $unreadByConversation = $this->unreadCountsForConversations((int) $user->id, $conversations);
         $conversations = $conversations
             ->map(function ($conversation) use ($user, $unreadByConversation, $clears) {
@@ -725,6 +732,13 @@ class MessageController extends Controller
         }
 
         $conversation = Conversation::findOrCreateBetween($user->id, $participantId);
+        if ($conversation->wasRecentlyCreated) {
+            $conversation->update(['created_by' => $user->id]);
+        } elseif ($conversation->created_by && (int) $conversation->created_by !== (int) $user->id
+            && ! $conversation->messages()->exists()) {
+            // au deschis-o amândoi, încă fără mesaje: rămâne în lista amândurora
+            $conversation->update(['created_by' => null]);
+        }
         DB::table('conversation_clears')
             ->where('conversation_id', $conversation->id)
             ->where('user_id', $user->id)

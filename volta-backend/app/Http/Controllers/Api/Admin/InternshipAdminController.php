@@ -285,6 +285,7 @@ class InternshipAdminController extends Controller
         } elseif ($internship->status === 'finished' && $from !== 'finished') {
             // încheiat de admin: intră și el în echipa de final a grupei
             $this->internships->joinFinalTeam($internship->load('group', 'user'));
+            app(\App\Services\NotificationService::class)->notifyInternshipFinished($internship, exceptUserId: (int) $request->user()->id);
         }
 
         if (! $internship->isOpen() && $request->boolean('suspend_account')) {

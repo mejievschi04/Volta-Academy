@@ -1082,13 +1082,24 @@ const AdminStatisticsHubPage = () => {
 	const coursesRows = useMemo(() => {
 		const courses = statsData?.courses || [];
 		const enrollments = statsData?.enrollments || [];
+		const latestAttempts = new Map();
+		(statsData?.test_results || []).forEach((row) => {
+			if (row.kind !== 'test' || row.course_id == null) return;
+			const key = `${row.course_id}:${row.user_id}:${row.test_id}`;
+			const known = latestAttempts.get(key);
+			if (!known || Number(row.attempt_number || 0) > Number(known.attempt_number || 0)) latestAttempts.set(key, row);
+		});
+		const failedCourseUsers = new Set([...latestAttempts.values()]
+			.filter((row) => !row.passed && !row.needs_manual_review)
+			.map((row) => `${row.course_id}:${row.user_id}`));
 		return courses.map((course) => {
 			const courseEnrollments = enrollments.filter((e) => e.course_id === course.id);
 			const total = courseEnrollments.length;
 			const completed = courseEnrollments.filter((e) => e.completed_at).length;
 			const inProgress = courseEnrollments.filter((e) => !e.completed_at && Number(e.progress_percentage || 0) > 0).length;
 			const notStarted = courseEnrollments.filter((e) => Number(e.progress_percentage || 0) === 0).length;
-			const didNotFinish = total - completed;
+			// nepromovat = ultima încercare la un test al cursului e picată (ca în profilul cursantului)
+			const failed = courseEnrollments.filter((e) => failedCourseUsers.has(`${course.id}:${e.user_id}`)).length;
 			const avgProgress = total
 				? Math.round((courseEnrollments.reduce((sum, e) => sum + Number(e.progress_percentage ?? 0), 0) / total) * 10) / 10
 				: 0;
@@ -1101,7 +1112,7 @@ const AdminStatisticsHubPage = () => {
 				notStarted,
 				inProgress,
 				completed,
-				didNotFinish,
+				failed,
 				reopened: 0,
 				avgTime: formatLearningDuration(avgLearningSec),
 				totalLearningTime: formatLearningDuration(totalLearningSec),
@@ -1139,7 +1150,7 @@ const AdminStatisticsHubPage = () => {
 				row.notStarted,
 				row.inProgress,
 				row.completed,
-				row.didNotFinish,
+				row.failed,
 				row.reopened,
 				row.avgTime,
 				row.totalLearningTime,
@@ -1198,7 +1209,7 @@ const AdminStatisticsHubPage = () => {
 								<td>{row.notStarted}</td>
 								<td>{row.inProgress}</td>
 								<td>{row.completed}</td>
-								<td>{row.didNotFinish}</td>
+								<td>{row.failed}</td>
 								<td>{row.reopened}</td>
 								<td>{row.avgTime}</td>
 								<td>{row.totalLearningTime}</td>

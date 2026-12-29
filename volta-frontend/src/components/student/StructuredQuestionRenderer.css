@@ -96,12 +96,17 @@
 	height: 44px;
 	min-width: 44px;
 	min-height: 44px;
-	padding: 0;
+	/* regula generală a butoanelor pe desktop pune padding lateral și strivea săgeata la 2px */
+	padding: 0 !important;
 	border: 1px solid var(--border-primary);
 	border-radius: 10px;
 	background: var(--bg-elevated);
 	color: var(--text-primary);
 	cursor: pointer;
+}
+
+.student-exam-order-move svg {
+	flex-shrink: 0;
 }
 
 .student-exam-order-move:disabled {

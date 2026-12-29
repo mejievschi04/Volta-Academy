@@ -1010,7 +1010,8 @@ const AdminCourseBuilderPage = () => {
 		if (!selectedLessonExists) {
 			const firstLesson = rootLessons[0] || modules.flatMap((moduleItem) => moduleItem.lessons || [])[0] || null;
 			setSelectedLessonId(firstLesson?.id || null);
-			setSelectedModuleId(firstLesson?.module_id ?? null);
+			// fără nicio lecție rămâne ales modulul curent
+			if (firstLesson) setSelectedModuleId(firstLesson.module_id ?? null);
 		}
 	}, [allLessons, modules, rootLessons, selectedLessonId, selectedModuleId, searchParams, setSearchParams, courseAttachedTests, loadInlineTestById]);
 
@@ -1159,12 +1160,14 @@ const AdminCourseBuilderPage = () => {
 		if (!title || quickModuleLoading) return;
 		setQuickModuleLoading(true);
 		try {
-			await adminService.builderCreateModule(courseId, {
+			const created = await adminService.builderCreateModule(courseId, {
 				title,
 				status: 'draft',
 			});
 			showToast('Modul creat', 'success');
 			await fetchStructure(true);
+			// „Lecție nouă” intră în modulul abia creat
+			if (created?.module?.id) setSelectedModuleId(created.module.id);
 			setQuickCreateModuleOpen(false);
 			setQuickModuleTitle('');
 		} catch (e) {
@@ -1523,7 +1526,7 @@ const AdminCourseBuilderPage = () => {
 
 	const handleDeleteModule = async (moduleItem) => {
 		if (!moduleItem?.id) return;
-		if (!window.confirm(`Ștergi modulul „${moduleItem.title || 'fără titlu'}” și toate lecțiile lui?`)) return;
+		if (!window.confirm(`Ștergi modulul „${moduleItem.title || 'fără titlu'}” și toate lecțiile lui?\n\nTestele din modul se scot din curs, dar rămân în lista de teste.`)) return;
 		try {
 			await adminService.deleteModule(moduleItem.id);
 			await fetchStructure(true);

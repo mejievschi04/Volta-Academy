@@ -162,6 +162,7 @@ class InternshipService
                 ]);
             });
             $this->joinFinalTeam($internship);
+            app(NotificationService::class)->notifyInternshipFinished($internship);
             $finished++;
         }
 

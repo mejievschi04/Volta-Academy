@@ -54,7 +54,7 @@ const DEFAULT_SETTINGS = {
   timeLimitMinutes: '',
   attempts: 1,
   deadlineFlexible: false,
-  passingScore: 0,
+  passingScore: 70,
   navigationMode: 'sequential',
   deadlineType: 'none',
   deadlineAt: '',
@@ -92,7 +92,7 @@ function examStatusLabelRo(status) {
 }
 
 export default function AdminExamsPage() {
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
   const { canMutateInAdminArea } = useAuth();
   const [viewMode, setViewMode] = useState('list');
   const [activeSection, setActiveSection] = useState(DEFAULT_EXAM_SECTION);
@@ -139,6 +139,10 @@ export default function AdminExamsPage() {
 
   const isQuestionMode = examSettings.selectionMode === 'questions';
   const selectedQuestionCount = Array.isArray(examSettings.selectedQuestionIds) ? examSettings.selectedQuestionIds.length : 0;
+  // câte întrebări primește cursantul: nu mai multe decât cele alese; 0 cât timp nu e aleasă niciuna
+  const examQuestionCount = isQuestionMode
+    ? Math.min(Number(examSettings.questionCount || selectedQuestionCount), selectedQuestionCount)
+    : (examSettings.selectedFolderIds?.length ? Number(examSettings.questionCount || 0) : 0);
   const learnerMembersOf = (team) => (Array.isArray(team?.users) ? team.users : [])
     .filter((user) => user?.role === 'student' && user?.status !== 'suspended')
     .map((user) => ({ id: Number(user.id), name: user.name || 'Utilizator', email: user.email || '' }))
@@ -246,8 +250,9 @@ export default function AdminExamsPage() {
       });
       const createdExam = response?.exam || response;
       if (createdExam?.id) setItems((prev) => [createdExam, ...prev]);
+      const passingScore = Number(createdExam?.passing_score ?? DEFAULT_SETTINGS.passingScore);
       setActiveExamDraft({ id: createdExam?.id || null, title, description: createDescription.trim(), course_id: null });
-      setExamSettings({ ...DEFAULT_SETTINGS, title, description: createDescription.trim() });
+      setExamSettings({ ...DEFAULT_SETTINGS, title, description: createDescription.trim(), passingScore });
       setExamAccess({ mode: 'teams', teamIds: [], excludedStudentIds: [], selectedStudents: [] });
       setSelectedQuestionItems([]);
       setExamStatus(createdExam?.status || 'draft'); setShowCreateModal(false); setViewMode('create'); setActiveSection(DEFAULT_EXAM_SECTION);
@@ -275,9 +280,10 @@ export default function AdminExamsPage() {
     if (!item?.id || !canMutateInAdminArea) return;
     setListActionId(item.id);
     try {
-      await adminService.patchExamStatus(item.id, status);
+      const response = await adminService.patchExamStatus(item.id, status);
       setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, status } : row)));
       toastSuccess(status === 'published' ? 'Examen publicat.' : status === 'archived' ? 'Examen arhivat.' : 'Examen mutat in draft.');
+      if (response?.warning) toastWarning(response.warning, 9000);
     } catch (e) {
       console.error('Failed to patch exam status:', e);
       toastError(e?.response?.data?.message || 'Nu s-a putut actualiza statusul.');
@@ -301,7 +307,7 @@ export default function AdminExamsPage() {
     setExamSettings({
       ...DEFAULT_SETTINGS,
       title: item?.title || '', description: item?.description || '', instructions: item?.settings?.instructions || '',
-      attempts: item?.max_attempts == null ? '' : Number(item.max_attempts), passingScore: Number(item?.passing_score ?? 0) || 0,
+      attempts: item?.max_attempts == null ? '' : Number(item.max_attempts), passingScore: Number(item?.passing_score ?? DEFAULT_SETTINGS.passingScore),
       timeLimitMinutes: item?.time_limit_minutes ? Number(item.time_limit_minutes) : '',
       shuffleQuestions: Boolean(item?.settings?.shuffle_questions), shuffleAnswers: Boolean(item?.settings?.shuffle_answers), manualReview: Boolean(item?.settings?.manual_review),
       showFeedbackInstant: Boolean(item?.settings?.show_feedback_instant), showCorrectAnswers: Boolean(item?.settings?.show_correct_answers),
@@ -402,6 +408,7 @@ export default function AdminExamsPage() {
     const title = (examSettings.title || activeExamDraft.title || '').trim();
     if (!title) { setSaveState({ loading: false, message: 'Titlul examenului este obligatoriu.', type: 'error' }); return false; }
     setSaveState({ loading: true, message: '', type: '' });
+    let warning = null;
     try {
       const payload = {
         title,
@@ -448,6 +455,7 @@ export default function AdminExamsPage() {
       }
       if (activeExamDraft.id) {
         const response = await adminService.updateExam(activeExamDraft.id, payload);
+        warning = response?.warning;
         const updatedExam = response?.exam || response;
         const normalizedUpdatedExam = {
           ...updatedExam,
@@ -464,6 +472,7 @@ export default function AdminExamsPage() {
         setExamStatus(updatedExam.status);
       } else {
         const response = await adminService.createExam(payload);
+        warning = response?.warning;
         const createdExam = response?.exam || response;
         const normalizedCreatedExam = {
           ...createdExam,
@@ -484,6 +493,7 @@ export default function AdminExamsPage() {
         ? 'Examen publicat cu succes.'
         : status === 'draft' ? 'Examen retras in draft.' : 'Examen salvat cu succes.';
       setSaveState({ loading: false, message, type: 'success' });
+      if (warning) toastWarning(warning, 9000);
       return true;
     } catch (e) {
       console.error('Failed to save exam:', e);
@@ -843,10 +853,7 @@ export default function AdminExamsPage() {
             </div>
             <div className="va-ts__field">
               <PassingScoreByQuestions
-                questionCount={Math.min(
-                  Math.max(1, Number(examSettings.questionCount || 1)),
-                  Math.max(1, isQuestionMode ? selectedQuestionCount || 1 : Number(examSettings.questionCount || 1)),
-                )}
+                questionCount={examQuestionCount || Math.max(1, Number(examSettings.questionCount || 1))}
                 passingScore={examSettings.passingScore}
                 onPassingScoreChange={(next) => patchExamSettings({ passingScore: next })}
               />
@@ -1332,7 +1339,7 @@ export default function AdminExamsPage() {
                 </div>
                 <div className="admin-exams-builder-summary-card">
                   <span>Întrebări</span>
-                  <strong>{Number(examSettings.questionCount || 0)}</strong>
+                  <strong>{examQuestionCount}</strong>
                 </div>
                 <div className="admin-exams-builder-summary-card">
                   <span>Acces</span>

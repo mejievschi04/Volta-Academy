@@ -73,6 +73,13 @@ export const phrases = {
 	'Lecții finalizate': 'Завершённые уроки',
 	'Timp de învățare': 'Время обучения',
 	'Etape atinse': 'Достигнутые этапы',
+	'25% finalizat': 'Пройдено 25%',
+	'50% finalizat': 'Пройдено 50%',
+	'75% finalizat': 'Пройдено 75%',
+	'Ai finalizat primul sfert din curs!': 'Вы прошли первую четверть курса!',
+	'Ai finalizat jumătate din curs!': 'Вы прошли половину курса!',
+	'Ești aproape de finalizare!': 'Вы почти у цели!',
+	'Felicitări! Ai finalizat cursul!': 'Поздравляем! Вы завершили курс!',
 	'{count} min': '{count} мин',
 	'{count}h': '{count} ч',
 };

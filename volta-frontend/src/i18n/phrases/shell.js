@@ -46,7 +46,7 @@ export const phrases = {
 	'Schimbă parola': 'Сменить пароль',
 	'Pentru securitate, trebuie să îți setezi o parolă nouă înainte de a continua.': 'В целях безопасности задайте новый пароль, прежде чем продолжить.',
 	'Parola curentă': 'Текущий пароль',
-	'Parola implicită este:': 'Пароль по умолчанию:',
+	'Parola primită de la administrator. Dacă nu ți-a dat alta, este:': 'Пароль от администратора. Если другого не давали, это:',
 	'Parola nouă': 'Новый пароль',
 	'Minim 8 caractere': 'Минимум 8 символов',
 	'Confirmă parola nouă': 'Подтвердите новый пароль',

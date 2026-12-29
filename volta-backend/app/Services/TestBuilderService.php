@@ -265,23 +265,34 @@ class TestBuilderService
                 'status' => 'Testul nu poate fi publicat fără întrebări. Adaugă cel puțin o întrebare.',
             ]);
         }
+        // null = întrebările deja salvate; o întrebare abia adăugată și necompletată nu ajunge la cursanți
+        if ($directQuestionCount === null) {
+            foreach ($test->questions()->orderBy('order')->orderBy('id')->get()->values() as $index => $question) {
+                if (self::isUntouchedPlaceholder($question)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'status' => 'Testul nu poate fi publicat: întrebarea '.($index + 1).' nu e completată. Scrie întrebarea și răspunsurile sau șterge-o.',
+                    ]);
+                }
+            }
+        }
+    }
+
+    /** Întrebarea-model pusă de „Adaugă întrebare”, cu textul sau cu răspunsurile rămase neschimbate. */
+    public static function isUntouchedPlaceholder(Question $question): bool
+    {
+        $plain = fn ($html) => trim(html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if (in_array($plain($question->content), ['', 'Întrebare nouă'], true)
+            && ! preg_match('/<(img|video|iframe)\b/i', (string) $question->content)) {
+            return true;
+        }
+        $answers = array_map(fn ($a) => $plain(is_array($a) ? ($a['text'] ?? '') : $a), (array) $question->answers);
+
+        return array_values($answers) === ['Răspuns A', 'Răspuns B'];
     }
 
     public function publishTest(Test $test): Test
     {
-        $source = $test->question_source ?: 'direct';
-
-        if ($source === 'direct' && $test->questions()->count() === 0) {
-            throw new \Exception('Cannot publish test without questions');
-        }
-
-        if ($source === 'bank' && !$test->questionBank) {
-            throw new \Exception('Cannot publish test without question bank');
-        }
-
-        if ($source === 'bank' && $test->questionBank->questions()->count() === 0) {
-            throw new \Exception('Cannot publish test with empty question bank');
-        }
+        $this->assertCanPublish($test, [], null);
 
         $test->update(['status' => 'published']);
         return $test->fresh();

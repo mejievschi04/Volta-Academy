@@ -336,6 +336,11 @@ html body .admin-course-builder-actions-delete.admin-course-builder-actions-dele
 	text-decoration: none !important;
 }
 
+/* doar iconiță: padding-ul de mai sus strivea coșul la 6px */
+html body .library-btn--danger.library-btn--danger.library-btn--icon {
+	padding: 0 !important;
+}
+
 /* iconița și textul din interior au culoarea butonului (albă): un <span> moștenea textul închis de la
    .lms-btn-secondary și „Șterge curs” ieșea negru pe roșu (contrast 3.77).
    [data-theme] e necesar ca să treacă peste „[data-theme] span” din light-theme-wcag.css */

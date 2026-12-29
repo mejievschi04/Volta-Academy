@@ -294,6 +294,8 @@ class TestAdminController extends Controller
                 'message' => 'Test published successfully',
                 'test' => $test,
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             return response()->json([
                 'error' => $e->getMessage(),
@@ -757,7 +759,7 @@ class TestAdminController extends Controller
 
         $rows = $query->get();
         $manualTypes = ['essay'];
-        $toClearIds = [];
+        $toClear = [];
 
         foreach ($rows as $row) {
             $isExpired = $row->completed_at && $row->completed_at->lt($cutoff);
@@ -775,14 +777,16 @@ class TestAdminController extends Controller
             $hasManualQuestions = $questions->contains(function ($q) use ($manualTypes) {
                 return in_array((string) ($q->type ?? ''), $manualTypes, true);
             });
-            $hasErrorLikeState = !$row->test || !$hasManualQuestions;
+            // fără întrebări deschise, dar cu verificare cerută de admin: așteaptă confirmarea, nu e o eroare
+            $awaitsConfirmation = (bool) ($row->test?->requires_manual_verification ?? false);
+            $hasErrorLikeState = !$row->test || (!$hasManualQuestions && !$awaitsConfirmation);
 
             if ($isExpired || $hasInvalidState || $hasErrorLikeState) {
-                $toClearIds[] = $row->id;
+                $toClear[] = [$row, $hasManualQuestions];
             }
         }
 
-        if (empty($toClearIds)) {
+        if (empty($toClear)) {
             return response()->json([
                 'message' => 'Nu au fost găsite încercări expirate/eronate pentru golire.',
                 'cleared_count' => 0,
@@ -798,17 +802,26 @@ class TestAdminController extends Controller
             ],
         ];
 
-        TestResult::whereIn('id', $toClearIds)->update([
-            'needs_manual_review' => false,
-            'status' => 'completed',
-            'reviewed_at' => now(),
-            'reviewed_by' => Auth::id(),
-            'manual_review_scores' => $meta,
-        ]);
+        foreach ($toClear as [$row, $hasManualQuestions]) {
+            // fără întrebări deschise scorul automat e cel final, deci promovarea se decide după el
+            $passed = ! $hasManualQuestions && $row->test
+                ? (float) $row->percentage >= $this->resolveResultPassingScore($row)
+                : (bool) $row->passed;
+            $row->update([
+                'passed' => $passed,
+                'needs_manual_review' => false,
+                'status' => 'completed',
+                'reviewed_at' => now(),
+                'reviewed_by' => Auth::id(),
+                'manual_review_scores' => $meta,
+            ]);
+            \Illuminate\Support\Facades\Cache::forget("profile_user_{$row->user_id}");
+            \Illuminate\Support\Facades\Cache::forget("dashboard_user_{$row->user_id}_stats");
+        }
 
         return response()->json([
             'message' => 'Coada de verificări a fost curățată.',
-            'cleared_count' => count($toClearIds),
+            'cleared_count' => count($toClear),
         ]);
     }
 
@@ -993,7 +1006,7 @@ class TestAdminController extends Controller
     public function submitManualReview(Request $request, $resultId)
     {
         $validated = $request->validate([
-            'manual_review_scores' => 'required|array',
+            'manual_review_scores' => 'present|array',
             'manual_review_scores.*.question_id' => 'required|integer',
             'manual_review_scores.*.score' => 'required|numeric|min:0',
             'manual_review_scores.*.feedback' => 'nullable|string|max:2000',
@@ -1088,7 +1101,7 @@ class TestAdminController extends Controller
         ]);
     }
 
-    private function resolveResultPassingScore(TestResult $result): int
+    private function resolveResultPassingScore(TestResult $result): float
     {
         if ($result->passing_score_applied !== null && $result->passing_score_applied !== '') {
             return (float) $result->passing_score_applied;

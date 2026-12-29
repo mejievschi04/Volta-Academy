@@ -552,6 +552,12 @@ class UserAdminController extends Controller
             (int) $actor->id,
             $courseId
         );
+        app(\App\Services\NotificationService::class)->notifyExtraAttempt(
+            (int) $user->id,
+            (string) $test->title,
+            $courseId ? "/courses/{$courseId}/exams/{$test->id}" : '/courses',
+            ['test_id' => $test->id]
+        );
 
         $attemptService = app(TestAttemptService::class);
         $completedCount = $attemptService->finishedAttemptCount((int) $user->id, (int) $test->id);

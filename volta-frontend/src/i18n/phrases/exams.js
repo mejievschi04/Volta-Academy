@@ -44,6 +44,7 @@ export const phrases = {
 	'Promovat': 'Сдан',
 	'Nepromovat': 'Не сдан',
 	'Rezultatul final vine după evaluarea instructorului.': 'Итоговый результат появится после проверки преподавателем.',
+	'Nu mai ai încercări. Scrie-i administratorului dacă ai nevoie de una în plus.': 'Попытки закончились. Напишите администратору, если нужна ещё одна.',
 	'{remaining}/{allowed} încercări rămase': 'Осталось попыток: {remaining}/{allowed}',
 	'Rezultat provizoriu: vezi partea evaluată automat acum, iar răspunsurile deschise rămân în verificare manuală.': 'Предварительный результат: сейчас вы видите автоматически проверенную часть, а открытые ответы остаются на ручной проверке.',
 	'Scor': 'Балл',

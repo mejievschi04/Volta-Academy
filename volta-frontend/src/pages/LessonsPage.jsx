@@ -1,3 +1,4 @@
+import { lastLessonCta } from '../utils/lastLessonCta';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, Fragment, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import {
@@ -960,7 +961,7 @@ const LessonsPage = () => {
 											) : (
 												<>
 													<Check size={16} weight="bold" aria-hidden />
-													<span>{t('Urmează testul')}</span>
+													<span>{t(lastLessonCta(progress))}</span>
 												</>
 											)}
 										</button>
@@ -994,7 +995,7 @@ const LessonsPage = () => {
 									) : (
 										<>
 											<Check size={16} weight="bold" aria-hidden />
-											<span>{t('Urmează testul')}</span>
+											<span>{t(lastLessonCta(progress))}</span>
 										</>
 									)}
 								</button>

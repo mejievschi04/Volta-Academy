@@ -132,4 +132,40 @@ class Exam extends Model
 
         return true;
     }
+
+    /** @return \Illuminate\Support\Collection<int, int> */
+    public function learnerIdsIfPublished(): \Illuminate\Support\Collection
+    {
+        return $this->status === 'published' ? $this->learnerIds() : collect();
+    }
+
+    /**
+     * Cursanții care văd examenul, cu aceleași reguli ca isVisibleToLearner().
+     *
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    public function learnerIds(): \Illuminate\Support\Collection
+    {
+        $settings = is_array($this->settings) ? $this->settings : [];
+        $mode = $settings['access_mode'] ?? 'all_students';
+        $ids = fn (string $key) => array_values(array_filter(array_map('intval', (array) ($settings[$key] ?? []))));
+
+        $query = User::query()->where('role', 'student');
+        if ($mode === 'selected_students') {
+            $query->whereIn('id', $ids('selected_students'));
+        } elseif ($mode === 'teams') {
+            $query->whereHas('teams', fn ($q) => $q->whereIn('teams.id', $ids('team_ids')))
+                ->whereNotIn('id', $ids('excluded_student_ids'));
+        }
+        $learners = $query->pluck('id');
+
+        if (\App\Support\SchemaCache::hasColumn('internship_groups', 'final_exam_id')) {
+            $learners = $learners->concat(Internship::query()
+                ->whereIn('status', Internship::OPEN)
+                ->whereHas('group', fn ($q) => $q->where('final_exam_id', $this->id))
+                ->pluck('user_id'));
+        }
+
+        return $learners->map(fn ($id) => (int) $id)->unique()->values();
+    }
 }

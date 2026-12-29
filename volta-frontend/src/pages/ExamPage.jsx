@@ -999,6 +999,10 @@ const ExamPage = () => {
 									allowed: allowedAttempts,
 								})}
 							</div>
+						) : (!result.passed && exam.remaining_attempts === 0) ? (
+							<div className="student-exam-result-subtitle">
+								{t('Nu mai ai încercări. Scrie-i administratorului dacă ai nevoie de una în plus.')}
+							</div>
 						) : null}
 					</div>
 

@@ -134,6 +134,8 @@ export const phrases = {
 	'Derulează până la finalul lecției': 'Прокрутите до конца урока',
 	'Se procesează…': 'Обработка…',
 	'Urmează testul': 'Перейти к тесту',
+	'Vezi rezultatul': 'Посмотреть результат',
+	'Finalizează cursul': 'Завершить курс',
 	'Lecția următoare': 'Следующий урок',
 	'Următoarea': 'Следующий',
 	'Următoarea lecție': 'Следующий урок',

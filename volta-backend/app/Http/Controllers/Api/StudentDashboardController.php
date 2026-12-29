@@ -477,7 +477,7 @@ class StudentDashboardController extends Controller
                         // Check if test has been passed
                         $hasPassed = $this->hasPassingTestResult($user->id, $test->id, (float) ($courseTest->passing_score ?? 70));
 
-                        if (!$hasPassed) {
+                        if (!$hasPassed && $this->canStillTakeTest($user, $test)) {
                             $pendingExams[] = [
                                 'id' => $test->id,
                                 'title' => $test->title,
@@ -521,7 +521,7 @@ class StudentDashboardController extends Controller
                         // Check if test has been passed
                         $hasPassed = $this->hasPassingTestResult($user->id, $test->id, (float) ($courseTest->passing_score ?? 70));
 
-                        if (!$hasPassed) {
+                        if (!$hasPassed && $this->canStillTakeTest($user, $test)) {
                             $pendingExams[] = [
                                 'id' => $test->id,
                                 'title' => $test->title,
@@ -673,6 +673,13 @@ class StudentDashboardController extends Controller
     /**
      * Check if the student has a passing result for a given test in either results table.
      */
+    /** Interoghează încercările doar dacă există deja un rezultat. */
+    private function canStillTakeTest($user, $test): bool
+    {
+        return $this->getUnifiedResultRows($user->id, (int) $test->id)->isEmpty()
+            || app(\App\Services\TestAttemptService::class)->canStillTake($test, (int) $user->id);
+    }
+
     private function hasPassingTestResult(int $userId, int $testId, float $passingScore): bool
     {
         return $this->getUnifiedResultRows($userId, $testId)

@@ -98,10 +98,6 @@ export default function TestManualReviewPanel({ embedded = false }) {
 
 	const openReviewModal = (result) => {
 		const qs = getManualQuestionsForResult(result);
-		if (!qs.length) {
-			showError('Acest rezultat nu are întrebări deschise de notat manual.');
-			return;
-		}
 		const scores = {};
 		qs.forEach((q) => {
 			scores[q.id] = 0;
@@ -271,7 +267,13 @@ export default function TestManualReviewPanel({ embedded = false }) {
 						<p className="admin-tests-review-sub">
 							{reviewTarget.user?.name || reviewTarget.user?.email || 'Utilizator'} · {reviewTarget.test?.title || 'Test'}
 						</p>
-						{isVoltEnabled() ? (
+						{reviewModalQuestions.length === 0 ? (
+							<p className="admin-tests-review-sub">
+								Scor automat: <strong>{Number(reviewTarget.score ?? 0)} / {Number(reviewTarget.max_score ?? 0)} ({Math.round(Number(reviewTarget.percentage ?? 0))}%)</strong>.
+								{' '}Testul nu are întrebări deschise: confirmă rezultatul ca să îl vadă cursantul.
+							</p>
+						) : null}
+						{isVoltEnabled() && reviewModalQuestions.length ? (
 							<div className="admin-tests-review-ai-actions">
 								<button type="button" className="admin-tests-review-ai-btn" onClick={handleSuggestWithVolt} disabled={voltFeedbackLoading || reviewSubmitting}>
 									{voltFeedbackLoading ? 'Volt analizează…' : 'Generează feedback cu Volt'}
@@ -356,7 +358,7 @@ export default function TestManualReviewPanel({ embedded = false }) {
 								Anulează
 							</button>
 							<button type="button" className="va-btn-save is-primary" onClick={handleSubmitReview} disabled={reviewSubmitting}>
-								{reviewSubmitting ? 'Se salvează…' : 'Salvează verificarea'}
+								{reviewSubmitting ? 'Se salvează…' : reviewModalQuestions.length ? 'Salvează verificarea' : 'Confirmă rezultatul'}
 							</button>
 						</div>
 					</div>

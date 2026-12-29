@@ -1,3 +1,4 @@
+import { lastLessonCta } from '../utils/lastLessonCta';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -65,6 +66,7 @@ const LessonPage = () => {
 	const [errorLocked, setErrorLocked] = useState(false);
 	const [isCompleted, setIsCompleted] = useState(false);
 	const [showCourseCongrats, setShowCourseCongrats] = useState(false);
+	const [courseProgress, setCourseProgress] = useState(null);
 	const [finalizingCourse, setFinalizingCourse] = useState(false);
 	const [studyToolLoading, setStudyToolLoading] = useState('');
 	const [studyToolResult, setStudyToolResult] = useState(null);
@@ -133,6 +135,7 @@ const LessonPage = () => {
 			if (user?.id) {
 				try {
 					const progress = await courseProgressService.getCourseProgress(courseId);
+					setCourseProgress(progress);
 					if (isLessonMarkedComplete(progress, lessonId)) {
 						setIsCompleted(true);
 					}
@@ -500,7 +503,7 @@ const LessonPage = () => {
 								) : (
 									<>
 										<Check size={18} weight="bold" aria-hidden />
-										<span>{t('Urmează testul')}</span>
+										<span>{t(lastLessonCta(courseProgress))}</span>
 									</>
 								)
 							) : (

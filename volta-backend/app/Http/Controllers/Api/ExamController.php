@@ -1096,18 +1096,7 @@ class ExamController extends Controller
      */
     protected function passingScoreForQuestionCount(float $percent, int $total): float
     {
-        if ($total < 1) {
-            return round($percent, 2);
-        }
-
-        $pct = min(100, max(0, $percent));
-        $required = (int) min($total, max(0, (int) round(($pct / 100) * $total)));
-        $aligned = round(($required / $total) * 10000) / 100;
-        if ((int) round($aligned) === (int) round($pct)) {
-            return round($percent, 2);
-        }
-
-        return $aligned;
+        return \App\Support\PassingScore::forQuestionCount($percent, $total);
     }
 
     /**
@@ -2178,7 +2167,8 @@ class ExamController extends Controller
             }
         }
 
-        $needsManualReview = $manualReviewEnabled && $hasManualQuestions;
+        // bifată explicit de admin, verificarea se cere și fără întrebări deschise: adminul confirmă rezultatul
+        $needsManualReview = $manualReviewEnabled && ($hasManualQuestions || (bool) ($settings['manual_review'] ?? false));
 
         $percentage = $totalPoints > 0 ? round(($score / $totalPoints) * 100, 2) : 0;
         $passingScore = $this->passingScoreForQuestionCount(

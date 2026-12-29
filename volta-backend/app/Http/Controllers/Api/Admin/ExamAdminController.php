@@ -10,7 +10,9 @@ use App\Models\ExamAnswer;
 use App\Models\ExamResult;
 use App\Services\ExamAttemptLimitService;
 use App\Services\ExamBankQuestionSyncService;
+use App\Services\NotificationService;
 use App\Services\TestAnalyticsService;
+use App\Support\PassingScore;
 use App\Support\ImageOptimizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -190,6 +192,15 @@ class ExamAdminController extends Controller
 
     public function store(Request $request)
     {
+        [$response, $exam] = DB::transaction(fn () => $this->storeExam($request));
+        app(NotificationService::class)->notifyExamAssigned($exam, $exam->learnerIdsIfPublished());
+
+        return $response;
+    }
+
+    /** @return array{0: \Illuminate\Http\JsonResponse, 1: Exam} */
+    private function storeExam(Request $request): array
+    {
         $validated = $request->validate([
             'course_id' => 'nullable|integer|exists:courses,id',
             'module_id' => 'nullable|integer|exists:modules,id',
@@ -343,6 +354,8 @@ class ExamAdminController extends Controller
             );
         }
 
+        $this->assertPublishable($exam);
+
         // Reload exam with relationships to ensure we have the latest data
         $exam->refresh();
         $exam->load(['course', 'module', 'questions.answers']);
@@ -356,10 +369,11 @@ class ExamAdminController extends Controller
             'has_module' => $exam->module !== null,
         ]);
 
-        return response()->json([
+        return [response()->json([
             'message' => 'Test creat cu succes',
+            'warning' => $this->audienceWarning($exam),
             'exam' => $exam,
-        ], 201);
+        ], 201), $exam];
     }
 
     /**
@@ -375,7 +389,11 @@ class ExamAdminController extends Controller
         ]);
 
         try {
-            $exam->update(['status' => $validated['status']]);
+            $before = $exam->learnerIdsIfPublished();
+            DB::transaction(function () use ($exam, $validated) {
+                $exam->update(['status' => $validated['status']]);
+                $this->assertPublishable($exam);
+            });
         } catch (QueryException $e) {
             \Log::error('Exam patchStatus failed', [
                 'exam_id' => $exam->id,
@@ -388,8 +406,11 @@ class ExamAdminController extends Controller
             ], 422);
         }
 
+        app(NotificationService::class)->notifyExamAssigned($exam, $exam->learnerIdsIfPublished()->diff($before));
+
         return response()->json([
             'message' => 'Status actualizat',
+            'warning' => $this->audienceWarning($exam),
             'exam' => [
                 'id' => $exam->id,
                 'title' => $exam->title,
@@ -403,6 +424,16 @@ class ExamAdminController extends Controller
     public function update(Request $request, $id)
     {
         $exam = Exam::with('course')->findOrFail($id);
+        $before = $exam->learnerIdsIfPublished();
+        // totul sau nimic: o publicare refuzată nu lasă în urmă setările sau întrebările schimbate
+        $response = DB::transaction(fn () => $this->updateExam($request, $exam));
+        app(NotificationService::class)->notifyExamAssigned($exam, $exam->learnerIdsIfPublished()->diff($before));
+
+        return $response;
+    }
+
+    private function updateExam(Request $request, Exam $exam)
+    {
         $this->assertExamAccessibleByInstructor($exam);
 
         $validated = $request->validate([
@@ -581,12 +612,18 @@ class ExamAdminController extends Controller
             );
         }
 
+        // doar când salvarea atinge publicarea sau întrebările; un titlu schimbat nu e blocat
+        if (isset($validated['status']) || isset($validated['questions']) || array_key_exists('settings', $validated)) {
+            $this->assertPublishable($exam);
+        }
+
         $exam->refresh();
         $exam->load(['course', 'questions.answers']);
         $exam->loadCount('questions');
 
         return response()->json([
             'message' => 'Test actualizat cu succes',
+            'warning' => $this->audienceWarning($exam),
             'exam' => $exam,
         ]);
     }
@@ -982,7 +1019,7 @@ class ExamAdminController extends Controller
         }
 
         $rows = $query->get();
-        $toClearIds = [];
+        $toClear = [];
 
         foreach ($rows as $row) {
             $isExpired = $row->completed_at && $row->completed_at->lt($cutoff);
@@ -990,14 +1027,16 @@ class ExamAdminController extends Controller
             $hasManualQuestions = $questions->contains(function ($q) use ($manualTypes) {
                 return in_array((string) ($q->question_type ?? ''), $manualTypes, true);
             });
-            $hasErrorLikeState = !$row->exam || !$hasManualQuestions;
+            // fără întrebări deschise, dar cu verificare cerută de admin: așteaptă confirmarea, nu e o eroare
+            $awaitsConfirmation = (bool) ($row->exam?->settings['manual_review'] ?? false);
+            $hasErrorLikeState = !$row->exam || (!$hasManualQuestions && !$awaitsConfirmation);
 
             if ($isExpired || $hasErrorLikeState) {
-                $toClearIds[] = $row->id;
+                $toClear[] = [$row, $hasManualQuestions];
             }
         }
 
-        if (empty($toClearIds)) {
+        if (empty($toClear)) {
             return response()->json([
                 'message' => 'Nu au fost găsite lucrări expirate/eronate pentru golire.',
                 'cleared_count' => 0,
@@ -1013,16 +1052,25 @@ class ExamAdminController extends Controller
             ],
         ];
 
-        ExamResult::whereIn('id', $toClearIds)->update([
-            'needs_manual_review' => false,
-            'reviewed_at' => now(),
-            'reviewed_by' => Auth::id(),
-            'manual_review_scores' => $meta,
-        ]);
+        foreach ($toClear as [$row, $hasManualQuestions]) {
+            // fără întrebări deschise scorul automat e cel final, deci promovarea se decide după el
+            $passed = ! $hasManualQuestions && $row->exam
+                ? (float) $row->percentage >= $this->resultPassingScore($row)
+                : (bool) $row->passed;
+            $row->update([
+                'passed' => $passed,
+                'needs_manual_review' => false,
+                'reviewed_at' => now(),
+                'reviewed_by' => Auth::id(),
+                'manual_review_scores' => $meta,
+            ]);
+            \Illuminate\Support\Facades\Cache::forget("profile_user_{$row->user_id}");
+            \Illuminate\Support\Facades\Cache::forget("dashboard_user_{$row->user_id}_stats");
+        }
 
         return response()->json([
             'message' => 'Coada de verificări a fost curățată.',
-            'cleared_count' => count($toClearIds),
+            'cleared_count' => count($toClear),
         ]);
     }
 
@@ -1109,6 +1157,7 @@ class ExamAdminController extends Controller
         }
 
         $this->examAttemptLimits->grantExtraAttempt($userId, (int) $exam->id, (int) Auth::id());
+        app(NotificationService::class)->notifyExtraAttempt($userId, (string) $exam->title, "/exams/{$exam->id}", ['exam_id' => $exam->id]);
         $allowed = $this->examAttemptLimits->allowedAttemptCount($exam, $userId);
         $used = ExamResult::where('exam_id', $exam->id)->where('user_id', $userId)->count();
 
@@ -1122,7 +1171,7 @@ class ExamAdminController extends Controller
     public function submitManualReview(Request $request, $resultId)
     {
         $validated = $request->validate([
-            'manual_review_scores' => 'required|array',
+            'manual_review_scores' => 'present|array',
             'manual_review_scores.*.question_id' => 'required|exists:exam_questions,id',
             'manual_review_scores.*.score' => 'required|numeric|min:0',
             'manual_review_scores.*.feedback' => 'nullable|string|max:2000',
@@ -1163,7 +1212,7 @@ class ExamAdminController extends Controller
 
         $newTotalScore = $autoScore + $manualScore;
         $newPercentage = $result->total_points > 0 ? round(($newTotalScore / $result->total_points) * 100, 2) : 0;
-        $passingScore = (float) ($result->exam->passing_score ?? 70);
+        $passingScore = $this->resultPassingScore($result);
         $newPassed = $newPercentage >= $passingScore;
 
         $result->update([
@@ -1185,6 +1234,33 @@ class ExamAdminController extends Controller
             'message' => 'Verificare manuală salvată cu succes',
             'result' => $result->load(['exam.course', 'user:id,name,email']),
         ]);
+    }
+
+    /** Pragul aplicat la trimitere: procentul examenului, aliniat la numărul de întrebări primite. */
+    private function resultPassingScore(ExamResult $result): float
+    {
+        return PassingScore::forQuestionCount(
+            (float) ($result->exam?->passing_score ?? 70),
+            (int) ($result->total_questions ?? 0)
+        );
+    }
+
+    /** Un examen publicat are nevoie de întrebări; altfel cursanții deschideau o pagină goală. */
+    private function assertPublishable(Exam $exam): void
+    {
+        if ($exam->status === 'published' && ! $exam->questions()->exists()) {
+            throw ValidationException::withMessages([
+                'status' => 'Examenul nu poate fi publicat fără întrebări. Alege cel puțin o întrebare.',
+            ]);
+        }
+    }
+
+    /** Publicat, dar fără nicio echipă și fără grupă de stagiu: nu îl vede nimeni. */
+    private function audienceWarning(Exam $exam): ?string
+    {
+        return $exam->status === 'published' && $exam->learnerIds()->isEmpty()
+            ? 'Examenul e publicat, dar încă nu îl vede nimeni. Alege echipele care îl dau sau pune-l ca examen final la o grupă de stagiu.'
+            : null;
     }
 
     private function sanitizeExamSettings($settings): array

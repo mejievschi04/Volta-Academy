@@ -26,6 +26,12 @@ function MilestoneIcon({ emoji }) {
 	return <Icon size={22} weight="bold" aria-hidden />;
 }
 
+/** „75% finalizat - Titlul cursului”: se traduce doar etapa, titlul cursului rămâne al lui. */
+function milestoneTitle(title, t) {
+	const [stage, ...course] = String(title || '').split(' - ');
+	return [t(stage), ...course].join(' - ');
+}
+
 const AchievementsPage = () => {
 
 	const { error: showError } = useToast();
@@ -123,8 +129,8 @@ const AchievementsPage = () => {
 							<div key={index} className="student-milestone-item">
 								<div className="student-milestone-icon"><MilestoneIcon emoji={milestone.icon} /></div>
 								<div className="student-milestone-content">
-									<div className="student-milestone-title">{milestone.title}</div>
-									<div className="student-milestone-description">{milestone.description}</div>
+									<div className="student-milestone-title">{milestoneTitle(milestone.title, t)}</div>
+									<div className="student-milestone-description">{t(milestone.description)}</div>
 									<div className="student-milestone-date">
 										{new Date(milestone.achieved_at).toLocaleDateString(dateLocale())}
 									</div>

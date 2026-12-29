@@ -248,7 +248,7 @@ const CoursesPage = () => {
 					title={course.title || t('Curs')}
 					subtitle={subtitle}
 					deadlineLabel={courseDeadlineLabel(course)}
-					progress={status === 'in_progress' ? progress : status === 'completed' ? 100 : 0}
+					progress={status === 'in_progress' || status === 'failed' ? progress : status === 'completed' ? 100 : 0}
 					progressLabel={status === 'in_progress' && Number(progress) <= 0 ? courseProgressText(course, { status, progress }) : undefined}
 					themeHsl={hexToHslSpace(accentColor)}
 					onOpen={() => navigate(`/courses/${course.id}`)}

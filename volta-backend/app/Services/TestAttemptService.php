@@ -240,6 +240,17 @@ class TestAttemptService
         return max(0, $allowed - $completedCount - ($hasOpenAttempt ? 1 : 0));
     }
 
+    /** Fără încercări rămase sau cu o încercare în corectare, cursantul nu are ce da acum. */
+    public function canStillTake(Test $test, int $userId): bool
+    {
+        $finished = $this->finishedAttempts($userId, (int) $test->id)->get(['id', 'status']);
+        if ($finished->contains(fn ($attempt) => (string) $attempt->status === 'pending_review')) {
+            return false;
+        }
+
+        return $this->remainingAttemptsFor($test, $userId, $finished->count()) !== 0;
+    }
+
     public function wouldExceedAttemptLimit(Test $test, int $userId, int $nextAttempt): bool
     {
         $allowed = $this->allowedAttemptCount($test, $userId);

@@ -106,6 +106,14 @@ class CourseBuilderValidator
                     'Testul obligatoriu „' . ($test->title ?: 'fără titlu') . '” nu are întrebări și nu poate fi publicat odată cu cursul.'
                 );
             }
+            if (($test->question_source ?? '') !== 'bank'
+                && $test->questions->contains(fn ($q) => TestBuilderService::isUntouchedPlaceholder($q))) {
+                $addError(
+                    'assessment.questions.placeholder',
+                    "course_tests.{$courseTest->id}",
+                    'Testul „' . ($test->title ?: 'fără titlu') . '” are o întrebare necompletată. Scrie întrebarea și răspunsurile sau șterge-o.'
+                );
+            }
         }
 
         if ($course->sequential_unlock) {

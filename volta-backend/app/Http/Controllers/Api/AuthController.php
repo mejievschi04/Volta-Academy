@@ -93,6 +93,7 @@ class AuthController extends Controller
                     'points' => $user->points ?? 0,
                     'must_change_password' => (bool)$mustChangePassword,
                     'feedback_prompt_completed' => $user->feedback_prompt_completed_at !== null,
+                    'feedback_prompt_due' => $user->isFeedbackPromptDue(),
                 ],
             ];
 
@@ -185,6 +186,7 @@ class AuthController extends Controller
                     'points' => $user->points ?? 0,
                     'must_change_password' => (bool)($user->must_change_password ?? false),
                     'feedback_prompt_completed' => $user->feedback_prompt_completed_at !== null,
+                    'feedback_prompt_due' => $user->isFeedbackPromptDue(),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -254,6 +256,7 @@ class AuthController extends Controller
                 'points' => $user->points,
                 'must_change_password' => false,
                 'feedback_prompt_completed' => $user->feedback_prompt_completed_at !== null,
+                'feedback_prompt_due' => $user->isFeedbackPromptDue(),
             ],
         ]);
     }

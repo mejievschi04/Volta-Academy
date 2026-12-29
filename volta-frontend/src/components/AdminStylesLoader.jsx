@@ -35,6 +35,7 @@ export default function AdminStylesLoader({
 		const isLibraryPage =
 			location.pathname === '/library'
 			|| location.pathname.startsWith('/library/items/')
+			|| location.pathname.startsWith('/library/compose')
 			|| location.pathname === '/guides';
 		const isLibraryAdminShellPage = isLibraryPage && user?.role !== 'student';
 		const needBundle =
