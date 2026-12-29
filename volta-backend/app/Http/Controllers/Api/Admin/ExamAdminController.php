@@ -1064,6 +1064,7 @@ class ExamAdminController extends Controller
                 'reviewed_by' => Auth::id(),
                 'manual_review_scores' => $meta,
             ]);
+            \App\Support\StudentActivityLogger::logPassAfterReview($row);
             \Illuminate\Support\Facades\Cache::forget("profile_user_{$row->user_id}");
             \Illuminate\Support\Facades\Cache::forget("dashboard_user_{$row->user_id}_stats");
         }
@@ -1119,6 +1120,7 @@ class ExamAdminController extends Controller
             'manual_review_scores' => $manualScores,
         ]);
 
+        \App\Support\StudentActivityLogger::logPassAfterReview($result);
         \Illuminate\Support\Facades\Cache::forget("profile_user_{$result->user_id}");
         \Illuminate\Support\Facades\Cache::forget("dashboard_user_{$result->user_id}_stats");
 
@@ -1224,6 +1226,8 @@ class ExamAdminController extends Controller
             'reviewed_at' => now(),
             'reviewed_by' => Auth::id(),
         ]);
+
+        \App\Support\StudentActivityLogger::logPassAfterReview($result);
 
         // Invalidate cache for user profile and dashboard
         $userId = $result->user_id;

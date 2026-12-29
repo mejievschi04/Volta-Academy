@@ -52,13 +52,16 @@ export function useTestAttemptTelemetry({
 				'learner_attempt_submitted',
 				{
 					...basePayload(),
+					// testele și examenele au id-uri separate: serverul spune ce s-a trimis
+					...(result.assessment_kind === 'test' ? { test_id: modelId, exam_id: null } : {}),
+					needs_manual_review: Boolean(result.needs_manual_review),
 					passed: Boolean(result.passed),
 					percentage: result.percentage ?? result.percent ?? null,
 					score: result.score ?? null,
 					max_score: result.max_score ?? result.total_points ?? null,
 					attempt_number: result.attempt_number ?? null,
 				},
-				modelType,
+				result.assessment_kind || modelType,
 				modelId
 			);
 		},

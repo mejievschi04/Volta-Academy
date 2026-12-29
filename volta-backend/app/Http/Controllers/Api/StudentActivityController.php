@@ -104,7 +104,7 @@ class StudentActivityController extends Controller
     {
         $courseId = isset($nv['course_id']) ? (int) $nv['course_id'] : null;
         $lessonId = isset($nv['lesson_id']) ? (int) $nv['lesson_id'] : null;
-        $examId = isset($nv['exam_id']) ? (int) $nv['exam_id'] : null;
+        $examId = (int) ($nv['exam_id'] ?? $nv['test_id'] ?? 0) ?: null;
 
         if ($action === 'completed_lesson' && $courseId && $lessonId) {
             return "/courses/{$courseId}/lessons/{$lessonId}";

@@ -50,7 +50,7 @@ class ActivityLogAdminController extends Controller
         // Only the columns the journal list renders; old_values / user_agent can be large.
         $query = ActivityLog::query()
             ->select(['id', 'user_id', 'action', 'model_type', 'model_id', 'description', 'new_values', 'created_at'])
-            ->with(['user:id,name,email', 'user.teams:id,name,accent_color'])
+            ->with(['user' => fn ($q) => $q->withTrashed()->select(['id', 'name', 'email', 'deleted_at']), 'user.teams:id,name,accent_color'])
             ->whereNotIn('action', [
                 'telemetry.learner_answer_saved',
                 'telemetry.learner_attempt_started',
@@ -133,16 +133,19 @@ class ActivityLogAdminController extends Controller
         // Pagina are `per_page` rânduri, iar un rând = același utilizator, aceeași acțiune, aceeași zi
         // (ex. „a finalizat 5 lecții”). Gruparea se face aici ca să numărăm rânduri, nu evenimente.
         // created_at e în ora aplicației (Europe/Bucharest), deci DATE() dă ziua locală.
+        // Conturile șterse definitiv au user_id null: descrierea (care conține numele) le ține separate.
+        $anonymous = 'CASE WHEN user_id IS NULL THEN description END';
         $groups = (clone $query)->toBase()->reorder()
             ->select([
                 'user_id',
                 'action',
+                DB::raw("{$anonymous} as anonymous"),
                 DB::raw('DATE(created_at) as day'),
                 DB::raw('MAX(created_at) as last_at'),
                 DB::raw('MIN(created_at) as first_at'),
                 DB::raw('MAX(id) as last_id'),
             ])
-            ->groupBy('user_id', 'action', DB::raw('DATE(created_at)'));
+            ->groupBy('user_id', 'action', DB::raw($anonymous), DB::raw('DATE(created_at)'));
 
         if ($sortBy === 'team') {
             // Echipa A–Z (prima echipă alfabetic, ca în lista de utilizatori; fără echipă la final),
@@ -150,8 +153,12 @@ class ActivityLogAdminController extends Controller
             $teamName = DB::table('team_user')
                 ->join('teams', 'teams.id', '=', 'team_user.team_id')
                 ->whereColumn('team_user.user_id', 'activity_logs.user_id')
-                ->selectRaw("COALESCE(MIN(LOWER(teams.name)), '~')");
-            $groups->orderBy($teamName, $sortDir)->orderBy('last_at', 'desc')->orderBy('last_id', 'desc');
+                ->selectRaw('MIN(LOWER(teams.name))');
+            // „fără echipă” la final: pe Postgres semnele nu se ordonează după litere, deci nu merge un înlocuitor ca „~”
+            $hasTeam = DB::table('team_user')
+                ->whereColumn('team_user.user_id', 'activity_logs.user_id')
+                ->selectRaw('CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END');
+            $groups->orderBy($hasTeam)->orderBy($teamName, $sortDir)->orderBy('last_at', 'desc')->orderBy('last_id', 'desc');
         } elseif ($sortBy === 'action') {
             $groups->orderBy('action', $sortDir)->orderBy('last_at', 'desc')->orderBy('last_id', 'desc');
         } elseif ($sortDir === 'asc') {
@@ -176,7 +183,9 @@ class ActivityLogAdminController extends Controller
                     foreach ($pageGroups as $group) {
                         $day = Carbon::parse((string) $group->day)->startOfDay();
                         $q->orWhere(function ($g) use ($group, $day) {
-                            $group->user_id === null ? $g->whereNull('user_id') : $g->where('user_id', $group->user_id);
+                            $group->user_id === null
+                                ? $g->whereNull('user_id')->where('description', $group->anonymous)
+                                : $g->where('user_id', $group->user_id);
                             $g->where('action', $group->action)
                                 ->where('created_at', '>=', $day)
                                 ->where('created_at', '<', $day->copy()->addDay());
@@ -186,11 +195,11 @@ class ActivityLogAdminController extends Controller
                 ->orderBy('created_at', 'desc')
                 ->orderBy('id', 'desc')
                 ->get()
-                ->groupBy(fn (ActivityLog $log) => $this->groupKey($log->user_id, $log->action, $log->created_at?->format('Y-m-d')));
+                ->groupBy(fn (ActivityLog $log) => $this->groupKey($log->user_id, $log->action, $log->created_at?->format('Y-m-d'), $log->description));
 
             // aceeași ordine ca rândurile; în rând, cel mai nou eveniment primul
             foreach ($pageGroups as $group) {
-                $key = $this->groupKey($group->user_id, $group->action, Carbon::parse((string) $group->day)->format('Y-m-d'));
+                $key = $this->groupKey($group->user_id, $group->action, Carbon::parse((string) $group->day)->format('Y-m-d'), $group->anonymous);
                 foreach ($logs->get($key, []) as $log) {
                     $log->setAttribute('group_key', $key);
                     $items->push($log);
@@ -228,7 +237,7 @@ class ActivityLogAdminController extends Controller
      */
     protected function withContext($items): array
     {
-        $refs = $items->map(fn (ActivityLog $log) => $this->contextRefs($log));
+        $refs = $this->resolveSubmittedTests($items->map(fn (ActivityLog $log) => $this->contextRefs($log)));
 
         $lessonIds = $refs->pluck('lesson_id')->filter()->unique()->values();
         $lessons = $lessonIds->isEmpty() ? collect() : DB::table('lessons')
@@ -267,6 +276,27 @@ class ActivityLogAdminController extends Controller
         })->all();
     }
 
+    /**
+     * Trimiterile vechi notau orice test ca examen, iar testele și examenele au id-uri separate:
+     * dacă id-ul e al unui test legat de cursul din același rând, titlul se ia de la test.
+     */
+    protected function resolveSubmittedTests($refs)
+    {
+        $ambiguous = $refs->filter(fn (array $ref) => $ref['exam_id'] && $ref['course_id']);
+        if ($ambiguous->isEmpty()) {
+            return $refs;
+        }
+        $links = DB::table('course_test')
+            ->whereIn('course_id', $ambiguous->pluck('course_id')->unique())
+            ->whereIn('test_id', $ambiguous->pluck('exam_id')->unique())
+            ->get(['course_id', 'test_id'])
+            ->mapWithKeys(fn ($link) => [$link->course_id.':'.$link->test_id => true]);
+
+        return $refs->map(fn (array $ref) => $ref['exam_id'] && $links->has($ref['course_id'].':'.$ref['exam_id'])
+            ? ['test_id' => $ref['exam_id'], 'exam_id' => null] + $ref
+            : $ref);
+    }
+
     /** @return array{lesson_id: ?int, test_id: ?int, exam_id: ?int, course_id: ?int} */
     protected function contextRefs(ActivityLog $log): array
     {
@@ -283,9 +313,9 @@ class ActivityLogAdminController extends Controller
         return ['lesson_id' => $lessonId, 'test_id' => $testId, 'exam_id' => $examId, 'course_id' => $courseId];
     }
 
-    protected function groupKey($userId, ?string $action, ?string $day): string
+    protected function groupKey($userId, ?string $action, ?string $day, ?string $description = null): string
     {
-        return ($userId ?? 'none').'|'.$action.'|'.$day;
+        return ($userId ?? 'none:'.md5((string) $description)).'|'.$action.'|'.$day;
     }
 
     protected function parseDate(string $value): ?Carbon

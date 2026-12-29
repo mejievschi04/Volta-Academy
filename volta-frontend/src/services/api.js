@@ -1647,7 +1647,7 @@ export const adminService = {
   importBackup: async (file) => {
     const formData = new FormData();
     formData.append('backup_file', file);
-    const response = await api.post('/admin/import', formData);
+    const response = await api.post('/admin/import', formData, { timeout: 5 * 60_000 });
     return response.data;
   },
 };

@@ -115,4 +115,51 @@ class ActivityLogContextTest extends TestCase
         $third = $this->getJson('/api/admin/activity-logs?per_page=1&page=3')->assertOk()->json('data');
         $this->assertSame(['ieri'], array_column($third, 'description'));
     }
+
+    public function test_deleted_accounts_keep_their_name_and_their_own_rows(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $deleted = User::factory()->create(['role' => 'student', 'name' => 'Ana Șters']);
+        ActivityLog::create(['user_id' => $deleted->id, 'action' => 'logged_in', 'description' => 'Ana Șters s-a autentificat']);
+        $deleted->delete();
+        foreach (['Ion', 'Ion', 'Maria'] as $name) {
+            ActivityLog::create(['user_id' => null, 'action' => 'logged_in', 'description' => "{$name} s-a autentificat"]);
+        }
+
+        $response = $this->actingAs($admin)->getJson('/api/admin/activity-logs')->assertOk()->assertJsonPath('pagination.total', 3);
+        $rows = collect($response->json('data'));
+        $this->assertCount(4, $rows);
+        $this->assertCount(3, $rows->pluck('group_key')->unique());
+        $this->assertSame('Ana Șters', $rows->firstWhere('user_id', $deleted->id)['user']['name']);
+    }
+
+    public function test_a_test_logged_as_exam_gets_the_test_title(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $student = User::factory()->create(['role' => 'student']);
+        $course = Course::factory()->create();
+        $test = Test::factory()->create(['title' => 'Testul corect']);
+        \App\Models\Exam::forceCreate(['id' => $test->id, 'title' => 'Alt examen']);
+        \App\Models\CourseTest::create(['course_id' => $course->id, 'test_id' => $test->id, 'scope' => 'course']);
+        ActivityLog::create([
+            'user_id' => $student->id, 'action' => 'telemetry.learner_attempt_submitted', 'model_type' => 'exam', 'model_id' => $test->id,
+            'new_values' => ['exam_id' => $test->id, 'test_id' => null, 'course_id' => $course->id, 'percentage' => 80],
+        ]);
+
+        $this->actingAs($admin)->getJson('/api/admin/activity-logs')->assertOk()
+            ->assertJsonPath('data.0.context.test_title', 'Testul corect');
+    }
+
+    public function test_passing_after_manual_review_is_logged_for_the_learner(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $student = User::factory()->create(['role' => 'student']);
+        $test = Test::factory()->published()->create(['requires_manual_verification' => true, 'passing_score' => 50]);
+        $result = \App\Models\TestResult::create(['test_id' => $test->id, 'user_id' => $student->id, 'attempt_number' => 1, 'score' => 1,
+            'max_score' => 1, 'percentage' => 100, 'passed' => false, 'status' => 'pending_review', 'needs_manual_review' => true, 'completed_at' => now()]);
+
+        $this->actingAs($admin)->postJson("/api/admin/test-results/{$result->id}/manual-review", ['manual_review_scores' => []])->assertOk();
+
+        $this->assertDatabaseHas('activity_logs', ['user_id' => $student->id, 'action' => 'completed_exam', 'model_type' => 'Test', 'model_id' => $test->id]);
+    }
 }

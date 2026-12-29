@@ -16,11 +16,17 @@ const readToggle = (setting, fallback) => {
 	return value === true || value === 1 || value === '1' || value === 'true';
 };
 
+const formatBackupDate = (value) => {
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? 'dată necunoscută' : date.toLocaleString('ro-RO', { dateStyle: 'medium', timeStyle: 'short' });
+};
+
 const AdminSettingsPage = () => {
 	const { canMutateInAdminArea, user } = useAuth();
 	const canViewFeedback = user?.actualRole === 'admin';
 	const readOnly = !canMutateInAdminArea;
 	const { success, error: showError, info: showInfo } = useToast();
+	const [backupStatus, setBackupStatus] = useState({ lastAt: null, lastErrorAt: null });
 	const [exporting, setExporting] = useState(false);
 	const [settings, setSettings] = useState({
 		maintenance_mode: false,
@@ -50,6 +56,7 @@ const AdminSettingsPage = () => {
 				backup_enabled: readToggle(data.backup_enabled, prev.backup_enabled),
 				backup_frequency: data.backup_frequency?.value || prev.backup_frequency,
 			}));
+			setBackupStatus({ lastAt: data.backup_last_at?.value || null, lastErrorAt: data.backup_last_error_at?.value || null });
 		} catch (err) {
 			console.error('Error fetching settings:', err);
 		} finally {
@@ -147,7 +154,8 @@ const AdminSettingsPage = () => {
 		try {
 			const result = await adminService.importBackup(file);
 			setConfirmAction(null);
-			success(`Backup-ul a fost importat cu succes! Data backup: ${result.imported_date || 'necunoscută'}`);
+			success(`${result.message} Fișierul e din ${formatBackupDate(result.imported_date)}.`, 9000);
+			fetchSettings();
 		} catch (err) {
 			console.error('Error importing backup:', err);
 			showError(err.response?.data?.message || 'Eroare la importarea backup-ului');
@@ -356,6 +364,13 @@ const AdminSettingsPage = () => {
 								</button>
 							</div>
 
+							<p className="admin-settings-toggle-description" role="status">
+								Ultimul backup automat: <strong>{backupStatus.lastAt ? formatBackupDate(backupStatus.lastAt) : 'niciunul încă'}</strong>.
+								{backupStatus.lastErrorAt ? (
+									<> <strong className="admin-settings-backup-error">Ultima încercare a eșuat ({formatBackupDate(backupStatus.lastErrorAt)}).</strong></>
+								) : null}
+							</p>
+
 							{settings.backup_enabled && (
 								<div className="admin-settings-form-group">
 									<label className="admin-settings-label">Frecvență Backup</label>
@@ -384,7 +399,7 @@ const AdminSettingsPage = () => {
 									<div className="admin-settings-action-content">
 										<div className="admin-settings-action-title">Exportă Date</div>
 										<div className="admin-settings-action-description">
-											Descarcă un backup JSON cu toate datele
+											Conturi, echipe, cursuri, teste, examene, evenimente și setări. Fără rezultate, mesaje și fișiere
 										</div>
 									</div>
 								</button>
@@ -401,7 +416,7 @@ const AdminSettingsPage = () => {
 									<div className="admin-settings-action-content">
 										<div className="admin-settings-action-title">Importă Backup</div>
 										<div className="admin-settings-action-description">
-											Încarcă și restaurează date dintr-un backup JSON
+											Adaugă ce lipsește și suprascrie ce există, dintr-un fișier exportat aici
 										</div>
 									</div>
 								</label>
@@ -449,7 +464,7 @@ const AdminSettingsPage = () => {
 				title={confirmAction === 'clearCache' ? 'Șterge cache' : 'Importare backup'}
 				message={confirmAction === 'clearCache'
 					? 'Sigur dorești să ștergi cache-ul? Această acțiune nu poate fi anulată.'
-					: 'ATENȚIE! Importarea backup-ului va suprascrie datele existente. Ești sigur că vrei să continui?'}
+					: 'Conținutul din fișier suprascrie ce există acum cu același id. Conturile care lipsesc se recreează cu parola implicită volta2026. Continui?'}
 				confirmLabel={confirmAction === 'clearCache' ? 'Șterge cache' : 'Importă'}
 				cancelLabel="Anulare"
 				variant="danger"

@@ -50,6 +50,7 @@ export const ACTION_LABELS_RO = {
 	'telemetry.admin_course_version_published': 'Publicare versiune curs',
 	'telemetry.admin_test_created': 'Creare test (administrator)',
 	'telemetry.admin_test_published': 'Publicare test',
+	'telemetry.admin_test_created_from_course': 'Creare test din curs',
 	'telemetry.learner_attempt_started': 'Începere încercare la test',
 	'telemetry.learner_answer_saved': 'Salvare răspuns la test',
 	'telemetry.learner_attempt_submitted': 'Trimitere încercare la test',
@@ -77,6 +78,24 @@ export const ACTION_LABELS_RO = {
 	'builder.create_version': 'Creare versiune curs',
 	'builder.restore_version': 'Restaurare versiune curs',
 };
+
+/** Contul poate fi șters definitiv; numele rămâne în descrierea salvată la eveniment („Ana s-a autentificat”). */
+function logUserName(log) {
+	if (log?.user?.name) return log.user.name;
+	const match = stripHtml(log?.description || '').trim().match(/^(.+?) (?:s-a |a (?:deschis|finalizat|promovat|trimis) )/);
+	return match ? match[1] : 'Un utilizator';
+}
+
+const isDeletedAccount = (log) => Boolean(log?.user?.deleted_at || (!log?.user && logUserName(log) !== 'Un utilizator'));
+
+/** Acțiunile din editor spun și la ce s-a lucrat: „Creare lecție „Siguranța” din cursul „Electrică””. */
+function adminActionLine(log) {
+	const t = logTitles(log);
+	const own = t.lesson || t.test || (log.action === 'builder.create_module' ? log.new_values?.title : '');
+	const label = getActionLabelRo(log.action);
+	if (own) return `${label} ${quote(own)}${inCourse(t.course)}`;
+	return t.course ? `${label} ${quote(t.course)}` : label;
+}
 
 export function getActionLabelRo(action) {
 	if (!action) return 'Acțiune nespecificată';
@@ -118,11 +137,11 @@ export function getFriendlyLogLine(log) {
 	const desc = stripHtml(descRaw).trim();
 	const telemetryGeneric = /^Telemetry event:/i.test(desc);
 	const nv = log.new_values && typeof log.new_values === 'object' ? log.new_values : {};
-	const name = log.user?.name || 'Un utilizator';
+	const name = logUserName(log);
 	const action = log.action || '';
 
-	if (action.startsWith('builder.')) {
-		return `${name}: ${getActionLabelRo(action)}`;
+	if (action.startsWith('builder.') || action.startsWith('telemetry.admin_')) {
+		return `${name}: ${adminActionLine(log)}`;
 	}
 
 	// Jurnalul admin (rânduri cu `context`): textul se compune din titluri, ca să spună ce lecție / ce test.
@@ -142,7 +161,7 @@ export function getFriendlyLogLine(log) {
 		const pct = nv.percentage ?? nv.score_percentage ?? nv.percent;
 		const verb = action === 'completed_exam' ? 'a promovat' : 'a trimis';
 		const what = t.test ? `testul ${quote(t.test)}` : 'un test';
-		const score = pct != null ? ` — ${formatPercent(pct)}` : '';
+		const score = nv.needs_manual_review ? ' — așteaptă verificarea' : (pct != null ? ` — ${formatPercent(pct)}` : '');
 		if (t.test || pct != null) return `${name} ${verb} ${what}${inCourse(t.course)}${score}.`;
 	}
 	if (structured && (action === 'telemetry.learner_focus_seconds')) {
@@ -247,7 +266,7 @@ export function getGroupedLogLine(group) {
 	const count = activityGroupCount(group);
 	if (count <= 1) return getFriendlyLogLine(lead);
 
-	const name = lead.user?.name || 'Un utilizator';
+	const name = logUserName(lead);
 	const action = lead.action || '';
 	if (action === 'session_started') return `${name} a intrat în aplicație de ${count} ori.`;
 	if (action === 'logged_in') return `${name} s-a autentificat de ${count} ori.`;
@@ -295,7 +314,7 @@ export function getShortGroupLine(group) {
 	const lead = items[0];
 	if (!lead) return '';
 	const count = activityGroupCount(group);
-	const name = lead.user?.name || 'Un utilizator';
+	const name = `${logUserName(lead)}${isDeletedAccount(lead) ? ' (cont șters)' : ''}`;
 	const action = lead.action || '';
 	const distinct = (key) => new Set(items.map((log) => logTitles(log)[key] || log.id)).size;
 
@@ -310,6 +329,7 @@ export function getShortGroupLine(group) {
 			return `${name} a promovat ${plural(count, 'test', 'teste')}`;
 		case 'telemetry.learner_attempt_submitted': {
 			const pct = lead.new_values?.percentage ?? lead.new_values?.score_percentage ?? lead.new_values?.percent;
+			if (count === 1 && lead.new_values?.needs_manual_review) return `${name} a trimis 1 test · așteaptă verificarea`;
 			return count === 1 && pct != null
 				? `${name} a trimis 1 test · ${formatPercent(pct)}`
 				: `${name} a trimis ${plural(count, 'test', 'teste')}`;
@@ -328,13 +348,13 @@ export function getShortGroupLine(group) {
 		default:
 			return count > 1
 				? `${name}: ${getActionLabelRo(action)} (${count})`
-				: `${name}: ${getActionLabelRo(action)}`;
+				: `${name}: ${adminActionLine(lead)}`;
 	}
 }
 
 /** Linia unui eveniment din rândul deschis: fără numele persoanei (e deja în rând). */
 export function getActivityDetailLine(log) {
-	const name = log?.user?.name || 'Un utilizator';
+	const name = logUserName(log);
 	const line = getFriendlyLogLine(log).replace(/\.$/, '');
 	for (const prefix of [`${name}: `, `${name} `]) {
 		if (line.startsWith(prefix)) {

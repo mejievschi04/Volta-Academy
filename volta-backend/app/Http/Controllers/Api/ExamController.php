@@ -1978,6 +1978,7 @@ class ExamController extends Controller
             return response()->json([
                 'message' => 'Test trimis cu succes',
                 'result' => [
+                    'assessment_kind' => 'test',
                     'id' => $testResult?->id,
                     'score' => $score,
                     'total_points' => $totalPoints,
@@ -2244,6 +2245,7 @@ class ExamController extends Controller
         return response()->json([
             'message' => 'Test trimis cu succes',
             'result' => [
+                'assessment_kind' => 'exam',
                 'id' => $examResult?->id,
                 'score' => $score,
                 'total_points' => $totalPoints,

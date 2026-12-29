@@ -20,6 +20,9 @@ const SIMPLE_EVENT_FILTER_VALUES = [
 	'enrolled_course',
 	'telemetry.learner_attempt_submitted',
 	'telemetry.learner_focus_seconds',
+	'logged_in',
+	'logged_out',
+	'session_started',
 ];
 
 const SIMPLE_EVENT_TYPES = SIMPLE_EVENT_FILTER_VALUES.map((value) => ({

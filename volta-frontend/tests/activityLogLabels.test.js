@@ -29,6 +29,16 @@ test('admin journal rows name the test with the score', () => {
 	assert.match(line, /^Ana a trimis testul „Test final” — 80/);
 });
 
+test('conturile șterse își păstrează numele, iar acțiunile din editor spun la ce s-a lucrat', () => {
+	const gone = { id: 1, user_id: null, user: null, action: 'logged_in', description: 'Ion Rusu s-a autentificat', created_at: '2026-11-13T10:00:00' };
+	assert.equal(getShortGroupLine({ items: [gone] }), 'Ion Rusu (cont șters) s-a autentificat');
+	assert.equal(getActivityDetailLine(gone), 'S-a autentificat');
+	const lesson = { user, action: 'builder.create_lesson', description: 'Create lesson', context: { lesson_title: 'Siguranța', course_title: 'Electrică' } };
+	assert.equal(getShortGroupLine({ items: [lesson] }), 'Ana: Creare lecție „Siguranța” din cursul „Electrică”');
+	const pending = { user, action: 'telemetry.learner_attempt_submitted', new_values: { percentage: 0, needs_manual_review: true }, context: {} };
+	assert.equal(getShortGroupLine({ items: [pending] }), 'Ana a trimis 1 test · așteaptă verificarea');
+});
+
 test('grouped rows list which lessons were finished', () => {
 	const day = '2026-11-13T10:00:00';
 	const logs = ['A', 'B', 'C', 'D', 'E'].map((title, i) => ({

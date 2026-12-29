@@ -63,11 +63,14 @@ class LmsBackupService
             }
         } catch (\Throwable $e) {
             File::deleteDirectory($staging);
+            // se vede în Setări; altfel un backup care eșuează în fiecare noapte ar trece neobservat
+            Setting::set('backup_last_error_at', now()->toIso8601String(), 'string', 'Ultimul backup LMS eșuat');
 
             throw $e;
         }
 
         Setting::set('backup_last_at', now()->toIso8601String(), 'string', 'Ultimul backup LMS');
+        Setting::where('key', 'backup_last_error_at')->delete();
 
         return ['path' => $path, 'manifest' => $manifest];
     }
@@ -174,6 +177,21 @@ class LmsBackupService
     }
 
     private function dumpAllTablesJson(string $file): void
+    {
+        if (DB::getDriverName() === 'pgsql' && DB::transactionLevel() === 0) {
+            // Toate tabelele din același moment: altfel un cont creat în timpul copierii poate apărea în
+            // team_user, dar nu și în users, iar restaurarea ar refuza backupul.
+            DB::transaction(function () use ($file) {
+                DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+                $this->writeAllTablesJson($file);
+            });
+
+            return;
+        }
+        $this->writeAllTablesJson($file);
+    }
+
+    private function writeAllTablesJson(string $file): void
     {
         // Rândurile se scriu pe măsură ce se citesc: toată baza în memorie ducea la oprirea procesului.
         $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;

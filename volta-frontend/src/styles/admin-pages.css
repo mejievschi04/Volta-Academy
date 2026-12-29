@@ -701,3 +701,7 @@
 	color: var(--text-tertiary);
 	pointer-events: none;
 }
+
+.admin-settings-backup-error {
+	color: var(--color-error);
+}
