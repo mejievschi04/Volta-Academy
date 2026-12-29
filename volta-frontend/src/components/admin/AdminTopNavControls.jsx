@@ -1,49 +1,16 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
-import { notificationsService } from '../../services/api';
-import { useBadges } from '../../utils/badges';
-
+import React, { useState } from 'react';
+import { useNotificationInbox } from '../../hooks/useNotificationInbox';
 import { useAuth } from '../../contexts/AuthContextShared.js';
 import AdminCalendarDrawer from './AdminCalendarDrawer';
 import AdminGlobalSearch from './AdminGlobalSearch';
 import NotificationsDrawer from '../common/NotificationsDrawer';
-import { countPrimite } from '../../utils/notificationInboxStorage';
 import { Bell, CalendarDots } from '@phosphor-icons/react';
 
 const AdminTopNavControls = () => {
 	const { user } = useAuth();
 	const showEventsCalendar = user?.actualRole !== 'instructor';
 	const [calendarOpen, setCalendarOpen] = useState(false);
-	const [apiItems, setApiItems] = useState([]);
-	const [loading, setLoading] = useState(false);
-	const [drawerOpen, setDrawerOpen] = useState(false);
-	const [inboxTick, setInboxTick] = useState(0);
-	const location = useLocation();
-	const isAdminArea = location.pathname.startsWith('/admin');
-	const serverUnread = useBadges(isAdminArea).notifications;
-
-	const loadNotifications = useCallback(async () => {
-		try {
-			setLoading(true);
-			// Doar lista de notificări; înainte se încărca tot dashboard-ul (statistici grele) pentru ea.
-			const items = await notificationsService.list({ unread_only: 1, limit: 20 });
-			setApiItems(Array.isArray(items) ? items : []);
-		} catch (err) {
-			console.error('Error loading notifications:', err);
-			setApiItems([]);
-		} finally {
-			setLoading(false);
-		}
-	}, []);
-
-	useEffect(() => {
-		if (drawerOpen && isAdminArea) loadNotifications();
-	}, [drawerOpen, isAdminArea, loadNotifications]);
-
-	const onLocalStateChange = useCallback(() => setInboxTick((t) => t + 1), []);
-
-	const localPrimite = useMemo(() => countPrimite(apiItems, 'admin'), [apiItems, inboxTick]);
-	const primiteCount = drawerOpen || apiItems.length > 0 ? localPrimite : Math.max(serverUnread, localPrimite);
+	const { items, loading, open, setOpen, unread, load } = useNotificationInbox();
 
 	return (
 		<>
@@ -68,21 +35,20 @@ const AdminTopNavControls = () => {
 					<button
 						type="button"
 						className="admin-topnav-notification-btn"
-						onClick={() => setDrawerOpen(true)}
+						onClick={() => setOpen(true)}
 						aria-label="Deschide notificările"
-						aria-expanded={drawerOpen}
+						aria-expanded={open}
 					>
 						<Bell size={20} weight="duotone" aria-hidden />
-						{primiteCount > 0 && <span className="admin-topnav-notification-badge">{primiteCount}</span>}
+						{unread > 0 && <span className="admin-topnav-notification-badge">{unread}</span>}
 					</button>
 					<NotificationsDrawer
-						open={drawerOpen}
-						onClose={() => setDrawerOpen(false)}
+						open={open}
+						onClose={() => setOpen(false)}
 						variant="admin"
-						apiItems={apiItems}
+						apiItems={items}
 						loading={loading}
-						onLocalStateChange={onLocalStateChange}
-						onRefresh={loadNotifications}
+						onRefresh={load}
 					/>
 				</div>
 			</div>

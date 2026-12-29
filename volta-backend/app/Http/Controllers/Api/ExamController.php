@@ -1902,6 +1902,9 @@ class ExamController extends Controller
                     $courseForLog = $course instanceof Course ? $course : null;
                     $module = ($courseTest->scope === 'module') ? \App\Models\Module::find($courseTest->scope_id) : null;
                     
+                    // citit înainte de recalculare, care salvează deja data finalizării
+                    $wasCompleted = $course && $this->courseMarkedCompleted($user, $course);
+
                     // If test is required and passed, recalculate progress
                     if (($courseTest->required ?? false) && $passed) {
                         if ($module) {
@@ -1917,7 +1920,7 @@ class ExamController extends Controller
                                         
                                         // Check if course is now complete
                                         if ($this->progressService->canFinalizeCourse($user, $course)) {
-                                            $this->markCourseCompletedWithActivity($user, $course, $request);
+                                            $this->markCourseCompletedWithActivity($user, $course, $wasCompleted);
                                         }
                                     }
                                 }
@@ -1934,7 +1937,7 @@ class ExamController extends Controller
                                 
                                 // Check if course is now complete
                                 if ($this->progressService->canFinalizeCourse($user, $course)) {
-                                    $this->markCourseCompletedWithActivity($user, $course, $request);
+                                    $this->markCourseCompletedWithActivity($user, $course, $wasCompleted);
                                 }
                             } catch (\Exception $e) {
                                 \Log::warning('Error recalculating course progress', [
@@ -2216,6 +2219,7 @@ class ExamController extends Controller
             );
 
             if ($exam->is_required && $passed) {
+                $wasCompleted = $exam->course && $this->courseMarkedCompleted($user, $exam->course);
                 if ($exam->module) {
                     $this->progressService->calculateModuleProgress($user, $exam->module);
                     
@@ -2224,7 +2228,7 @@ class ExamController extends Controller
                             $this->progressService->calculateCourseProgress($user, $exam->course);
                             
                             if ($this->progressService->canFinalizeCourse($user, $exam->course)) {
-                                $this->markCourseCompletedWithActivity($user, $exam->course, $request);
+                                $this->markCourseCompletedWithActivity($user, $exam->course, $wasCompleted);
                             }
                         }
                     }
@@ -2232,7 +2236,7 @@ class ExamController extends Controller
                     $this->progressService->calculateCourseProgress($user, $exam->course);
                     
                     if ($this->progressService->canFinalizeCourse($user, $exam->course)) {
-                        $this->markCourseCompletedWithActivity($user, $exam->course, $request);
+                        $this->markCourseCompletedWithActivity($user, $exam->course, $wasCompleted);
                     }
                 }
             }
@@ -2328,7 +2332,17 @@ class ExamController extends Controller
         }
     }
 
-    protected function markCourseCompletedWithActivity($user, Course $course, Request $request): void
+    protected function courseMarkedCompleted($user, Course $course): bool
+    {
+        return DB::table('course_user')
+            ->where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->whereNotNull('completed_at')
+            ->exists();
+    }
+
+    /** @param bool $wasCompleted starea dinaintea recalculării progresului */
+    protected function markCourseCompletedWithActivity($user, Course $course, bool $wasCompleted): void
     {
         if ($user->isLearningActivityExempt()) {
             return;
@@ -2338,8 +2352,6 @@ class ExamController extends Controller
             ->where('user_id', $user->id)
             ->where('course_id', $course->id)
             ->first();
-
-        $wasCompleted = $existing && !empty($existing->completed_at);
 
         DB::table('course_user')->updateOrInsert(
             [

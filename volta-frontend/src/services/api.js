@@ -723,8 +723,8 @@ export const adminService = {
     return response.data;
   },
 
-  getExamResults: async (id, params = {}) => {
-    const response = await api.get(`/admin/exams/${id}/results`, { params });
+  getExamResults: async (id, params = {}, config = {}) => {
+    const response = await api.get(`/admin/exams/${id}/results`, { params, ...config });
     return response.data;
   },
 
@@ -733,8 +733,13 @@ export const adminService = {
     return response.data;
   },
 
-  getExamQuestionAnalytics: async (id) => {
-    const response = await api.get(`/admin/exams/${id}/question-analytics`);
+  getExamStatisticsSummary: async (id, params = {}, config = {}) => {
+    const response = await api.get(`/admin/exams/${id}/statistics`, { params, ...config });
+    return response.data;
+  },
+
+  getExamQuestionAnalytics: async (id, params = {}, config = {}) => {
+    const response = await api.get(`/admin/exams/${id}/question-analytics`, { params, ...config });
     return response.data;
   },
   

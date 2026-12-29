@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminService } from '../../services/api';
 import { useToast } from '../../contexts/ToastContextShared.js';
 import TestStatisticsPanel from '../../components/admin/tests/TestStatisticsPanel';
-import TestResultsPanel from '../../components/admin/tests/TestResultsPanel';
 import { BackButton } from '../../components/ui/ActionButtons';
 import {
 	buildStructuredExcelRows,
@@ -1526,6 +1525,7 @@ const AdminStatisticsHubPage = () => {
 					title: item.title,
 					teamKey: team.key,
 					teamName: team.name,
+					notStarted: Math.max(ids.size - userIds.size, 0),
 					students: userIds.size,
 					attempts: attempts.length,
 					passed: passedIds.size,
@@ -1619,7 +1619,8 @@ const AdminStatisticsHubPage = () => {
 				'ID examen',
 				'Examen',
 				'Echipă',
-				'Elevi',
+				'Nu au început',
+				'Au susținut',
 				'Încercări',
 				'Promovați',
 				'Nepromovați',
@@ -1632,6 +1633,7 @@ const AdminStatisticsHubPage = () => {
 				r.id,
 				r.title,
 				r.teamName,
+				r.notStarted,
 				r.students,
 				r.attempts,
 				r.passed,
@@ -1667,7 +1669,7 @@ const AdminStatisticsHubPage = () => {
 		className: 'admin-statistics-row-clickable',
 		role: 'button',
 		tabIndex: 0,
-		title: 'Deschide rezultatele examenului',
+		title: 'Deschide statistica examenului',
 		onClick: () => setOpenedExam({ id: row.id, title: row.title }),
 		onKeyDown: (e) => {
 			if (e.key === 'Enter' || e.key === ' ') {
@@ -1751,7 +1753,8 @@ const AdminStatisticsHubPage = () => {
 							<tr>
 								<th>Examen</th>
 								<th>Echipă</th>
-								<th>Elevi</th>
+								<th>Nu au început</th>
+								<th>Au susținut</th>
 								<th>Încercări</th>
 								<th>Promovați</th>
 								<th>Nepromovați</th>
@@ -1779,6 +1782,7 @@ const AdminStatisticsHubPage = () => {
 								<tr key={`${row.id}-${row.teamKey}`} {...openExamRowProps(row)}>
 									<td><strong>{row.title}</strong></td>
 									<td>{row.teamName}</td>
+									<td>{row.notStarted}</td>
 									<td>{row.students}</td>
 									<td>{row.attempts}</td>
 									<td>{row.passed}</td>
@@ -1886,15 +1890,14 @@ const AdminStatisticsHubPage = () => {
 				) : openedExam && active === 'exams' ? (
 					<div className="admin-statistics-test-detail">
 						<BackButton onClick={() => setOpenedExam(null)}>Înapoi la examene</BackButton>
-						<TestResultsPanel
+						<TestStatisticsPanel
 							kind="exam"
-							entityId={openedExam.id}
-							entityTitle={openedExam.title || 'Examen'}
-							dateFrom={dateFrom}
-							dateTo={dateTo}
+							testId={openedExam.id}
+							testTitle={openedExam.title || 'Examen'}
 							teamKey={teamId}
 							teams={statsPayload?.teams || []}
-							showTeamFilter
+							periodFrom={dateFrom}
+							periodTo={dateTo}
 						/>
 					</div>
 				) : active === 'student-progress' ? (

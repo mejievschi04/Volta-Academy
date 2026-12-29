@@ -1220,8 +1220,8 @@ export default function AdminExamsPage() {
                       </div>
                       <div className="admin-exams-question-analytics-metrics">
                         <span>Rată corect: {question.correct_rate != null ? `${Math.round(question.correct_rate)}%` : '-'}</span>
-                        <span>Încercări: {question.attempts_count ?? 0}</span>
-                        <span>Scor mediu: {question.average_score != null ? Number(question.average_score).toFixed(2) : '-'}</span>
+                        <span>Încercări: {question.presented_count ?? 0}</span>
+                        <span>Scor mediu: {question.average_points_earned != null ? Number(question.average_points_earned).toFixed(2) : '-'}</span>
                       </div>
                     </article>
                   ))}

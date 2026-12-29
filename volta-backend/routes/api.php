@@ -296,7 +296,8 @@ Route::middleware([
     Route::get('/exams/{id}', [ExamAdminController::class, 'show']);
     Route::get('/exams/{id}/preview', [ExamAdminController::class, 'preview']);
     Route::get('/exams/{id}/results', [ExamAdminController::class, 'results']);
-    Route::get('/exams/{id}/question-analytics', [ExamAdminController::class, 'questionAnalytics']);
+    Route::get('/exams/{id}/statistics', [\App\Http\Controllers\Api\ExamResultController::class, 'adminStatistics'])->whereNumber('id');
+    Route::get('/exams/{id}/question-analytics', [\App\Http\Controllers\Api\ExamResultController::class, 'adminQuestionAnalytics'])->whereNumber('id');
     Route::post('/exams', [ExamAdminController::class, 'store']);
     Route::patch('/exams/{id}/status', [ExamAdminController::class, 'patchStatus']);
     Route::put('/exams/{id}', [ExamAdminController::class, 'update']);

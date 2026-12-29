@@ -3,15 +3,20 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Exam;
+use App\Models\ExamAttemptSession;
 use App\Models\ExamResult;
 use App\Models\Test;
 use App\Models\TestResult;
 use App\Services\ExamAttemptSessionService;
 use App\Services\ExamBankQuestionSyncService;
+use App\Services\TestAnalyticsService;
 use App\Services\TestAttemptAnswerOrderService;
 use App\Services\TestAttemptService;
 use App\Services\TestQuestionSelectionService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -786,10 +791,29 @@ class ExamResultController extends Controller
             abort(403, 'Acces interzis.');
         }
 
-        $answers = $result->answers ?? [];
         $exam->load('questions.answers');
-        $liveQuestions = $exam->questions->keyBy('id');
         $session = $result->user ? $sessions->find($exam, $result->user, (int) $result->attempt_number) : null;
+
+        return response()->json([
+            'question_snapshot_available' => $session !== null,
+            'questions' => $this->attemptQuestionWires($result, $exam, $session, $sessions, $questionSync),
+        ]);
+    }
+
+    /**
+     * Întrebările unei încercări la examen, corectate; aceeași sursă pentru „Detalii” și pentru raportul din Statistică.
+     *
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    protected function attemptQuestionWires(
+        ExamResult $result,
+        Exam $exam,
+        ?ExamAttemptSession $session,
+        ExamAttemptSessionService $sessions,
+        ExamBankQuestionSyncService $questionSync
+    ): Collection {
+        $answers = $result->answers ?? [];
+        $liveQuestions = $exam->questions->keyBy('id');
         if ($session) {
             $questions = $sessions->questions($session);
         } else {
@@ -798,30 +822,210 @@ class ExamResultController extends Controller
                 ->unique('id')->values();
         }
 
-        return response()->json([
-            'question_snapshot_available' => $session !== null,
-            'questions' => $questions->map(function ($question) use ($result, $answers, $liveQuestions) {
-                $wire = $this->applyCurrentCorrectAnswers(
-                    $this->buildLegacyExamQuestionResultWire($result, $question, $answers),
-                    $liveQuestions->get($question->id)
-                );
-                $answer = $wire['user_answer'];
-                $hasAnswer = $answer !== null && $answer !== '' && $answer !== [];
-                if ($wire['question_type'] === 'image_matching') {
-                    $wire['imageMatching'] = $question->imageMatchingData();
-                    $wire['is_correct'] = $this->isSequenceAnswerCorrect($answer, $wire['imageMatching']['correctMap']);
-                }
-                $manual = ($result->manual_review_scores ?? [])[$question->id] ?? null;
-                $manualScore = is_array($manual) ? ($manual['score'] ?? null) : $manual;
-                $wire['has_answer'] = $hasAnswer;
-                $wire['points_earned'] = is_numeric($manualScore)
-                    ? (float) $manualScore
-                    : ($wire['is_correct'] === null ? null : ($wire['is_correct'] ? $wire['points'] : 0));
-                $wire['review_feedback'] = is_array($manual) ? ($manual['feedback'] ?? null) : null;
+        return $questions->map(function ($question) use ($result, $answers, $liveQuestions) {
+            $wire = $this->applyCurrentCorrectAnswers(
+                $this->buildLegacyExamQuestionResultWire($result, $question, $answers),
+                $liveQuestions->get($question->id)
+            );
+            $answer = $wire['user_answer'];
+            $hasAnswer = $answer !== null && $answer !== '' && $answer !== [];
+            if ($wire['question_type'] === 'image_matching') {
+                $wire['imageMatching'] = $question->imageMatchingData();
+                $wire['is_correct'] = $this->isSequenceAnswerCorrect($answer, $wire['imageMatching']['correctMap']);
+            }
+            $manual = ($result->manual_review_scores ?? [])[$question->id] ?? null;
+            $manualScore = is_array($manual) ? ($manual['score'] ?? null) : $manual;
+            $wire['has_answer'] = $hasAnswer;
+            $wire['points_earned'] = is_numeric($manualScore)
+                ? (float) $manualScore
+                : ($wire['is_correct'] === null ? null : ($wire['is_correct'] ? $wire['points'] : 0));
+            $wire['review_feedback'] = is_array($manual) ? ($manual['feedback'] ?? null) : null;
 
-                return $wire;
-            })->values(),
+            return $wire;
+        })->values();
+    }
+
+    /** Rezumatul examenului pentru Statistică, cu aceleași câmpuri ca la teste. */
+    public function adminStatistics(Request $request, int $id, TestAnalyticsService $analytics)
+    {
+        $exam = $this->examForReport($id);
+        $results = $this->examReportResults($request, $exam, $analytics);
+        // o încercare în verificare nu are încă notă finală: nu intră nici la nepromovați, nici în medii
+        $graded = $results->reject(fn ($row) => $row->needs_manual_review && ! $row->passed);
+        $average = fn (string $column) => $graded->isEmpty() ? null : round((float) $graded->avg(fn ($row) => (float) $row->{$column}), 2);
+
+        return response()->json(['summary' => [
+            'attempts_count' => $results->count(),
+            'unique_students' => $results->pluck('user_id')->unique()->count(),
+            'pass_count' => $graded->where('passed', true)->count(),
+            'fail_count' => $graded->where('passed', false)->count(),
+            'pending_review_count' => $results->count() - $graded->count(),
+            'average_percentage' => $average('percentage'),
+            'high_percentage' => $graded->isEmpty() ? null : round((float) $graded->max('percentage'), 2),
+            'low_percentage' => $graded->isEmpty() ? null : round((float) $graded->min('percentage'), 2),
+            'average_score' => $average('score'),
+            'passing_score' => (float) ($exam->passing_score ?? 70),
+        ]]);
+    }
+
+    /** Analiza pe întrebări: fiecare încercare e corectată pe întrebările pe care le-a primit cursantul. */
+    public function adminQuestionAnalytics(
+        Request $request,
+        int $id,
+        TestAnalyticsService $analytics,
+        ExamAttemptSessionService $sessions,
+        ExamBankQuestionSyncService $questionSync
+    ) {
+        $exam = $this->examForReport($id);
+        $exam->load('questions.answers');
+        $results = $this->examReportResults($request, $exam, $analytics);
+        $sessionKey = fn ($row) => $row->user_id . ':' . $row->attempt_number;
+        $sessionByAttempt = ExamAttemptSession::where('exam_id', $exam->id)
+            ->whereIn('user_id', $results->pluck('user_id')->unique())
+            ->get()
+            ->keyBy($sessionKey);
+
+        $stats = [];
+        foreach ($exam->questions as $question) {
+            $stats[(int) $question->id] = $this->emptyQuestionStats(
+                (int) $question->id,
+                (string) $question->question_text,
+                (string) ($question->question_type ?? 'multiple_choice'),
+                (int) ($question->points ?? 1),
+                $question->answers->values()->map(fn ($answer) => [
+                    'id' => (int) $answer->id,
+                    'text' => (string) $answer->answer_text,
+                    'is_correct' => (bool) $answer->is_correct,
+                ])->all()
+            );
+        }
+
+        foreach ($results as $result) {
+            $wires = $this->attemptQuestionWires($result, $exam, $sessionByAttempt->get($sessionKey($result)), $sessions, $questionSync);
+            foreach ($wires as $wire) {
+                $questionId = (int) $wire['id'];
+                // întrebare ștearsă între timp din examen: rămâne în raport, așa cum a fost dată
+                $stats[$questionId] ??= $this->emptyQuestionStats(
+                    $questionId,
+                    (string) $wire['question_text'],
+                    (string) $wire['question_type'],
+                    (int) $wire['points'],
+                    $wire['answers']
+                );
+                $row = &$stats[$questionId];
+                $row['presented_count']++;
+                $row[$wire['has_answer'] ? 'answered_count' : 'skipped_count']++;
+                if ($wire['is_correct'] !== null) {
+                    $row['graded']++;
+                    $row['correct_count'] += $wire['is_correct'] ? 1 : 0;
+                }
+                if ($wire['points_earned'] !== null) {
+                    $row['earned'][] = (float) $wire['points_earned'];
+                }
+                foreach ($wire['answers'] as $answer) {
+                    if ($answer['is_selected'] ?? false) {
+                        $this->countSelectedOption($row['options'], $answer);
+                    }
+                }
+                unset($row);
+            }
+        }
+
+        return response()->json(collect($stats)->values()->map(function (array $row) {
+            $rate = $row['graded'] > 0 ? round(($row['correct_count'] / $row['graded']) * 100, 2) : null;
+
+            return [
+                'question_id' => $row['question_id'],
+                'question_text' => $row['question_text'],
+                'question_type' => $row['question_type'],
+                'points' => $row['points'],
+                'presented_count' => $row['presented_count'],
+                'answered_count' => $row['answered_count'],
+                'skipped_count' => $row['skipped_count'],
+                'correct_count' => $row['correct_count'],
+                'correct_rate' => $rate,
+                'difficulty_index' => $rate !== null ? round($rate / 100, 3) : null,
+                'average_points_earned' => $row['earned'] !== [] ? round(array_sum($row['earned']) / count($row['earned']), 2) : null,
+                'option_stats' => array_map(fn (array $option, int $index) => [
+                    'index' => $index,
+                    'text' => $option['text'],
+                    'count' => $option['count'],
+                    'percentage' => round(($option['count'] / max(1, $row['presented_count'])) * 100, 2),
+                    'is_correct' => $option['is_correct'],
+                ], $row['options'], array_keys($row['options'])),
+            ];
+        }));
+    }
+
+    private function examForReport(int $id): Exam
+    {
+        $exam = Exam::with('course')->findOrFail($id);
+        $viewer = Auth::user();
+        if ($viewer->isInstructor() && ! $exam->isOwnedByInstructor($viewer)) {
+            abort(403, 'Acces interzis.');
+        }
+
+        return $exam;
+    }
+
+    /** Încercările din raport, cu filtrele paginii Statistică (echipă și perioadă). */
+    private function examReportResults(Request $request, Exam $exam, TestAnalyticsService $analytics): Collection
+    {
+        $period = $request->validate([
+            'date_from' => 'nullable|date',
+            'date_to' => 'nullable|date',
         ]);
+        $query = ExamResult::where('exam_id', $exam->id)
+            ->whereNotNull('completed_at')
+            ->when($period['date_from'] ?? null, fn ($q, $from) => $q->where('completed_at', '>=', Carbon::parse($from)->startOfDay()))
+            ->when($period['date_to'] ?? null, fn ($q, $to) => $q->where('completed_at', '<=', Carbon::parse($to)->endOfDay()))
+            ->orderByDesc('completed_at');
+        $analytics->applyTeamScope($query, (int) $request->input('team_id') ?: null, $request->boolean('unassigned'));
+
+        return $query->get();
+    }
+
+    private function emptyQuestionStats(int $id, string $text, string $type, int $points, array $answers): array
+    {
+        $isChoice = in_array($type, ['multiple_choice', 'single_choice', 'true_false', 'yes_no'], true);
+
+        return [
+            'question_id' => $id,
+            'question_text' => $text,
+            'question_type' => $type,
+            'points' => $points,
+            'presented_count' => 0,
+            'answered_count' => 0,
+            'skipped_count' => 0,
+            'correct_count' => 0,
+            'graded' => 0,
+            'earned' => [],
+            'options' => $isChoice ? array_map(fn (array $answer) => [
+                'id' => (int) ($answer['id'] ?? 0),
+                'text' => (string) $answer['text'],
+                'is_correct' => (bool) $answer['is_correct'],
+                'count' => 0,
+            ], array_values($answers)) : [],
+        ];
+    }
+
+    /** Varianta aleasă se caută după id, apoi după text; dacă nu mai există în examen, apare separat, nu la altă variantă. */
+    private function countSelectedOption(array &$options, array $answer): void
+    {
+        $text = $this->comparableAnswerText($answer['text']);
+        foreach (['id', 'text'] as $by) {
+            foreach ($options as $index => $option) {
+                $same = $by === 'id'
+                    ? $option['id'] > 0 && $option['id'] === (int) $answer['id']
+                    : $this->comparableAnswerText($option['text']) === $text;
+                if ($same) {
+                    $options[$index]['count']++;
+
+                    return;
+                }
+            }
+        }
+        $options[] = ['id' => (int) $answer['id'], 'text' => (string) $answer['text'], 'is_correct' => (bool) $answer['is_correct'], 'count' => 1];
     }
 
     /**

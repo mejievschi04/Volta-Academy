@@ -26,6 +26,7 @@ import { useToast } from '../../../contexts/ToastContextShared.js';
 import {
 	buildStructuredExcelRows,
 	downloadStructuredExcel,
+	formatExcelPeriodLabel,
 	statisticsExcelFilename,
 } from '../../../utils/statisticsExcelExport';
 import { stripRichTextToPlain } from '../../../utils/richTextContent';
@@ -63,16 +64,17 @@ function plainQuestionPreview(html, maxLen = 72) {
 
 function buildScoreBuckets(results) {
 	const buckets = [
-		{ label: '0–49%', min: 0, max: 49, count: 0 },
-		{ label: '50–69%', min: 50, max: 69, count: 0 },
-		{ label: '70–84%', min: 70, max: 84, count: 0 },
-		{ label: '85–100%', min: 85, max: 100, count: 0 },
+		{ label: '0–49%', min: 0, count: 0 },
+		{ label: '50–69%', min: 50, count: 0 },
+		{ label: '70–84%', min: 70, count: 0 },
+		{ label: '85–100%', min: 85, count: 0 },
 	];
 
 	results.forEach((row) => {
 		const pct = Number(row?.percentage);
 		if (!Number.isFinite(pct)) return;
-		const bucket = buckets.find((b) => pct >= b.min && pct <= b.max);
+		// după pragul de jos: 84,6% intră la 70–84%, nu cade între intervale
+		const bucket = [...buckets].reverse().find((b) => pct >= b.min);
 		if (bucket) bucket.count += 1;
 	});
 
@@ -94,10 +96,41 @@ function KpiCard({ icon: Icon, label, value, hint, accent }) {
 	);
 }
 
+const KINDS = {
+	test: {
+		label: 'Test',
+		ofIt: 'testului',
+		theIt: 'testul',
+		inIt: 'test',
+		summary: adminService.getTestStatisticsSummary,
+		questions: adminService.getTestQuestionAnalytics,
+		results: adminService.getTestResults,
+	},
+	exam: {
+		label: 'Examen',
+		ofIt: 'examenului',
+		theIt: 'examenul',
+		inIt: 'examen',
+		summary: adminService.getExamStatisticsSummary,
+		questions: adminService.getExamQuestionAnalytics,
+		results: adminService.getExamResults,
+	},
+};
+
 /**
- * Panou statistici test: prezentare generală, elevi, analiză pe întrebări.
+ * Panou statistici test sau examen: prezentare generală, elevi, analiză pe întrebări.
+ * periodFrom/periodTo limitează tot raportul (doar examene); filtrele din „Utilizatori” limitează doar lista.
  */
-export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKey = '', teams = [] }) {
+export default function TestStatisticsPanel({
+	kind = 'test',
+	testId,
+	testTitle = 'Test',
+	teamKey = '',
+	teams = [],
+	periodFrom = '',
+	periodTo = '',
+}) {
+	const source = KINDS[kind];
 	const { error: showError } = useToast();
 	const [section, setSection] = useState('overview');
 	const [loading, setLoading] = useState(true);
@@ -105,8 +138,8 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 	const [questionRows, setQuestionRows] = useState([]);
 	const [resultRows, setResultRows] = useState([]);
 	const [statusFilter, setStatusFilter] = useState('all');
-	const [dateFrom, setDateFrom] = useState('');
-	const [dateTo, setDateTo] = useState('');
+	const [dateFrom, setDateFrom] = useState(periodFrom);
+	const [dateTo, setDateTo] = useState(periodTo);
 	const [selectedTeam, setSelectedTeam] = useState(teamKey || '');
 
 	useEffect(() => {
@@ -117,12 +150,14 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 		if (!testId) return;
 		setLoading(true);
 		const params = statisticsTeamParams(selectedTeam);
+		if (periodFrom) params.date_from = periodFrom;
+		if (periodTo) params.date_to = periodTo;
 		const fresh = { cache: 'refresh' };
 		try {
 			const [summaryRes, questionsRes, resultsRes] = await Promise.all([
-				adminService.getTestStatisticsSummary(testId, params, fresh),
-				adminService.getTestQuestionAnalytics(testId, params, fresh),
-				adminService.getTestResults(testId, params, fresh),
+				source.summary(testId, params, fresh),
+				source.questions(testId, params, fresh),
+				source.results(testId, params, fresh),
 			]);
 			setSummary(summaryRes?.summary ?? null);
 			setQuestionRows(Array.isArray(questionsRes) ? questionsRes : []);
@@ -132,18 +167,19 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 			setSummary(null);
 			setQuestionRows([]);
 			setResultRows([]);
-			showError('Nu s-au putut încărca statisticile testului.');
+			showError(`Nu s-au putut încărca statisticile ${source.ofIt}.`);
 		} finally {
 			setLoading(false);
 		}
-	}, [testId, selectedTeam, showError]);
+	}, [testId, selectedTeam, periodFrom, periodTo, source, showError]);
 
 	useEffect(() => {
 		loadStatistics();
 	}, [loadStatistics]);
 
-	const passRate = summary?.attempts_count
-		? Math.round((summary.pass_count / summary.attempts_count) * 100)
+	const gradedCount = (summary?.pass_count || 0) + (summary?.fail_count || 0);
+	const passRate = gradedCount
+		? Math.round((summary.pass_count / gradedCount) * 100)
 		: null;
 
 	const passFailData = useMemo(() => {
@@ -154,7 +190,10 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 		].filter((row) => row.value > 0);
 	}, [summary]);
 
-	const scoreDistribution = useMemo(() => buildScoreBuckets(resultRows), [resultRows]);
+	const scoreDistribution = useMemo(
+		() => buildScoreBuckets(resultRows.filter((row) => rowMatchesResultFilters(row, { dateFrom: periodFrom, dateTo: periodTo }))),
+		[resultRows, periodFrom, periodTo],
+	);
 
 	const sortedQuestions = useMemo(
 		() => [...questionRows].sort((a, b) => {
@@ -179,7 +218,7 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 	);
 
 	const handleExport = () => {
-		const slug = testTitle.toLowerCase().replace(/\s+/g, '-').slice(0, 40) || `test-${testId}`;
+		const slug = testTitle.toLowerCase().replace(/\s+/g, '-').slice(0, 40) || `${kind}-${testId}`;
 		const kpiEntries = summary ? [
 			['Încercări', summary.attempts_count ?? 0],
 			['Utilizatori unici', summary.unique_students ?? 0],
@@ -194,7 +233,7 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 			row.user?.email || '—',
 			row.attempt_number ?? '—',
 			row.score ?? 0,
-			row.max_score ?? '—',
+			row.max_score ?? row.total_points ?? '—',
 			formatPercent(row.percentage),
 			row.passed ? 'Promovat' : (row.needs_manual_review ? 'În așteptare' : 'Nepromovat'),
 		]);
@@ -223,7 +262,7 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 				rows: questionExportRows,
 			}] : null,
 			extraMeta: [[
-				'Test',
+				source.label,
 				testTitle,
 			], [
 				'Echipă',
@@ -245,13 +284,14 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 					<h2>{testTitle}</h2>
 					<p>
 						Rezumat, rezultate pe elevi și analiză pe întrebări, separate pe echipă.
+						{periodFrom || periodTo ? ` Perioada: ${formatExcelPeriodLabel(periodFrom, periodTo)}.` : ''}
 					</p>
 					<label className="test-stats__team-filter">
 						Echipă
 						<select
 							value={selectedTeam}
 							onChange={(e) => setSelectedTeam(e.target.value)}
-							aria-label="Filtrează statistica testului după echipă"
+							aria-label={`Filtrează statistica ${source.ofIt} după echipă`}
 						>
 							<option value="">Toate echipele</option>
 							{(teams || []).map((team) => (
@@ -307,7 +347,7 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 				) : !hasAttempts ? (
 					<div className="test-stats__empty">
 						<strong>Nicio încercare încă</strong>
-						<span>După ce elevii finalizează testul, vei vedea distribuția scorurilor și observații utile.</span>
+						<span>După ce elevii finalizează {source.theIt}, vei vedea distribuția scorurilor și observații utile.</span>
 					</div>
 				) : (
 					<>
@@ -458,7 +498,7 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 						<span className="test-stats__filters-count">{filteredResultRows.length} încercări filtrate</span>
 					</div>
 					<TestResultsPanel
-						kind="test"
+						kind={kind}
 						entityId={testId}
 						entityTitle={testTitle}
 						showBreakdown
@@ -479,7 +519,7 @@ export default function TestStatisticsPanel({ testId, testTitle = 'Test', teamKe
 				) : questionRows.length === 0 ? (
 					<div className="test-stats__empty">
 						<strong>Nu există întrebări analizate</strong>
-						<span>Adaugă întrebări în test sau așteaptă primele încercări.</span>
+						<span>Adaugă întrebări în {source.inIt} sau așteaptă primele încercări.</span>
 					</div>
 				) : (
 					<div className="test-stats__items">

@@ -37,7 +37,7 @@ function AdminRowIcon() {
 	);
 }
 
-const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLocalStateChange, onRefresh }) => {
+const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onRefresh }) => {
 	const t = useT();
 	const isStudent = variant === 'student';
 	const navigate = useNavigate();
@@ -46,8 +46,7 @@ const NotificationsDrawer = ({ open, onClose, variant, apiItems, loading, onLoca
 
 	const bump = useCallback(() => {
 		setTick((t) => t + 1);
-		onLocalStateChange?.();
-	}, [onLocalStateChange]);
+	}, []);
 
 	const [previousOpen, setPreviousOpen] = useState(open);
 	if (previousOpen !== open) {

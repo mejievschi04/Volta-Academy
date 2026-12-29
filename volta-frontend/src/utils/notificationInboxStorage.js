@@ -1,10 +1,22 @@
+import { decrementBadge, setBadge } from './badges';
 import { notificationsService, parseStoredNotificationId, adminService } from '../services/api';
 
-const KEYS = {
-	student: 'va_notif_inbox_student',
-	admin: 'va_notif_inbox_admin',
-};
-const LEGACY_STUDENT_DISMISSED = 'va_dismissed_student_notifications';
+// Istoricul e ținut pe cont: înainte cheia era comună, iar pe un calculator folosit de mai mulți
+// următorul utilizator vedea notificările citite de cel dinainte.
+const SHARED_KEYS = ['va_notif_inbox_student', 'va_notif_inbox_admin', 'va_dismissed_student_notifications'];
+let ownerId = null;
+
+export function setNotificationInboxOwner(userId) {
+	if (userId === ownerId) return;
+	ownerId = userId;
+	try {
+		SHARED_KEYS.forEach((key) => localStorage.removeItem(key));
+	} catch {
+		// ignore
+	}
+}
+
+const storageKey = (variant) => `va_notif_inbox_${variant}_${ownerId}`;
 
 function parseState(raw) {
 	try {
@@ -25,32 +37,12 @@ function serializeState(state) {
 }
 
 function loadRaw(variant) {
-	const key = KEYS[variant];
-	const data = parseState(localStorage.getItem(key));
-	return data;
+	return parseState(localStorage.getItem(storageKey(variant)));
 }
 
 function saveRaw(variant, state) {
 	try {
-		localStorage.setItem(KEYS[variant], serializeState(state));
-	} catch {
-		// ignore
-	}
-}
-
-let legacyStudentMigrated = false;
-function migrateLegacyStudentDismissed() {
-	if (legacyStudentMigrated) return;
-	legacyStudentMigrated = true;
-	try {
-		const old = localStorage.getItem(LEGACY_STUDENT_DISMISSED);
-		if (!old) return;
-		const arr = JSON.parse(old);
-		if (!Array.isArray(arr)) return;
-		const state = loadRaw('student');
-		arr.forEach((id) => state.removedIds.add(String(id)));
-		saveRaw('student', state);
-		localStorage.removeItem(LEGACY_STUDENT_DISMISSED);
+		localStorage.setItem(storageKey(variant), serializeState(state));
 	} catch {
 		// ignore
 	}
@@ -93,54 +85,49 @@ export function snapshotForStorage(notif, variant) {
 	};
 }
 
+/** Intră în istoric doar după ce serverul a confirmat; altfel rămâne la Primite, ca pe celelalte dispozitive. */
 export async function markNotificationRead(variant, notif) {
-	if (variant === 'student') migrateLegacyStudentDismissed();
-	const state = loadRaw(variant);
-	const id = String(notif.id);
-	const snap = snapshotForStorage(notif, variant);
-	state.read[id] = snap;
-	saveRaw(variant, state);
-
 	const storedId = parseStoredNotificationId(notif.id);
-	if (storedId != null) {
-		try {
+	try {
+		if (storedId != null) {
 			await notificationsService.markRead(storedId);
-		} catch (err) {
-			console.warn('notificationsService.markRead failed:', err);
-		}
-	} else if (variant === 'admin' && String(notif.id).startsWith('alert_')) {
-		try {
+			decrementBadge('notifications');
+		} else if (variant === 'admin' && String(notif.id).startsWith('alert_')) {
 			await adminService.dismissDashboardAlert(String(notif.id));
-		} catch (err) {
-			console.warn('dismissDashboardAlert failed:', err);
 		}
+	} catch (err) {
+		console.warn('markNotificationRead failed:', err);
+		return;
 	}
+	const state = loadRaw(variant);
+	state.read[String(notif.id)] = snapshotForStorage(notif, variant);
+	saveRaw(variant, state);
 }
 
 /** Marchează toate notificările din Primite ca citite. */
 export async function markAllPrimiteAsRead(variant, apiList) {
-	if (variant === 'student') migrateLegacyStudentDismissed();
 	const primite = getPrimiteFromApi(apiList, variant);
 	if (primite.length === 0) return;
+
+	if (primite.some((n) => isPersistedNotification(n))) {
+		try {
+			await notificationsService.markAllRead();
+			setBadge('notifications', 0);
+		} catch (err) {
+			console.warn('notificationsService.markAllRead failed:', err);
+			return;
+		}
+	}
 
 	const state = loadRaw(variant);
 	for (const notif of primite) {
 		state.read[String(notif.id)] = snapshotForStorage(notif, variant);
 	}
 	saveRaw(variant, state);
-
-	if (primite.some((n) => isPersistedNotification(n))) {
-		try {
-			await notificationsService.markAllRead();
-		} catch (err) {
-			console.warn('notificationsService.markAllRead failed:', err);
-		}
-	}
 }
 
 /** Șterge tot istoricul; ID-urile trec în removed ca să nu reapară în Primite. */
 export function clearAllHistoric(variant) {
-	if (variant === 'student') migrateLegacyStudentDismissed();
 	const state = loadRaw(variant);
 	for (const id of Object.keys(state.read)) {
 		state.removedIds.add(String(id));
@@ -150,7 +137,6 @@ export function clearAllHistoric(variant) {
 }
 
 export function removeNotificationFromHistoric(variant, id) {
-	if (variant === 'student') migrateLegacyStudentDismissed();
 	const state = loadRaw(variant);
 	const sid = String(id);
 	delete state.read[sid];
@@ -159,23 +145,19 @@ export function removeNotificationFromHistoric(variant, id) {
 }
 
 export function getPrimiteFromApi(apiList, variant) {
-	if (variant === 'student') migrateLegacyStudentDismissed();
 	const state = loadRaw(variant);
 	const list = Array.isArray(apiList) ? apiList : [];
 	return list.filter((n) => {
+		// pentru notificările salvate decide serverul, deci lista și contorul arată același lucru
+		if (isPersistedNotification(n)) return !n.read_at;
 		const id = String(n.id);
 		return !state.read[id] && !state.removedIds.has(id);
 	});
 }
 
 export function getIstoricList(variant) {
-	if (variant === 'student') migrateLegacyStudentDismissed();
 	const state = loadRaw(variant);
 	return Object.values(state.read)
 		.filter((entry) => entry && entry.id)
 		.sort((a, b) => new Date(b.readAt || 0) - new Date(a.readAt || 0));
-}
-
-export function countPrimite(apiList, variant) {
-	return getPrimiteFromApi(apiList, variant).length;
 }

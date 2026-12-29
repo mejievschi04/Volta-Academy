@@ -46,9 +46,13 @@ export function refreshBadges() {
 	return inFlight;
 }
 
-/** Scade local un contor până la următorul răspuns de la server. */
+/** Pune local un contor până la următorul răspuns de la server. */
+export function setBadge(key, value) {
+	emit({ ...state, [key]: Math.max(0, value) });
+}
+
 export function decrementBadge(key) {
-	emit({ ...state, [key]: Math.max(0, (state[key] || 0) - 1) });
+	setBadge(key, (state[key] || 0) - 1);
 }
 
 function syncPolling() {
