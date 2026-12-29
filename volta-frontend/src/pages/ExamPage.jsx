@@ -14,7 +14,7 @@ import { useT } from '../contexts/LanguageContextShared.js';
 import { handleApiError } from '../utils/errorHandler';
 import StructuredQuestionRenderer from '../components/student/StructuredQuestionRenderer';
 import ChoiceQuestionOptions from '../components/student/ChoiceQuestionOptions';
-import { WarningCircle } from '@phosphor-icons/react';
+import { HourglassMedium, WarningCircle } from '@phosphor-icons/react';
 import RichTextHtml from '../components/RichTextHtml';
 import { stripRichTextToPlain } from '../utils/richTextContent';
 import ConfirmModal from '../components/common/ConfirmModal';
@@ -982,7 +982,7 @@ const ExamPage = () => {
 			{submitted && result && (
 				<div className="student-exam-results">
 					<div className={`student-exam-result-header ${needsManualReview ? 'pending' : (result.passed ? 'passed' : 'failed')}`}>
-						<div className="student-exam-result-icon">{needsManualReview ? '⏳' : (result.passed ? '✓' : '✗')}</div>
+						<div className="student-exam-result-icon">{needsManualReview ? <HourglassMedium size={48} weight="duotone" aria-hidden /> : (result.passed ? '✓' : '✗')}</div>
 						<div className="student-exam-result-title">
 							{needsManualReview
 								? t('În curs de corectare')

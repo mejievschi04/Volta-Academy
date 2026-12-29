@@ -351,6 +351,7 @@
 .exam-results-controls .exam-results-search {
 	flex: 1 1 220px;
 	margin-bottom: 0;
+	border-radius: var(--radius-lg);
 	min-height: 42px;
 	height: auto;
 	padding: 0.35rem 0.75rem;
@@ -460,8 +461,8 @@
 	}
 }
 
-.exam-results-search input,
-.exam-results-search input:focus {
+html[data-theme] body .exam-results-controls .exam-results-search input,
+html[data-theme] body .exam-results-controls .exam-results-search input:focus {
 	background: transparent !important;
 	border: 0 !important;
 	box-shadow: none !important;

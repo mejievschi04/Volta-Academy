@@ -117,5 +117,57 @@
 }
 
 .monthly-tests-page .course-showcase-card__cta-label {
-	font-size: 0.8125rem;
+	font-size: 0.9375rem;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+/* Tot cardul se apasă; aici se vede clar unde */
+html .monthly-tests-page .course-showcase-card__footer {
+	padding-top: 4px;
+	border-top: 0;
+}
+
+html .monthly-tests-page .course-showcase-card__footer-cta {
+	flex: 1;
+	justify-content: center;
+	min-height: 44px;
+	margin-left: 0;
+	padding: 0 20px;
+	border-radius: var(--btn-desktop-radius);
+	background: var(--btn-primary-bg);
+	color: var(--btn-primary-text);
+}
+
+html .monthly-tests-page .course-showcase-card__footer-cta :is(span, svg) {
+	color: var(--btn-primary-text) !important;
+}
+
+/* Calculator: poza în stânga, detaliile și butonul în dreapta */
+@media (min-width: 769px) {
+	.monthly-tests-grid {
+		max-width: 860px;
+	}
+
+	.monthly-tests-page .course-showcase-card__hit {
+		flex-direction: row;
+		align-items: stretch;
+		min-height: 200px;
+	}
+
+	.monthly-tests-page .course-showcase-card__media {
+		flex: 0 0 340px;
+		border-right: 1px solid var(--border-primary);
+		border-bottom: 0;
+	}
+
+	.monthly-tests-page .course-showcase-card__inner {
+		flex: 1;
+		min-width: 0;
+		padding: 20px 24px;
+	}
+
+	html .monthly-tests-page .course-showcase-card__footer-cta {
+		flex: 0 0 auto;
+	}
 }

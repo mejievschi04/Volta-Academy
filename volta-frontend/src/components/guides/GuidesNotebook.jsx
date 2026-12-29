@@ -33,6 +33,10 @@ function nextId() {
 
 const GuidesNotebook = ({ canManage, userId, isAdmin }) => {
 	const t = useT();
+	// cursantul nu poate încărca documente, deci nu-i spunem că poate
+	const assistantOffText = canManage
+		? 'Asistentul nu este disponibil momentan. Documentele pot fi încărcate în continuare.'
+		: 'Asistentul nu este disponibil momentan.';
 	const { success: showSuccess, error: showError } = useToast();
 	const fileRef = useRef(null);
 	const logRef = useRef(null);
@@ -143,7 +147,7 @@ const GuidesNotebook = ({ canManage, userId, isAdmin }) => {
 			logger.error('Guide ask', err);
 			const status = err.response?.status;
 			const message = status === 404
-				? 'Asistentul nu este disponibil momentan. Documentele pot fi încărcate în continuare.'
+				? assistantOffText
 				: (err.response?.data?.message || 'Nu s-a putut obține un răspuns.');
 			showError(t(message));
 		} finally {
@@ -183,9 +187,11 @@ const GuidesNotebook = ({ canManage, userId, isAdmin }) => {
 						</>
 					)}
 				</div>
-				<p className="guides-panel-note">
-					{t('PDF, DOCX sau TXT. Maxim 50 MB.')}
-				</p>
+				{canManage && (
+					<p className="guides-panel-note">
+						{t('PDF, DOCX sau TXT. Maxim 50 MB.')}
+					</p>
+				)}
 				{docsError && <p className="library-error" role="alert">{t(docsError)}</p>}
 				{loadingDocs ? (
 					<p className="guides-panel-note">{t('Se încarcă documentele...')}</p>
@@ -241,7 +247,7 @@ const GuidesNotebook = ({ canManage, userId, isAdmin }) => {
 				>
 					{!voltOn && (
 						<p className="guides-panel-note">
-							{t('Asistentul nu este disponibil momentan. Documentele pot fi încărcate în continuare.')}
+							{t(assistantOffText)}
 						</p>
 					)}
 					{voltOn && messages.length === 0 && !asking && (

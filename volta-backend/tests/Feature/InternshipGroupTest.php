@@ -396,7 +396,7 @@ class InternshipGroupTest extends TestCase
         $intern->user->teams()->attach($team->id);
         $done = $this->intern($group, 'finished');
 
-        $names = collect(app(TrainingReportService::class)->build((int) now()->format('Y'))['teams'])
+        $names = collect(app(TrainingReportService::class)->build(\App\Support\ReportPeriod::year((int) now()->format('Y')))['teams'])
             ->flatMap(fn ($t) => collect($t['members'])->pluck('name'))
             ->all();
         $this->assertContains('Angajat Obișnuit', $names);

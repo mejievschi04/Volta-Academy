@@ -27,9 +27,10 @@
 		text-decoration: none;
 	}
 
-	.tests-section-tab.is-active {
-		border-color: var(--color-primary);
-		background: var(--color-primary);
-		color: #111827;
+	html[data-theme] body .tests-section-tabs .tests-section-tab.is-active {
+		/* negru = selectat, galben = acțiune (la fel ca filtrele de pe telefon) */
+		border-color: var(--text-primary);
+		background: var(--text-primary);
+		color: var(--bg-primary) !important;
 	}
 }

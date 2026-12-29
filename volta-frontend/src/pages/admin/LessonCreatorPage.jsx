@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import { ArrowLeft } from 'lucide-react';
+import { BookOpen, Books, CircleNotch, ClipboardText, FileText, FloppyDisk, Lightbulb, Link, PencilSimple, Plus, TextT, Warning } from '@phosphor-icons/react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { adminService } from '../../services/api';
 
@@ -14,7 +15,7 @@ const lessonBlocks = [
 	{
 		id: 'introduction',
 		name: 'Introducere',
-		icon: '📖',
+		icon: BookOpen,
 		template: `# Introducere
 
 Bine ai venit la această lecție!
@@ -30,7 +31,7 @@ Bine ai venit la această lecție!
 	{
 		id: 'theory',
 		name: 'Teorie',
-		icon: '📚',
+		icon: Books,
 		template: `# Teorie
 
 ## Concepte Cheie
@@ -47,7 +48,7 @@ Text explicativ detaliat...`,
 	{
 		id: 'example',
 		name: 'Scenariu',
-		icon: '💡',
+		icon: Lightbulb,
 		template: `# Scenariu practic
 
 ## Context
@@ -62,7 +63,7 @@ Observații relevante...`,
 	{
 		id: 'exercise',
 		name: 'Exercițiu',
-		icon: '✏️',
+		icon: PencilSimple,
 		template: `# Exercițiu
 
 ## Sarcina
@@ -79,7 +80,7 @@ Soluția exercițiului...`,
 	{
 		id: 'summary',
 		name: 'Rezumat',
-		icon: '📝',
+		icon: ClipboardText,
 		template: `# Rezumat
 
 ## Puncte Cheie
@@ -93,7 +94,7 @@ Concluzia lecției...`,
 	{
 		id: 'resources',
 		name: 'Resurse',
-		icon: '🔗',
+		icon: Link,
 		template: `# Resurse Suplimentare
 
 ## Link-uri utile
@@ -341,7 +342,7 @@ const LessonCreatorPage = () => {
 						{/* Course Selection */}
 						<div className="admin-form-group">
 							<label className="admin-label admin-label-with-icon">
-								<span>📚</span>
+								<Books size={18} weight="bold" aria-hidden />
 								<span>Curs</span>
 								{formData.course_id && (
 									<span className="admin-form-check">✓</span>
@@ -373,7 +374,7 @@ const LessonCreatorPage = () => {
 							)}
 							{courses.length === 0 && (
 								<div className="admin-form-info">
-									💡 Nu există cursuri disponibile. Creează mai întâi un curs!
+									Nu există cursuri disponibile. Creează mai întâi un curs!
 								</div>
 							)}
 						</div>
@@ -381,7 +382,7 @@ const LessonCreatorPage = () => {
 						{/* Title Field */}
 						<div className="admin-form-group">
 							<label className="admin-label admin-label-with-icon">
-								<span>📝</span>
+								<TextT size={18} weight="bold" aria-hidden />
 								<span>Titlu Lecție <span className="admin-form-required">*</span></span>
 								{formData.title && formData.title.trim().length >= 3 && (
 									<span className="admin-form-check">✓</span>
@@ -407,7 +408,7 @@ const LessonCreatorPage = () => {
 							)}
 							{formData.title && formData.title.trim().length > 0 && formData.title.trim().length < 3 && (
 								<p className="admin-form-help-text">
-									💡 Minim 3 caractere necesare ({formData.title.trim().length}/3)
+									Minim 3 caractere necesare ({formData.title.trim().length}/3)
 								</p>
 							)}
 						</div>
@@ -416,7 +417,7 @@ const LessonCreatorPage = () => {
 						<div className="admin-form-group">
 							<div className="admin-form-group-header">
 								<label className="admin-label admin-label-with-icon">
-									<span>📄</span>
+									<FileText size={18} weight="bold" aria-hidden />
 									<span>Conținut Lecție</span>
 									{formData.content && formData.content.replace(/<[^>]*>/g, '').trim().length >= 20 && (
 										<span className="admin-form-check">✓</span>
@@ -427,7 +428,7 @@ const LessonCreatorPage = () => {
 									className="admin-btn admin-btn-sm lms-btn-primary"
 									onClick={() => setShowBlockSelector(!showBlockSelector)}
 								>
-									<span>➕</span>
+									<Plus size={16} weight="bold" aria-hidden />
 									<span>Adaugă Bloc</span>
 								</button>
 							</div>
@@ -445,7 +446,7 @@ const LessonCreatorPage = () => {
 												className="admin-block-card"
 												onClick={() => insertBlock(block)}
 											>
-												<span className="admin-block-icon">{block.icon}</span>
+												<span className="admin-block-icon"><block.icon size={28} weight="duotone" aria-hidden /></span>
 												<span className="admin-block-name">{block.name}</span>
 											</button>
 										))}
@@ -480,7 +481,7 @@ const LessonCreatorPage = () => {
 								);
 							})()}
 							<div className="admin-form-info">
-								💡 Poți folosi formatare Markdown pentru text (bold, italic, liste, etc.) sau adaugă blocuri gata făcute folosind butonul de mai sus.
+								Poți folosi formatare Markdown pentru text (bold, italic, liste, etc.) sau adaugă blocuri gata făcute folosind butonul de mai sus.
 							</div>
 						</div>
 
@@ -506,17 +507,17 @@ const LessonCreatorPage = () => {
 							>
 								{loading ? (
 									<>
-										<span>⏳</span>
+										<CircleNotch size={18} weight="bold" aria-hidden />
 										<span>Se salvează...</span>
 									</>
 								) : completionPercentage() < 100 ? (
 									<>
-										<span>⚠️</span>
+										<Warning size={18} weight="bold" aria-hidden />
 										<span>Completează toate câmpurile</span>
 									</>
 								) : (
 									<>
-										<span>💾</span>
+										<FloppyDisk size={18} weight="bold" aria-hidden />
 										<span>{id && id !== 'new' ? 'Actualizează Lecție' : 'Creează Lecție'}</span>
 									</>
 								)}

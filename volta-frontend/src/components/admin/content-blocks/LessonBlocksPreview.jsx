@@ -1,4 +1,5 @@
 import React from 'react';
+import { Eye } from '@phosphor-icons/react';
 import { toImageUrl } from '../../../utils/imageUrl';
 import { normalizeRichTextMediaHtml } from '../../../utils/richTextContent';
 import { resolveContentBlockSource } from '../../../utils/lessonContent';
@@ -58,7 +59,7 @@ const LessonBlocksPreview = ({ blocks, variant = 'admin' }) => {
 	if (!Array.isArray(blocks) || blocks.length === 0) {
 		return (
 			<div className="lms-empty-state">
-				<div className="lms-empty-icon">👁️</div>
+				<div className="lms-empty-icon"><Eye size={56} weight="duotone" aria-hidden /></div>
 				<div className="lms-empty-title">Nu există conținut</div>
 				<div className="lms-empty-description">Adaugă content blocks pentru a vedea preview.</div>
 			</div>

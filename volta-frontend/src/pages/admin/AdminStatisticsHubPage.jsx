@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminService } from '../../services/api';
-import { useToast } from '../../contexts/ToastContextShared.js';
+import ReportPeriodDownload from '../../components/admin/ReportPeriodDownload';
 import TestStatisticsPanel from '../../components/admin/tests/TestStatisticsPanel';
 import { BackButton } from '../../components/ui/ActionButtons';
 import {
@@ -73,21 +73,6 @@ const formatLearningDuration = (totalSeconds) => {
 };
 
 const AdminStatisticsHubPage = () => {
-	const { error: showError } = useToast();
-	const currentYear = new Date().getFullYear();
-	const [trainingReportYear, setTrainingReportYear] = useState(currentYear);
-	const [trainingReportLoading, setTrainingReportLoading] = useState(false);
-	const downloadTrainingReport = async () => {
-		setTrainingReportLoading(true);
-		try {
-			await adminService.downloadTrainingReport(trainingReportYear);
-		} catch (err) {
-			console.error('Training report failed', err);
-			showError('Raportul pe instruire nu a putut fi descărcat.');
-		} finally {
-			setTrainingReportLoading(false);
-		}
-	};
 	const [active, setActive] = useState('student-progress');
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
@@ -118,7 +103,7 @@ const AdminStatisticsHubPage = () => {
 		if (!value) return '—';
 		const date = new Date(value);
 		if (Number.isNaN(date.getTime())) return '—';
-		return date.toLocaleDateString('en-US');
+		return date.toLocaleDateString('ro-RO');
 	};
 	const activeItem = MENU_ITEMS.find((item) => item.id === active);
 
@@ -1747,12 +1732,11 @@ const AdminStatisticsHubPage = () => {
 			</div>
 
 			<div className="admin-users-table-wrapper admin-statistics-table-clip">
-				<table className="admin-users-table admin-statistics-student-table">
+				<table className="admin-users-table admin-statistics-student-table admin-statistics-exams-table">
 					<thead>
 						{examsViewMode === 'exams' ? (
 							<tr>
-								<th>Examen</th>
-								<th>Echipă</th>
+								<th>Examen / Echipă</th>
 								<th>Nu au început</th>
 								<th>Au susținut</th>
 								<th>Încercări</th>
@@ -1765,7 +1749,6 @@ const AdminStatisticsHubPage = () => {
 						) : (
 							<tr>
 								<th>Elev</th>
-								<th>Email</th>
 								<th>Echipă</th>
 								<th>Examene</th>
 								<th>Încercări</th>
@@ -1780,8 +1763,12 @@ const AdminStatisticsHubPage = () => {
 						{examsViewMode === 'exams'
 							? filteredExamsRows.map((row) => (
 								<tr key={`${row.id}-${row.teamKey}`} {...openExamRowProps(row)}>
-									<td><strong>{row.title}</strong></td>
-									<td>{row.teamName}</td>
+									<td>
+										<div className="admin-statistics-student-person">
+											<strong>{row.title}</strong>
+											<span>{row.teamName}</span>
+										</div>
+									</td>
 									<td>{row.notStarted}</td>
 									<td>{row.students}</td>
 									<td>{row.attempts}</td>
@@ -1794,8 +1781,12 @@ const AdminStatisticsHubPage = () => {
 							))
 							: filteredExamsStudentRows.map((row) => (
 								<tr key={row.id}>
-									<td><strong>{row.name}</strong></td>
-									<td>{row.email}</td>
+									<td>
+										<div className="admin-statistics-student-person">
+											<strong>{row.name}</strong>
+											<span>{row.email}</span>
+										</div>
+									</td>
 									<td>{row.teamName}</td>
 									<td>{row.exams}</td>
 									<td>{row.attempts}</td>
@@ -1828,28 +1819,13 @@ const AdminStatisticsHubPage = () => {
 						Rapoarte de progres, cursuri, teste și clasamente — aliniate la datele din platformă
 					</p>
 				</div>
-				<div className="admin-events-report">
-					<select
-						className="admin-events-report-year"
-						aria-label="Anul raportului pe instruire"
-						value={trainingReportYear}
-						onChange={(e) => setTrainingReportYear(Number(e.target.value))}
-						disabled={trainingReportLoading}
-					>
-						{[0, 1, 2, 3].map((back) => (
-							<option key={back} value={currentYear - back}>{currentYear - back}</option>
-						))}
-					</select>
-					<button
-						type="button"
-						className="lms-btn-secondary"
-						onClick={downloadTrainingReport}
-						disabled={trainingReportLoading}
-						title="Excel: o foaie pe echipă, cursurile grupate pe luni, cu nota sau statusul fiecărui angajat"
-					>
-						{trainingReportLoading ? 'Se generează…' : 'Raport pe instruire (.xlsx)'}
-					</button>
-				</div>
+				<ReportPeriodDownload
+					label="Raport pe instruire"
+					reportName="raportului pe instruire"
+					title="Excel: o foaie pe echipă, cursurile lansate în perioadă grupate pe luni, cu nota sau statusul fiecărui angajat"
+					errorMessage="Raportul pe instruire nu a putut fi descărcat."
+					download={adminService.downloadTrainingReport}
+				/>
 			</header>
 
 			<div className="admin-statistics-hub-layout">
@@ -1861,7 +1837,9 @@ const AdminStatisticsHubPage = () => {
 								key={item.id}
 								type="button"
 								className={`admin-statistics-hub-nav-btn${active === item.id ? ' is-active' : ''}`}
-								onClick={() => {
+								onClick={(e) => {
+									// pe telefon meniul e o bandă orizontală: raportul ales rămâne vizibil în ea
+									e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
 									setActive(item.id);
 									setOpenedTest(null);
 									setOpenedExam(null);

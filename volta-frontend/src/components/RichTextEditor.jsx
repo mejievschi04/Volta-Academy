@@ -15,6 +15,7 @@ import {
 	ListNumbers,
 	PaintBucket,
 	Palette,
+	Quotes,
 	TextAlignCenter,
 	TextAlignLeft,
 	TextAlignRight,
@@ -1431,19 +1432,19 @@ const RichTextEditor = ({ value, onChange, onBlur, placeholder, style, toolbarVa
 					<div className="rte-toolbar-separator" />
 					<div className="rte-toolbar-group rte-toolbar-group-labeled">
 						<span className="rte-toolbar-label">Mai mult:</span>
-						<ToolbarButton onClick={() => execCommand('formatBlock', 'blockquote')} icon="❝" title="Citat (bloc evidențiat)" />
+						<ToolbarButton onClick={() => execCommand('formatBlock', 'blockquote')} icon={<Quotes size={18} weight="bold" aria-hidden />} title="Citat (bloc evidențiat)" />
 						<ToolbarButton
 							onClick={() => setShowCalloutDialog(true)}
 							icon="▣"
 							title="Chenар stilizat"
 						/>
-						<ToolbarButton onClick={() => setShowLinkDialog(true)} icon="🔗" title="Inserare link (legătură)" />
+						<ToolbarButton onClick={() => setShowLinkDialog(true)} icon={<Link size={18} weight="bold" aria-hidden />} title="Inserare link (legătură)" />
 						<ToolbarButton
 							onClick={() => {
 								setColorType('foreground');
 								setShowColorPicker(true);
 							}}
-							icon="🎨"
+							icon={<Palette size={18} weight="bold" aria-hidden />}
 							title="Culoare text"
 						/>
 						<ToolbarButton
@@ -1451,10 +1452,10 @@ const RichTextEditor = ({ value, onChange, onBlur, placeholder, style, toolbarVa
 								setColorType('background');
 								setShowColorPicker(true);
 							}}
-							icon="🖌️"
+							icon={<PaintBucket size={18} weight="bold" aria-hidden />}
 							title="Culoare fundal"
 						/>
-						<ToolbarButton onClick={() => execCommand('removeFormat')} icon="🧹" title="Șterge formatare (revine la text simplu)" />
+						<ToolbarButton onClick={() => execCommand('removeFormat')} icon={<Eraser size={18} weight="bold" aria-hidden />} title="Șterge formatare (revine la text simplu)" />
 					</div>
 
 					<div className="rte-toolbar-separator" />
@@ -1871,7 +1872,7 @@ const ColorPickerModal = ({ palette = RTE_COLOR_PALETTE, selectedColor, onColorS
 			>
 				<div className="rte-modal-header">
 					<h3 id="rte-color-picker-title" className="rte-modal-title">
-						{type === 'foreground' ? '🎨 Culoare text' : '🖌️ Culoare fundal'}
+						{type === 'foreground' ? 'Culoare text' : 'Culoare fundal'}
 					</h3>
 					<button
 						type="button"
@@ -2028,7 +2029,7 @@ const LinkDialogModal = ({ linkUrl, setLinkUrl, onInsert, onClose }) => {
 		<div className="rte-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rte-link-title">
 			<div className="rte-modal rte-modal--form" onClick={(e) => e.stopPropagation()}>
 				<div className="rte-modal-header">
-					<h3 id="rte-link-title" className="rte-modal-title">🔗 Inserare Link</h3>
+					<h3 id="rte-link-title" className="rte-modal-title">Inserare Link</h3>
 					<button type="button" onClick={onClose} className="rte-modal-close va-close-btn" aria-label="Închide">
 						<X size={18} weight="bold" aria-hidden="true" />
 					</button>
@@ -2050,7 +2051,7 @@ const LinkDialogModal = ({ linkUrl, setLinkUrl, onInsert, onClose }) => {
 						placeholder="https://… sau domeniu.extensie"
 						autoFocus
 					/>
-					<p className="rte-modal-hint">💡 Poți introduce un URL complet (https://…) sau doar domeniul.</p>
+					<p className="rte-modal-hint">Poți introduce un URL complet (https://…) sau doar domeniul.</p>
 
 					<div className="rte-modal-actions">
 						<button type="button" className="lms-btn-secondary rte-modal-btn" onClick={onClose}>
@@ -2089,7 +2090,7 @@ const PdfUploadModal = ({
 		<div className="rte-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rte-pdf-title">
 			<div className="rte-modal rte-modal--form rte-modal--wide" onClick={(e) => e.stopPropagation()}>
 				<div className="rte-modal-header">
-					<h3 id="rte-pdf-title" className="rte-modal-title">📄 Încarcă PDF original</h3>
+					<h3 id="rte-pdf-title" className="rte-modal-title">Încarcă PDF original</h3>
 					<button type="button" onClick={onClose} className="rte-modal-close va-close-btn" aria-label="Închide">
 						<X size={18} weight="bold" aria-hidden="true" />
 					</button>
@@ -2098,14 +2099,14 @@ const PdfUploadModal = ({
 				<div className="rte-modal-body">
 					{!pdfFile ? (
 						<button type="button" className="rte-modal-dropzone" onClick={onFileSelect}>
-							<span className="rte-modal-dropzone__icon" aria-hidden="true">📄</span>
+							<span className="rte-modal-dropzone__icon" aria-hidden="true"><FilePdf size={48} weight="duotone" aria-hidden /></span>
 							<span className="rte-modal-dropzone__title">Click pentru a selecta PDF</span>
 							<span className="rte-modal-hint">Maxim 10MB · PDF-ul va fi inserat ca document vizibil în lecție</span>
 						</button>
 					) : (
 						<div className="rte-modal-file">
 							<div className="rte-modal-file__head">
-								<span className="rte-modal-file__icon" aria-hidden="true">📄</span>
+								<span className="rte-modal-file__icon" aria-hidden="true"><FilePdf size={36} weight="duotone" aria-hidden /></span>
 								<div className="rte-modal-file__meta">
 									<div className="rte-modal-file__name">{pdfFileName}</div>
 									<div className="rte-modal-hint">{(pdfFile.size / 1024 / 1024).toFixed(2)} MB</div>

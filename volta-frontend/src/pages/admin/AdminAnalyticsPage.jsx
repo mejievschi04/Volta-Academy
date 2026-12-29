@@ -221,7 +221,7 @@ const AdminAnalyticsPage = () => {
 									}}
 									labelStyle={{ color: 'var(--text-primary)' }}
 								/>
-								<Legend />
+								<Legend formatter={(value) => <span style={{ color: 'var(--text-secondary)' }}>{value}</span>} />
 								<Area
 									type="monotone"
 									dataKey="enrollments"
@@ -335,8 +335,8 @@ const AdminAnalyticsPage = () => {
 									margin={{ left: 10, right: 20 }}
 								>
 									<CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
-									<XAxis type="number" stroke="var(--text-tertiary)" fontSize={11} />
-									<YAxis type="category" dataKey="name" stroke="var(--text-tertiary)" fontSize={11} width={120} />
+									<XAxis type="number" stroke="var(--text-tertiary)" fontSize={12} />
+									<YAxis type="category" dataKey="name" stroke="var(--text-tertiary)" fontSize={12} width={120} />
 									<Tooltip
 										contentStyle={{
 											background: 'var(--bg-elevated)',

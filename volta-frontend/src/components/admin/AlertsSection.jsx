@@ -40,10 +40,6 @@ const AlertsSection = ({ alerts, loading, onDismiss }) => {
 
 	return (
 		<div className="admin-section-card">
-			<div className="admin-section-header">
-				<h2>Alerte</h2>
-				<p className="admin-section-subtitle">Situații care necesită atenție</p>
-			</div>
 			<div className="admin-alerts-list">
 				{alerts.map((alert) => {
 					const severity = SEVERITY_ICON[alert.severity] ? alert.severity : 'info';

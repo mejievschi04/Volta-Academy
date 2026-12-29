@@ -558,6 +558,22 @@ export const authService = {
   },
 };
 
+/** Descarcă un raport .xlsx; period = { year, month? } sau { date_from, date_to }. */
+async function downloadPeriodReport(path, name, period) {
+  const response = await api.get(path, { params: period, responseType: 'blob', timeout: 2 * 60_000 });
+  const slug = period.date_from
+    ? `${period.date_from}_${period.date_to}`
+    : [period.year, period.month && String(period.month).padStart(2, '0')].filter(Boolean).join('-');
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${name}_${slug}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const adminService = {
   getFeedback: async (page) => {
     const response = await api.get('/admin/feedback', { params: { page } });
@@ -1041,39 +1057,11 @@ export const adminService = {
     return response.data;
   },
 
-  /** Tabelul de evidență a prezenței la evenimente pe un an (.xlsx), salvat direct în browser. */
-  downloadEventAttendanceReport: async (year) => {
-    const response = await api.get('/admin/events/attendance-report', {
-      params: { year },
-      responseType: 'blob',
-      timeout: 2 * 60_000,
-    });
-    const url = URL.createObjectURL(response.data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `Prezenta_evenimente_${year}.xlsx`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  },
+  /** Tabelul de evidență a prezenței la evenimente (.xlsx), pe an, lună sau perioadă. */
+  downloadEventAttendanceReport: (period) => downloadPeriodReport('/admin/events/attendance-report', 'Prezenta_evenimente', period),
 
-  /** Raportul pe instruire al anului (.xlsx): o foaie pe echipă, cursurile grupate pe luni. */
-  downloadTrainingReport: async (year) => {
-    const response = await api.get('/admin/reports/training', {
-      params: { year },
-      responseType: 'blob',
-      timeout: 2 * 60_000,
-    });
-    const url = URL.createObjectURL(response.data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `Raport_instruire_${year}.xlsx`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  },
+  /** Raportul pe instruire (.xlsx), pe an, lună sau perioadă: o foaie pe echipă, cursurile grupate pe luni. */
+  downloadTrainingReport: (period) => downloadPeriodReport('/admin/reports/training', 'Raport_instruire', period),
 
   getEventQuestions: async (id) => {
     const response = await api.get(`/admin/events/${id}/questions`);

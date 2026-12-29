@@ -48,7 +48,7 @@ const AIGenerateQuestionsModal = ({
       <div className="admin-team-modal" onClick={(e) => e.stopPropagation()}>
         <div className="admin-team-modal-header">
           <div>
-            <h2 className="admin-team-modal-title">🤖 Generează întrebări cu Volt</h2>
+            <h2 className="admin-team-modal-title">Generează întrebări cu Volt</h2>
             <p className="admin-page-subtitle" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
               Alege cursul, tipurile de întrebări și numărul dorit. Volt le generează și le salvează direct.
             </p>

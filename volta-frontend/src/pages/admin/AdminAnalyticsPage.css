@@ -99,7 +99,7 @@
 
 .analytics-period-btn.active {
 	background: var(--color-primary);
-	color: white;
+	color: var(--btn-primary-text);
 }
 
 .analytics-back-btn {
@@ -437,7 +437,7 @@
 
 .analytics-filter-btn.active {
 	background: var(--color-primary);
-	color: white;
+	color: var(--btn-primary-text);
 	border-color: var(--color-primary);
 }
 

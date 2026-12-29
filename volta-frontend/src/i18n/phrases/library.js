@@ -124,6 +124,7 @@ export const phrases = {
 	'Scrie o întrebare...': 'Напишите вопрос...',
 	'Trimite întrebarea': 'Отправить вопрос',
 	'Se caută în documente...': 'Поиск в документах...',
+	'Asistentul nu este disponibil momentan.': 'Ассистент сейчас недоступен.',
 	'Asistentul nu este disponibil momentan. Documentele pot fi încărcate în continuare.': 'Ассистент сейчас недоступен. Документы по-прежнему можно загружать.',
 	'Nu am găsit răspunsul în documentele încărcate.': 'В загруженных документах ответ не найден.',
 	'Nu există încă documente încărcate.': 'Загруженных документов пока нет.',

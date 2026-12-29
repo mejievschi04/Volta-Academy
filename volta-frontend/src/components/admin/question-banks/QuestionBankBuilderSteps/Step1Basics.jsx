@@ -64,7 +64,7 @@ const QuestionBankBuilderStep1 = ({ data, onUpdate, errors }) => {
 				</div>
 
 				<div className="admin-info-box qb-info-box">
-					<h4>💡 Ce urmează</h4>
+					<h4>Ce urmează</h4>
 					<ul>
 						<li>După ce apeși „Următorul Pas”, banca va fi creată automat</li>
 						<li>{isVoltEnabled() ? 'În pasul 2 vei adăuga întrebări manual sau cu ajutorul Volt' : 'În pasul 2 vei adăuga întrebările'}</li>

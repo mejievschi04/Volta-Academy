@@ -9,7 +9,7 @@ import { logger } from '../utils/logger';
 import ConfirmModal from '../components/common/ConfirmModal';
 import Modal from '../components/common/Modal';
 import { EventListNavigation, EventListPagination } from '../components/common/EventListNavigation';
-import { CalendarBlank } from '@phosphor-icons/react';
+import { CalendarBlank, Clock, MapPin, User, Users } from '@phosphor-icons/react';
 import { useRegisterPageRefresh } from '../contexts/PageRefreshContext';
 
 const parseEventDate = (dateString) => {
@@ -201,18 +201,18 @@ const EventsPage = () => {
 									<div className="events-card-meta">
 										{event.instructor?.name ? (
 											<div className="events-card-meta-row">
-												<span className="events-card-meta-icon" aria-hidden>👤</span>
+												<span className="events-card-meta-icon" aria-hidden><User size={16} weight="bold" /></span>
 												<span>{event.instructor.name}</span>
 											</div>
 										) : null}
 										{(event.location || event.live_link) ? (
 											<div className="events-card-meta-row">
-												<span className="events-card-meta-icon" aria-hidden>📍</span>
+												<span className="events-card-meta-icon" aria-hidden><MapPin size={16} weight="bold" /></span>
 												<span>{event.location || t('Online')}</span>
 											</div>
 										) : null}
 										<div className="events-card-meta-row">
-											<span className="events-card-meta-icon" aria-hidden>🕐</span>
+											<span className="events-card-meta-icon" aria-hidden><Clock size={16} weight="bold" /></span>
 											<span className="events-card-when-full">
 												{formatDate(event.start_date)}
 												{event.end_date ? ` – ${formatTime(event.end_date)}` : ''}
@@ -224,7 +224,7 @@ const EventsPage = () => {
 										</div>
 										{event.max_capacity ? (
 											<div className="events-card-meta-row">
-												<span className="events-card-meta-icon" aria-hidden>👥</span>
+												<span className="events-card-meta-icon" aria-hidden><Users size={16} weight="bold" /></span>
 												<span>
 													{t('{count} / {capacity} înscriși', {
 														count: event.registrations_count || 0,

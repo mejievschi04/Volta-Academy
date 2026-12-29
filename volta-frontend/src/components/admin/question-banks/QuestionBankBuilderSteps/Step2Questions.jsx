@@ -1,6 +1,6 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { adminService } from '../../../../services/api';
-import { X } from '@phosphor-icons/react';
+import { ClipboardText, Sparkle, Trash, X } from '@phosphor-icons/react';
 
 import { useToast } from '../../../../contexts/ToastContextShared.js';
 import ConfirmModal from '../../../../components/common/ConfirmModal';
@@ -640,7 +640,7 @@ const QuestionBankBuilderStep2 = ({ bankId, data, onUpdate, errors }) => {
 										className="lms-btn-primary"
 										onClick={handleOpenAIModal}
 									>
-										🤖 Generează cu Volt
+										<Sparkle size={16} weight="bold" aria-hidden /> Generează cu Volt
 									</button>
 								) : null}
 							</div>
@@ -713,7 +713,7 @@ const QuestionBankBuilderStep2 = ({ bankId, data, onUpdate, errors }) => {
 
 							{questionForm.type === 'image_matching' ? (
 								<div className="admin-answer-list">
-									{questionForm.answers.map((answer, index) => <div key={index} className="admin-answer-item"><input type="text" className="admin-form-input" value={answer.left || ''} onChange={(e) => updateAnswer(index, 'left', e.target.value)} placeholder={`Denumire ${index + 1}`} /><QuestionImageUpload value={answer.image_url || ''} onChange={(url) => updateAnswer(index, 'image_url', url)} label={answer.left || `perechea ${index + 1}`} /><button type="button" className="lms-btn-secondary lms-btn-sm va-btn-delete va-btn-danger" onClick={() => removeAnswer(index)}>🗑️</button></div>)}
+									{questionForm.answers.map((answer, index) => <div key={index} className="admin-answer-item"><input type="text" className="admin-form-input" value={answer.left || ''} onChange={(e) => updateAnswer(index, 'left', e.target.value)} placeholder={`Denumire ${index + 1}`} /><QuestionImageUpload value={answer.image_url || ''} onChange={(url) => updateAnswer(index, 'image_url', url)} label={answer.left || `perechea ${index + 1}`} /><button type="button" className="lms-btn-secondary lms-btn-sm va-btn-delete va-btn-danger" onClick={() => removeAnswer(index)} aria-label="Șterge răspunsul"><Trash size={16} weight="bold" aria-hidden /></button></div>)}
 								</div>
 							) : questionForm.type === 'matching' ? (
 								<div className="admin-answer-list">
@@ -737,8 +737,9 @@ const QuestionBankBuilderStep2 = ({ bankId, data, onUpdate, errors }) => {
 												type="button"
 												className="lms-btn-secondary lms-btn-sm va-btn-delete va-btn-danger"
 												onClick={() => removeAnswer(index)}
+												aria-label="Șterge răspunsul"
 											>
-												🗑️
+												<Trash size={16} weight="bold" aria-hidden />
 											</button>
 										</div>
 									))}
@@ -789,8 +790,9 @@ const QuestionBankBuilderStep2 = ({ bankId, data, onUpdate, errors }) => {
 													type="button"
 													className="lms-btn-secondary lms-btn-sm va-btn-delete va-btn-danger"
 													onClick={() => removeAnswer(index)}
+													aria-label="Șterge răspunsul"
 												>
-													🗑️
+													<Trash size={16} weight="bold" aria-hidden />
 												</button>
 											</div>
 										</div>
@@ -828,8 +830,9 @@ const QuestionBankBuilderStep2 = ({ bankId, data, onUpdate, errors }) => {
 													type="button"
 													className="lms-btn-secondary lms-btn-sm va-btn-delete va-btn-danger"
 													onClick={() => removeAnswer(index)}
+													aria-label="Șterge răspunsul"
 												>
-													🗑️
+													<Trash size={16} weight="bold" aria-hidden />
 												</button>
 											)}
 										</div>
@@ -962,7 +965,7 @@ const QuestionBankBuilderStep2 = ({ bankId, data, onUpdate, errors }) => {
 						</div>
 					) : (
 						<div className="lms-empty-state step2-empty-state">
-							<div className="lms-empty-icon">📝</div>
+							<div className="lms-empty-icon"><ClipboardText size={56} weight="duotone" aria-hidden /></div>
 							<h3 className="lms-empty-title">Nicio întrebare încă</h3>
 							<p className="lms-empty-description">
 								Adaugă prima întrebare folosind formularul alăturat sau generează cu Volt

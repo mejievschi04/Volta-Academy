@@ -332,8 +332,8 @@ const AdminDashboardPage = () => {
 										</linearGradient>
 									</defs>
 									<CartesianGrid stroke="var(--border-primary)" strokeDasharray="3 3" />
-									<XAxis dataKey="label" tick={{ fill: 'var(--text-tertiary)', fontSize: 11 }} tickLine={false} axisLine={false} />
-									<YAxis tick={{ fill: 'var(--text-tertiary)', fontSize: 11 }} tickLine={false} axisLine={false} width={44} />
+									<XAxis dataKey="label" tick={{ fill: 'var(--text-tertiary)', fontSize: 12 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} />
+									<YAxis tick={{ fill: 'var(--text-tertiary)', fontSize: 12 }} tickLine={false} axisLine={false} width={44} />
 									<Tooltip content={renderTooltip} />
 									<Area type="monotone" dataKey="totalUsers" stroke="var(--color-primary)" strokeWidth={2.2} fill="url(#overviewAreaFill)" name="Total utilizatori" />
 								</AreaChart>
@@ -371,8 +371,8 @@ const AdminDashboardPage = () => {
 											barCategoryGap={10}
 										>
 											<CartesianGrid stroke="var(--border-primary)" strokeDasharray="3 3" horizontal vertical={false} />
-											<XAxis type="number" tick={{ fill: 'var(--text-tertiary)', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-											<YAxis type="category" dataKey="short" width={72} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} tickLine={false} axisLine={false} />
+											<XAxis type="number" tick={{ fill: 'var(--text-tertiary)', fontSize: 12 }} tickLine={false} axisLine={false} allowDecimals={false} />
+											<YAxis type="category" dataKey="short" width={72} tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} tickLine={false} axisLine={false} />
 											<Tooltip content={renderFunnelTooltip} cursor={{ fill: 'color-mix(in srgb, var(--color-primary) 8%, transparent)' }} />
 											<Bar dataKey="count" name="Înscrieri" radius={[0, 6, 6, 0]} maxBarSize={24}>
 												{funnelBarData.map((entry) => (
@@ -411,8 +411,8 @@ const AdminDashboardPage = () => {
 							<ResponsiveContainer width="100%" height={228} minWidth={280} minHeight={220}>
 								<LineChart data={normalizedSeries} margin={{ top: 6, right: 10, left: 0, bottom: 0 }}>
 									<CartesianGrid stroke="var(--border-primary)" strokeDasharray="3 3" vertical={false} />
-									<XAxis dataKey="label" tick={{ fill: 'var(--text-tertiary)', fontSize: 11 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} />
-									<YAxis tick={{ fill: 'var(--text-tertiary)', fontSize: 11 }} tickLine={false} axisLine={false} width={38} />
+									<XAxis dataKey="label" tick={{ fill: 'var(--text-tertiary)', fontSize: 12 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} />
+									<YAxis tick={{ fill: 'var(--text-tertiary)', fontSize: 12 }} tickLine={false} axisLine={false} width={38} />
 									<Tooltip content={renderTooltip} />
 									<Line type="monotone" dataKey="activeUsers" name="Utilizatori activi" stroke="var(--color-primary)" strokeWidth={2.6} dot={false} activeDot={{ r: 4 }} />
 									<Line type="monotone" dataKey="newUsers" name="Utilizatori noi" stroke="var(--text-secondary)" strokeWidth={2.1} dot={false} activeDot={{ r: 3.5 }} />
@@ -472,7 +472,7 @@ const AdminDashboardPage = () => {
 										minTickGap={18}
 									/>
 									<YAxis
-										tick={{ fill: 'var(--text-tertiary)', fontSize: 11 }}
+										tick={{ fill: 'var(--text-tertiary)', fontSize: 12 }}
 										tickLine={false}
 										axisLine={false}
 										width={44}

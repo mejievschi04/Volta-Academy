@@ -42,21 +42,30 @@ const ResumeLearningWidget = ({ nextLesson, variant = 'dashboard' }) => {
 		navigate(`/courses/${nextLesson.course_id}?lesson=${nextLesson.id}`);
 	};
 
+	// curs neînceput: același text ca în Profil
+	const notStarted = nextLesson.course_started === false;
 	const meta = resumeMetaLine(nextLesson, t);
+	// e prima lecție neterminată, deci toate cele dinaintea ei sunt terminate
+	const done = (Number(nextLesson.lesson_number) - 1) / Number(nextLesson.lesson_count);
 
 	if (isBanner) {
 		return (
 			<section className="courses-page-resume" aria-label={t('Continuă învățarea')}>
 				<div className="courses-page-resume-copy">
-					<p className="courses-page-resume-kicker">{t('Continuă')}</p>
+					<p className="courses-page-resume-kicker">{t(notStarted ? 'Începe' : 'Continuă')}</p>
 					<h2 className="courses-page-resume-title">{nextLesson.course_title || t('Cursul tău')}</h2>
 					{meta ? <p className="courses-page-resume-meta">{meta}</p> : null}
 					{nextLesson.title ? (
 						<p className="courses-page-resume-lesson">{nextLesson.title}</p>
 					) : null}
+					{done >= 0 && done < 1 ? (
+						<div className="courses-page-resume-bar" aria-hidden>
+							<span style={{ width: `${done * 100}%` }} />
+						</div>
+					) : null}
 				</div>
 				<button type="button" className="courses-page-btn lms-btn-primary courses-page-btn-primary" onClick={handleResume}>
-					{t('Continuă lecția')}
+					{t(notStarted ? 'Începe cursul' : 'Continuă lecția')}
 				</button>
 			</section>
 		);

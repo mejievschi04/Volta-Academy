@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import EmptyState from '../components/ui/EmptyState';
 import { Link } from 'react-router-dom';
 import { ClockCounterClockwise } from '@phosphor-icons/react';
+import ActivityIcon from '../components/ui/ActivityIcon';
 import { studentActivityService } from '../services/api';
 import { useRegisterPageRefresh } from '../contexts/PageRefreshContext';
 import {
@@ -29,16 +30,6 @@ const ACTION_FILTER_OPTIONS = [
 	'logged_in',
 	'logged_out',
 ];
-
-function getIcon(action) {
-	if (action === 'completed_course') return '📗';
-	if (action === 'completed_lesson') return '📖';
-	if (action === 'enrolled_course') return '✨';
-	if (action === 'logged_in') return '🔐';
-	if (action === 'logged_out') return '🚪';
-	if (action === 'completed_exam' || action === 'telemetry.learner_attempt_submitted') return '📝';
-	return '•';
-}
 
 const StudentActivityPage = () => {
 	const [entries, setEntries] = useState([]);
@@ -207,7 +198,7 @@ const StudentActivityPage = () => {
 						return (
 							<li key={group.key} className="va-student-activity-item">
 								<span className="va-student-activity-icon" aria-hidden>
-									{getIcon(entry.action)}
+									<ActivityIcon action={entry.action} />
 								</span>
 								<div className="va-student-activity-body">
 									<div className="va-student-activity-meta">

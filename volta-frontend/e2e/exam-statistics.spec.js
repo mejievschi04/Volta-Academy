@@ -37,7 +37,7 @@ test('un examen din Statistică deschide același raport ca un test', async ({ p
 	await page.getByRole('button', { name: /^Examene/ }).click();
 	await page.getByLabel('Dată început').fill('2026-12-01');
 	const examRow = page.getByRole('button', { name: /Examen final de probă/ });
-	await expect(examRow.locator('td').nth(2)).toHaveText('1');
+	await expect(examRow.locator('td').nth(1)).toHaveText('1');
 	await examRow.click();
 
 	await expect(page.locator('.test-stats__kpis')).toContainText('50%');

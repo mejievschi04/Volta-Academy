@@ -2,13 +2,14 @@
 
 namespace App\Services;
 
+use App\Support\ReportPeriod;
 use App\Support\SimpleXlsxWriter as X;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Tabelul de evidență a prezenței la evenimente pe un an: angajații pe echipe (rânduri) ×
- * evenimentele anului (coloane); celula e verde dacă adminul a marcat prezența.
+ * Tabelul de evidență a prezenței la evenimente pe un an, o lună sau o perioadă: angajații pe echipe (rânduri) ×
+ * evenimentele perioadei (coloane); celula e verde dacă adminul a marcat prezența.
  */
 class EventAttendanceReportService
 {
@@ -16,16 +17,16 @@ class EventAttendanceReportService
 
     /**
      * @return array{
-     *   year: int,
      *   events: list<array{id: int, title: string, date: string}>,
      *   groups: list<array{team: string, members: list<array{id: int, name: string, attended: list<int>}>}>
      * }
      */
-    public function build(int $year): array
+    public function build(ReportPeriod $period): array
     {
+        [$from, $to] = $period->bounds();
         $events = DB::table('events')
-            ->where('start_date', '>=', sprintf('%04d-01-01 00:00:00', $year))
-            ->where('start_date', '<', sprintf('%04d-01-01 00:00:00', $year + 1))
+            ->where('start_date', '>=', $from)
+            ->where('start_date', '<', $to)
             ->whereNotIn('status', ['draft', 'cancelled'])
             ->orderBy('start_date')
             ->orderBy('id')
@@ -73,7 +74,7 @@ class EventAttendanceReportService
             if (isset($teamOfUser[$user->id])) {
                 $byTeam[$teamOfUser[$user->id]][] = $member;
             } elseif ($member['attended']) {
-                // fără echipă apar doar cei care au participat la ceva în anul ales
+                // fără echipă apar doar cei care au participat la ceva în perioada aleasă
                 $noTeam[] = $member;
             }
         }
@@ -89,7 +90,6 @@ class EventAttendanceReportService
         }
 
         return [
-            'year' => $year,
             'events' => $events->map(fn ($e) => [
                 'id' => (int) $e->id,
                 'title' => (string) $e->title,
@@ -100,16 +100,16 @@ class EventAttendanceReportService
     }
 
     /** Scrie raportul ca .xlsx la $path. */
-    public function writeXlsx(int $year, string $path): void
+    public function writeXlsx(ReportPeriod $period, string $path): void
     {
-        $data = $this->build($year);
+        $data = $this->build($period);
         $events = $data['events'];
         $firstEventCol = 2;
         $totalCol = $firstEventCol + count($events);
 
-        $x = new X("Prezență {$year}");
+        $x = new X("Prezență {$period->slug}");
         $x->set(0, 0, 'Tabel de evidență a prezenței angajaților VOLTA la evenimente', X::STYLE_TITLE);
-        $x->set(1, 0, "Anul {$year} · verde = a participat (prezență marcată în platformă)", X::STYLE_NOTE);
+        $x->set(1, 0, "Perioada: {$period->label} · verde = a participat (prezență marcată în platformă)", X::STYLE_NOTE);
 
         $header = 2;
         $x->set($header, 0, 'Echipă', X::STYLE_HEADER)
@@ -128,7 +128,7 @@ class EventAttendanceReportService
         $row = $header + 2; // un rând liber după antet, ca în tabelul de evidență
 
         if (! $data['groups']) {
-            $x->set($row, 0, 'Nu există angajați de afișat pentru acest an.', X::STYLE_NOTE);
+            $x->set($row, 0, 'Nu există angajați de afișat pentru această perioadă.', X::STYLE_NOTE);
         }
 
         foreach ($data['groups'] as $group) {

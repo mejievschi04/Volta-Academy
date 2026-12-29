@@ -349,11 +349,23 @@ class StudentDashboardController extends Controller
                     'is_preview' => $nextLesson->is_preview ?? false,
                     'lesson_number' => $lessonIndex === false ? null : $lessonIndex + 1,
                     'lesson_count' => count($orderedLessonIds),
+                    'course_started' => $this->hasStartedCourse($user, $course),
                 ];
             }
         }
 
         return null;
+    }
+
+    /** Cursul e început: aceeași regulă ca starea „Neaccesat” din Profil (UserAssignedCoursesService). */
+    private function hasStartedCourse($user, $course): bool
+    {
+        $row = DB::table('course_user')
+            ->where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->first(['progress_percentage', 'started_at']);
+
+        return $row !== null && ((float) $row->progress_percentage > 0 || ! empty($row->started_at));
     }
 
     /**

@@ -4,6 +4,8 @@ import { adminService } from '../../services/api';
 
 import { useToast } from '../../contexts/ToastContextShared.js';
 import { logger } from '../../utils/logger';
+import { CalendarBlank, MagnifyingGlass } from '@phosphor-icons/react';
+import ReportPeriodDownload from '../../components/admin/ReportPeriodDownload';
 import AdminEventListCard from '../../components/admin/events/AdminEventListCard';
 import AdminEventFormModal from '../../components/admin/events/AdminEventFormModal';
 import AdminEventDetailModal from '../../components/admin/events/AdminEventDetailModal';
@@ -17,20 +19,6 @@ const AdminEventsPage = () => {
 	const { error: showError } = useToast();
 	// Raportul de prezență arată toți angajații: doar admin / analist
 	const canDownloadAttendance = user?.role === 'admin' || user?.role === 'analyst';
-	const currentYear = new Date().getFullYear();
-	const [reportYear, setReportYear] = useState(currentYear);
-	const [reportLoading, setReportLoading] = useState(false);
-	const downloadAttendanceReport = async () => {
-		setReportLoading(true);
-		try {
-			await adminService.downloadEventAttendanceReport(reportYear);
-		} catch (err) {
-			logger.error('Attendance report failed', err);
-			showError('Raportul de prezență nu a putut fi descărcat.');
-		} finally {
-			setReportLoading(false);
-		}
-	};
 	const [events, setEvents] = useState([]);
 	const [history, setHistory] = useState(false);
 	const [page, setPage] = useState(1);
@@ -234,28 +222,13 @@ const AdminEventsPage = () => {
 				</div>
 				<div className="admin-events-header-actions">
 					{canDownloadAttendance && (
-						<div className="admin-events-report">
-							<select
-								className="admin-events-report-year"
-								aria-label="Anul raportului de prezență"
-								value={reportYear}
-								onChange={(e) => setReportYear(Number(e.target.value))}
-								disabled={reportLoading}
-							>
-								{[0, 1, 2, 3].map((back) => (
-									<option key={back} value={currentYear - back}>{currentYear - back}</option>
-								))}
-							</select>
-							<button
-								type="button"
-								className="lms-btn-secondary"
-								onClick={downloadAttendanceReport}
-								disabled={reportLoading}
-								title="Tabel Excel: angajații pe echipe × evenimentele anului, verde = a participat"
-							>
-								{reportLoading ? 'Se generează…' : 'Raport prezență (.xlsx)'}
-							</button>
-						</div>
+						<ReportPeriodDownload
+							label="Raport prezență"
+							reportName="raportului de prezență"
+							title="Tabel Excel: angajații pe echipe × evenimentele perioadei, verde = a participat"
+							errorMessage="Raportul de prezență nu a putut fi descărcat."
+							download={adminService.downloadEventAttendanceReport}
+						/>
 					)}
 					{canMutateInAdminArea && (
 						<button
@@ -274,6 +247,7 @@ const AdminEventsPage = () => {
 
 			<div className="admin-courses-toolbar">
 				<div className="admin-courses-search">
+					<MagnifyingGlass size={18} weight="bold" className="admin-events-search-icon" aria-hidden />
 					<input
 						type="text"
 						className="admin-search-input"
@@ -315,7 +289,7 @@ const AdminEventsPage = () => {
 				)}
 				{!loading && !error && (events.length === 0 ? (
 					<div className="lms-empty-state">
-						<div className="lms-empty-icon">📅</div>
+						<div className="lms-empty-icon"><CalendarBlank size={56} weight="duotone" aria-hidden /></div>
 						<h3 className="lms-empty-title">{history && !filtersActive ? 'Istoricul este gol' : 'Nu există evenimente'}</h3>
 						<p className="lms-empty-description">
 							{filtersActive

@@ -2,7 +2,7 @@
 
 .admin-statistics-hub-layout {
 	display: grid;
-	grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+	grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
 	gap: var(--space-6);
 	align-items: start;
 	width: 100%;
@@ -444,6 +444,53 @@ html body .admin-statistics-hub-main .admin-statistics-date:not(.has-value):not(
 		width: auto;
 		flex: 1 1 auto;
 		min-width: calc(50% - var(--space-1));
+	}
+}
+
+/* Tabelul de examene are multe coloane scurte: numele primește loc, cifrele stau strâns */
+.admin-statistics-hub-main .admin-statistics-exams-table th,
+.admin-statistics-hub-main .admin-statistics-exams-table td {
+	padding-inline: 8px;
+}
+
+.admin-statistics-hub-main .admin-statistics-exams-table th:first-child,
+.admin-statistics-hub-main .admin-statistics-exams-table td:first-child {
+	min-width: 150px;
+}
+
+/* Telefon: rapoartele stau într-o bandă care se derulează lateral, deasupra raportului ales */
+@media (max-width: 768px) {
+	.admin-statistics-hub-layout {
+		gap: var(--space-4);
+	}
+
+	.admin-statistics-hub-sidebar {
+		min-width: 0;
+		padding: var(--space-3);
+	}
+
+	.admin-statistics-hub-sidebar-title {
+		margin-bottom: var(--space-2);
+	}
+
+	.admin-statistics-hub-nav {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		padding: 3px;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	html body .admin-statistics-hub-nav .admin-statistics-hub-nav-btn.admin-statistics-hub-nav-btn {
+		flex: 0 0 auto;
+		width: auto;
+		min-width: 0;
+		min-height: 44px;
+		justify-content: center;
+		white-space: nowrap;
+	}
+
+	.admin-statistics-hub-nav-detail {
+		display: none;
 	}
 }
 

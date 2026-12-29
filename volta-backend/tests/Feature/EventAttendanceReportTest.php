@@ -38,11 +38,11 @@ class EventAttendanceReportTest extends TestCase
     }
 
     /** @return string XML-ul foii din fișierul descărcat */
-    private function downloadSheet(User $as, int $year): string
+    private function downloadSheet(User $as, string $query, string $slug): string
     {
-        $response = $this->actingAs($as)->get("/api/admin/events/attendance-report?year={$year}");
+        $response = $this->actingAs($as)->get("/api/admin/events/attendance-report?{$query}");
         $response->assertOk();
-        $this->assertStringContainsString("Prezenta_evenimente_{$year}.xlsx", (string) $response->headers->get('content-disposition'));
+        $this->assertStringContainsString("Prezenta_evenimente_{$slug}.xlsx", (string) $response->headers->get('content-disposition'));
 
         $path = $response->baseResponse->getFile()->getPathname();
         $zip = new ZipArchive();
@@ -70,7 +70,7 @@ class EventAttendanceReportTest extends TestCase
         $this->attend($training, $ana);
         $this->attend($products, $ion, attended: false); // înscris, dar nu prezent
 
-        $sheet = $this->downloadSheet($admin, 2026);
+        $sheet = $this->downloadSheet($admin, 'year=2026', '2026');
 
         $this->assertStringContainsString('VOLTA 1', $sheet);
         $this->assertStringContainsString('Ana Pop', $sheet);
@@ -94,5 +94,25 @@ class EventAttendanceReportTest extends TestCase
 
         $analyst = User::factory()->create(['role' => 'analyst', 'status' => 'active']);
         $this->actingAs($analyst)->get('/api/admin/events/attendance-report?year=2026')->assertOk();
+    }
+
+    public function test_report_can_cover_one_month_or_a_chosen_period(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);
+        $this->event('Decembrie trecut', '2025-12-31');
+        $this->event('Început de martie', '2026-03-01');
+        $this->event('Sfârșit de martie', '2026-03-31');
+        $this->event('Aprilie devreme', '2026-04-01');
+
+        $march = $this->downloadSheet($admin, 'year=2026&month=3', '2026-03');
+        $this->assertStringContainsString('Martie 2026', $march);
+        $this->assertStringContainsString('Început de martie', $march);
+        $this->assertStringContainsString('Sfârșit de martie', $march);
+        $this->assertStringNotContainsString('Aprilie devreme', $march);
+
+        $period = $this->downloadSheet($admin, 'date_from=2025-12-31&date_to=2026-03-01', '2025-12-31_2026-03-01');
+        $this->assertStringContainsString('Decembrie trecut', $period);
+        $this->assertStringContainsString('Început de martie', $period);
+        $this->assertStringNotContainsString('Sfârșit de martie', $period);
     }
 }

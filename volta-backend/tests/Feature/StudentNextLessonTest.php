@@ -73,6 +73,19 @@ class StudentNextLessonTest extends TestCase
             ->assertJsonPath('next_lesson.lesson_count', 2);
     }
 
+    public function test_next_lesson_says_whether_the_course_was_started(): void
+    {
+        $course = $this->course('Curs nou');
+        $this->lesson($course, 'Prima', 1);
+        $started = fn () => $this->actingAs($this->student, 'sanctum')
+            ->getJson('/api/student/next-lesson')->assertOk()->json('next_lesson.course_started');
+
+        $this->assertFalse($started());
+
+        DB::table('course_user')->where('user_id', $this->student->id)->update(['started_at' => now()]);
+        $this->assertTrue($started());
+    }
+
     public function test_next_lesson_is_null_when_everything_is_done(): void
     {
         $course = $this->course('Gata');

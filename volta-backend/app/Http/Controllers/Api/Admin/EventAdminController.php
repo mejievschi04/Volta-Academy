@@ -569,7 +569,7 @@ class EventAdminController extends Controller
     }
 
     /**
-     * Tabelul de evidență a prezenței (.xlsx): angajații pe echipe × evenimentele anului.
+     * Tabelul de evidență a prezenței (.xlsx): angajații pe echipe × evenimentele din anul, luna sau perioada aleasă.
      * Doar admin / analist: raportul arată toți angajații.
      */
     public function attendanceReport(Request $request, \App\Services\EventAttendanceReportService $report)
@@ -579,17 +579,14 @@ class EventAdminController extends Controller
             abort(403, 'Doar administratorii pot descărca raportul de prezență.');
         }
 
-        $validated = $request->validate([
-            'year' => 'nullable|integer|min:2000|max:2100',
-        ]);
-        $year = (int) ($validated['year'] ?? now()->year);
+        $period = \App\Support\ReportPeriod::fromRequest($request);
 
         $path = tempnam(sys_get_temp_dir(), 'prezenta_');
-        $report->writeXlsx($year, $path);
+        $report->writeXlsx($period, $path);
 
         return response()->download(
             $path,
-            "Prezenta_evenimente_{$year}.xlsx",
+            "Prezenta_evenimente_{$period->slug}.xlsx",
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
         )->deleteFileAfterSend(true);
     }

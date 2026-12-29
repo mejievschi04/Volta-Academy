@@ -10,3 +10,18 @@
 	justify-content: center;
 	margin-top: var(--space-4);
 }
+
+/* Telefon: „Active” și „Istoric” pe un singur rând */
+@media (max-width: 768px) {
+	.event-list-controls[role='group'] {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+	}
+
+	/* cursant: negru = selectat, galben = acțiune */
+	html body .va-shell-topnav:has(.student-mobile-tabs) .event-list-controls[role='group'] button[aria-pressed='true'].lms-btn-primary.lms-btn-primary.lms-btn-primary {
+		border-color: var(--text-primary) !important;
+		background: var(--text-primary) !important;
+		color: var(--bg-primary) !important;
+	}
+}

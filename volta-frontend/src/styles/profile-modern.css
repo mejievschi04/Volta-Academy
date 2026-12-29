@@ -686,7 +686,7 @@
 }
 
 .va-course-card-test-copy span {
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	color: var(--text-secondary);
 }
 
@@ -1108,7 +1108,7 @@ html body .va-profile-section-admin-courses .va-course-status-badge {
 	border-radius: 999px;
 	background: color-mix(in srgb, var(--course-card-accent) 12%, transparent);
 	color: var(--course-card-accent);
-	font-size: 0.68rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	letter-spacing: 0.02em;
 	text-transform: uppercase;
@@ -1494,7 +1494,7 @@ html body .va-profile-section-admin-courses .va-course-card-actions > a + button
 	flex-shrink: 0;
 	padding: 3px 8px;
 	border-radius: 999px;
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 800;
 	letter-spacing: 0.02em;
 	text-transform: uppercase;

@@ -102,7 +102,7 @@ const AdminGlobalSearch = ({ canSearchUsers = true, canSearchEvents = true }) =>
 		<div className="admin-topnav-search" ref={boxRef}>
 			<input
 				type="search"
-				placeholder="Caută utilizatori, cursuri, evenimente..."
+				placeholder="Caută în platformă…"
 				value={query}
 				onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
 				onFocus={() => setOpen(true)}

@@ -361,3 +361,7 @@ html body .guides-cover-picker-actions .library-btn--danger.library-btn--danger 
 		align-items: stretch;
 	}
 }
+
+.guides-chat .library-btn--primary {
+	justify-content: center;
+}

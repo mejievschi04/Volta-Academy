@@ -2,13 +2,14 @@
 
 namespace App\Services;
 
+use App\Support\ReportPeriod;
 use App\Support\SimpleXlsxWriter as X;
 use Carbon\CarbonImmutable;
 use App\Models\Internship;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Raportul de instruire pe un an, ca tabelul „Raport pe instruire Academy Ocean”, dar ordonat:
+ * Raportul de instruire pe un an, o lună sau o perioadă, ca tabelul „Raport pe instruire Academy Ocean”, dar ordonat:
  * o foaie pe echipă (angajații pe rânduri), cursurile pe coloane, grupate pe luna în care au fost lansate.
  * Celula = media notelor la testele cursului sau un status (Atribuit, În proces, Nu a accesat…).
  * Statusurile pe care platforma nu le știe (Concediu, Scutit, Stagiar) se completează de mână în Excel.
@@ -29,20 +30,17 @@ class TrainingReportService
 
     public const COMPLETED = 'Finalizat';
 
-    private const MONTHS = [1 => 'Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie'];
-
     /**
      * @return array{
-     *   year: int,
-     *   courses: list<array{id: int, title: string, launched_at: string, month: int}>,
+     *   period: string,
+     *   courses: list<array{id: int, title: string, launched_at: string, month: int, year: int}>,
      *   teams: list<array{team: string, members: list<array{id: int, name: string, cells: array<int, array{value: float|string, passed: bool}>}>}>
      * }
      */
-    public function build(int $year, ?CarbonImmutable $now = null): array
+    public function build(ReportPeriod $period, ?CarbonImmutable $now = null): array
     {
         $now ??= CarbonImmutable::now();
-        $from = sprintf('%04d-01-01 00:00:00', $year);
-        $to = sprintf('%04d-01-01 00:00:00', $year + 1);
+        [$from, $to] = $period->bounds();
 
         // Luna unui curs = luna în care a fost atribuit prima dată cuiva (lansarea lui).
         $launches = DB::table('course_user')
@@ -60,6 +58,7 @@ class TrainingReportService
             'title' => (string) $c->title,
             'launched_at' => (string) $c->launched_at,
             'month' => (int) date('n', strtotime((string) $c->launched_at)),
+            'year' => (int) date('Y', strtotime((string) $c->launched_at)),
             'deadline' => $this->deadline($c->settings),
         ])->all();
         $courseIds = array_column($courses, 'id');
@@ -148,7 +147,7 @@ class TrainingReportService
                 }
                 $members[] = ['id' => $member['id'], 'name' => $member['name'], 'cells' => $cells];
             }
-            // Fără echipă apar doar cei care au cursuri în anul ales.
+            // Fără echipă apar doar cei care au cursuri în perioada aleasă.
             if ($team['team'] === self::NO_TEAM) {
                 $members = array_values(array_filter($members, fn ($m) => array_filter($m['cells'], fn ($c) => $c['value'] !== self::NOT_ASSIGNED)));
             }
@@ -158,7 +157,7 @@ class TrainingReportService
         }
 
         return [
-            'year' => $year,
+            'period' => $period->label,
             'courses' => array_map(fn ($c) => array_diff_key($c, ['deadline' => true]), $courses),
             'teams' => $result,
         ];
@@ -272,9 +271,9 @@ class TrainingReportService
     }
 
     /** Scrie raportul ca .xlsx la $path: foaia „Rezumat”, apoi câte o foaie pe echipă. */
-    public function writeXlsx(int $year, string $path): void
+    public function writeXlsx(ReportPeriod $period, string $path): void
     {
-        $data = $this->build($year);
+        $data = $this->build($period);
         $sheets = [$this->summarySheet($data)];
         foreach ($data['teams'] as $team) {
             $sheets[] = $this->teamSheet($data, $team);
@@ -296,7 +295,7 @@ class TrainingReportService
         }));
 
         $x = new X($team['team']);
-        $x->set(0, 0, "Raport pe instruire · {$team['team']} · {$data['year']}", X::STYLE_TITLE);
+        $x->set(0, 0, "Raport pe instruire · {$team['team']} · {$data['period']}", X::STYLE_TITLE);
         $x->set(1, 0, 'Nota = media celor mai bune rezultate la testele cursului (verde = promovat). '
             .'„–” = cursul nu i-a fost atribuit. Concediu, Scutit, Stagiar se completează manual.', X::STYLE_NOTE);
 
@@ -308,7 +307,7 @@ class TrainingReportService
             ->rowHeight($header, 66);
 
         if (! $courses) {
-            $x->set($header + 1, 0, "Echipa nu are cursuri atribuite în {$data['year']}.", X::STYLE_NOTE);
+            $x->set($header + 1, 0, "Echipa nu are cursuri lansate în perioada {$data['period']}.", X::STYLE_NOTE);
 
             return $x;
         }
@@ -322,7 +321,7 @@ class TrainingReportService
                     ->columnWidth($col, 16);
                 $col++;
             }
-            $x->set($monthRow, $first, self::MONTHS[$month].' '.$data['year'], X::STYLE_GROUP)->merge($monthRow, $first, $monthRow, $col - 1);
+            $x->set($monthRow, $first, $this->monthLabel($month), X::STYLE_GROUP)->merge($monthRow, $first, $monthRow, $col - 1);
         }
         $x->freeze($header + 1, 1);
 
@@ -348,24 +347,24 @@ class TrainingReportService
     private function summarySheet(array $data): X
     {
         $x = new X('Rezumat');
-        $x->set(0, 0, "Raport pe instruire · {$data['year']} · rezumat pe echipe și luni", X::STYLE_TITLE);
+        $x->set(0, 0, "Raport pe instruire · {$data['period']} · rezumat pe echipe și luni", X::STYLE_TITLE);
         $x->set(1, 0, 'Media = media notelor la cursurile lansate în lună. Finalizat = cursuri terminate din cele atribuite (cursant × curs).', X::STYLE_NOTE);
         $x->columnWidth(0, 24);
 
         $months = array_keys($this->byMonth($data['courses']));
         if (! $months || ! $data['teams']) {
-            $x->set(3, 0, "Nu există cursuri atribuite în {$data['year']}.", X::STYLE_NOTE);
+            $x->set(3, 0, "Nu există cursuri lansate în perioada {$data['period']}.", X::STYLE_NOTE);
 
             return $x;
         }
 
-        $courseMonth = array_column($data['courses'], 'month', 'id');
+        $courseMonth = array_map(fn ($c) => $this->monthKey($c), array_column($data['courses'], null, 'id'));
         $blocks = [['Media notelor', true], ['Finalizat / atribuit', false]];
         $row = 3;
         foreach ($blocks as [$label, $isAverage]) {
             $x->set($row, 0, $label, X::STYLE_HEADER);
             foreach ($months as $i => $month) {
-                $x->set($row, $i + 1, self::MONTHS[$month], X::STYLE_HEADER)->columnWidth($i + 1, 14);
+                $x->set($row, $i + 1, $this->monthLabel($month), X::STYLE_HEADER)->columnWidth($i + 1, 17);
             }
             $row++;
             foreach ($data['teams'] as $team) {
@@ -402,16 +401,27 @@ class TrainingReportService
         return $x;
     }
 
-    /** @return array<int, list<array>> luna => cursurile lansate atunci, în ordine */
+    /** @return array<int, list<array>> luna (202603) => cursurile lansate atunci, în ordine */
     private function byMonth(array $courses): array
     {
         $months = [];
         foreach ($courses as $course) {
-            $months[$course['month']][] = $course;
+            $months[$this->monthKey($course)][] = $course;
         }
         ksort($months);
 
         return $months;
+    }
+
+    /** O perioadă poate trece peste doi ani: martie 2025 și martie 2026 sunt luni diferite. */
+    private function monthKey(array $course): int
+    {
+        return $course['year'] * 100 + $course['month'];
+    }
+
+    private function monthLabel(int $key): string
+    {
+        return ReportPeriod::MONTHS[$key % 100].' '.intdiv($key, 100);
     }
 
     private function writeCell(X $x, int $row, int $col, array $cell): void

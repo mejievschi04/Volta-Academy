@@ -267,7 +267,7 @@ const EventForm = ({ open, onClose, editingEvent, prefill, onSaved }) => {
 			<div className="admin-event-modal" role="dialog" aria-modal="true" aria-labelledby="va-evt-modal-title">
 				<div className="admin-event-modal-header">
 					<h2 id="va-evt-modal-title" className="admin-event-modal-title">
-						{editingEvent ? '✏️ Editează eveniment' : '➕ Eveniment nou'}
+						{editingEvent ? 'Editează eveniment' : 'Eveniment nou'}
 					</h2>
 					<button
 						type="button"

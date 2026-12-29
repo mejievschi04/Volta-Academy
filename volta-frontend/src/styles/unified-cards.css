@@ -127,7 +127,7 @@
 }
 
 .va-card-progress-value {
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	color: var(--text-tertiary);
 }
@@ -142,7 +142,7 @@
 }
 
 .va-card-cta-label {
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.03em;

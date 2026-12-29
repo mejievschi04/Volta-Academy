@@ -198,7 +198,7 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	text-align: center;
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
 	line-height: 1.15;
 }
@@ -239,6 +239,13 @@ html[data-theme='dark'] .courses-page-student-filter.is-active .courses-page-stu
 	justify-content: space-between;
 	gap: var(--space-3);
 	margin-bottom: var(--space-5);
+}
+
+/* Pe calculator titlul paginii spune deja același lucru; pe telefon titlul paginii e ascuns */
+@media (min-width: 769px) {
+	.courses-page-student .courses-page-filtered-header {
+		display: none;
+	}
 }
 
 .courses-page-filtered-title {
@@ -1060,5 +1067,63 @@ html[data-theme='dark'] .courses-page-student-filter.is-active .courses-page-stu
 
 	.courses-page-student-filter-count {
 		font-weight: 800 !important;
+	}
+}
+
+/* „Continuă”: cât s-a terminat din lecții */
+.courses-page-resume-bar {
+	max-width: 420px;
+	height: 6px;
+	margin-top: 10px;
+	overflow: hidden;
+	border-radius: var(--radius-full);
+	background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+}
+
+.courses-page-resume-bar > span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--color-brand-primary);
+}
+
+[data-theme='light'] .courses-page-resume-bar > span {
+	background: var(--text-primary);
+}
+
+/* Calculator: titlul și filtrele ocupă puțin, ca să se vadă cursurile fără derulare */
+@media (min-width: 769px) {
+	.courses-page-student .courses-page-hero {
+		padding: var(--space-6) var(--space-8) var(--space-5);
+	}
+
+	.courses-page-student .courses-page-hero-title {
+		font-size: 2rem;
+	}
+
+	.courses-page-student .courses-page-hero-text {
+		gap: var(--space-3);
+	}
+
+	.courses-page-student .courses-page-student-filters {
+		display: flex;
+		flex-wrap: wrap;
+		margin-top: 0;
+	}
+
+	.va-shell .courses-page-student button.courses-page-student-filter {
+		flex-direction: row;
+		gap: 8px;
+		min-height: 44px;
+		padding: 0 18px;
+	}
+
+	.courses-page-student .courses-page-student-filter-label {
+		width: auto;
+		font-size: 14px;
+	}
+
+	.courses-page-student .courses-page-student-filter-count {
+		font-size: 14px;
 	}
 }

@@ -20,7 +20,10 @@ test('cursantul ajunge la cursurile lui după autentificare', async ({ page }) =
 	// Cursul apare și în cardul „Continuă”, și în listă (nu e în nicio mapă, deci stă în afara mapelor).
 	const resume = page.getByRole('region', { name: 'Continuă învățarea' });
 	await expect(resume.getByRole('heading', { name: 'Curs E2E' })).toBeVisible();
-	await expect(resume.getByRole('button', { name: 'Continuă lecția' })).toBeVisible();
+	// curs neînceput: același text ca în Profil
+	await expect(resume.getByRole('button', { name: 'Începe cursul' })).toBeVisible();
+	await page.goto('/profile');
+	await expect(page.getByRole('main').getByText('Începe cursul')).toBeVisible();
 });
 
 test('din meniu, lecția blocată rămâne blocată și nu termină lecția curentă', async ({ page }, testInfo) => {
@@ -43,6 +46,9 @@ test('cursantul deschide cursul și trece la lecția următoare', async ({ page 
 	await page.getByRole('button', { name: 'Lecția următoare' }).click();
 	await expect(page.getByRole('heading', { name: 'Lecția 2' })).toBeVisible();
 	await expect(page.getByText('Conținutul lecției 2')).toBeVisible();
+
+	await page.goto('/courses');
+	await expect(page.getByRole('button', { name: 'Continuă lecția' })).toBeVisible();
 });
 
 test('o lecție blocată arată motivul o singură dată, fără notificare în plus', async ({ page }) => {

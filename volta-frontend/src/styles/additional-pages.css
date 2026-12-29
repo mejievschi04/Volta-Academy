@@ -1737,7 +1737,7 @@ body.sidebar-expanded .messages-page {
 }
 
 .messages-conversation-time {
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	letter-spacing: 0.01em;
 	color: var(--text-tertiary);
@@ -1772,7 +1772,7 @@ body.sidebar-expanded .messages-page {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 0.68rem;
+	font-size: 0.75rem;
 	font-weight: 800;
 	flex-shrink: 0;
 }
@@ -1902,8 +1902,6 @@ body.sidebar-expanded .messages-page {
 	display: block;
 	flex-shrink: 0;
 	color: currentColor;
-	fill: unset;
-	stroke: unset;
 }
 
 .messages-new-conversation-btn svg,
@@ -1914,6 +1912,8 @@ body.sidebar-expanded .messages-page {
 }
 
 .messages-page .lms-empty-icon {
+	display: flex;
+	justify-content: center;
 	color: var(--text-tertiary);
 }
 
@@ -2139,7 +2139,7 @@ body.sidebar-expanded .messages-page {
 	justify-content: center;
 	border-radius: var(--radius-full);
 	background-color: currentColor;
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: var(--font-weight-bold);
 	line-height: 1;
 	-webkit-text-fill-color: #111827;
@@ -2448,7 +2448,7 @@ body.sidebar-expanded .messages-page {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: var(--font-weight-bold);
 	flex-shrink: 0;
 }
@@ -3203,6 +3203,9 @@ body.sidebar-expanded .messages-page {
 }
 
 .events-page .events-card-meta-icon {
+	display: inline-flex;
+	margin-top: 3px;
+	color: var(--text-secondary);
 	flex-shrink: 0;
 	line-height: 1.5;
 }
@@ -3423,7 +3426,7 @@ body.sidebar-expanded .messages-page {
 }
 
 /* Starea goală ocupă toată grila, nu doar prima coloană */
-.va-completed-courses-cards > .lms-empty-state {
+.va-completed-courses-cards > .va-empty-state {
 	grid-column: 1 / -1;
 }
 
@@ -3831,7 +3834,7 @@ html body .messages-chat-actions-btn.messages-chat-actions-btn.va-btn-delete.va-
 
 	html body .events-card-date-month {
 		margin-top: 3px;
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		font-weight: 700;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;

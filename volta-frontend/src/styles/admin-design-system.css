@@ -371,7 +371,7 @@ html body .qb-catalog-tile.qb-catalog-tile .qb-catalog-tile-stats span {
 	border-radius: 999px;
 	background: var(--ds-surface-soft);
 	color: var(--ds-muted) !important;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 }
 
@@ -441,4 +441,14 @@ html[data-theme='dark'] body .qb-catalog-tile.qb-catalog-tile {
 html[data-theme='dark'] body .qb-overview-item.qb-overview-item strong,
 html[data-theme='dark'] body .qb-catalog-tile.qb-catalog-tile .qb-catalog-tile-copy strong {
 	color: #ffffff;
+}
+
+/* --ds-ink devine alb pe tema închisă: iconițele galbene primesc fundal închis */
+html[data-theme='dark'] body .qb-overview-item.qb-overview-item > svg,
+html[data-theme='dark'] body .qb-catalog-tile.qb-catalog-tile .qb-catalog-tile-icon {
+	background: color-mix(in srgb, var(--ds-accent) 14%, var(--bg-primary));
+}
+
+html[data-theme='dark'] body .qb-catalog-tile.qb-catalog-tile:hover .qb-catalog-tile-go {
+	color: var(--btn-primary-text);
 }

@@ -63,3 +63,17 @@ test('cursantul vede titlul filei și textele în rusă', async ({ page }, info)
 	await expect(page).toHaveTitle('Уроки · Volta Academy');
 	await expect(page.locator('.lesson-pull-refresh')).not.toContainText('Trage');
 });
+
+test('pe telefon, fila selectată de la Teste se poate citi în ambele teme', async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== 'mobile', 'filele apar doar pe telefon');
+	await login(page, studentEmail(testInfo));
+	for (const theme of ['light', 'dark']) {
+		await page.evaluate((value) => localStorage.setItem('volta-ui-theme', value), theme);
+		await page.goto('/monthly-tests');
+		const colors = await page.locator('.tests-section-tab.is-active').evaluate((tab) => {
+			const style = getComputedStyle(tab);
+			return [style.color, style.backgroundColor];
+		});
+		expect(colors[0]).not.toBe(colors[1]);
+	}
+});

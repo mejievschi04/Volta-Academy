@@ -138,7 +138,7 @@
 }
 
 .course-showcase-card__progress-value {
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	color: var(--text-tertiary);
 }
@@ -152,6 +152,10 @@
 	padding-top: 8px;
 	border-top: 1px solid var(--border-primary);
 	color: hsl(var(--theme-color) / 0.86);
+}
+
+html[data-theme='dark'] .course-showcase-card__footer {
+	color: color-mix(in srgb, hsl(var(--theme-color)) 40%, #fff);
 }
 
 .course-showcase-card__footer-extra {
@@ -168,7 +172,7 @@
 }
 
 .course-showcase-card__cta-label {
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.03em;

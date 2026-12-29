@@ -1,4 +1,5 @@
 import React from 'react';
+import { Warning } from '@phosphor-icons/react';
 import { t } from '../../i18n/translate.js';
 import { logger } from '../../utils/logger';
 
@@ -27,7 +28,7 @@ function ErrorBoundaryFallback({ error, errorInfo, showDetails, onReset }) {
 	return (
 		<div className="error-boundary">
 			<div className="error-boundary-card">
-				<div className="error-boundary-icon" aria-hidden>⚠️</div>
+				<div className="error-boundary-icon" aria-hidden><Warning size={64} weight="duotone" aria-hidden /></div>
 				<h2 className="error-boundary-title">{t('Ceva nu a mers bine')}</h2>
 				<p className="error-boundary-message">
 					{t('A apărut o eroare neașteptată. Te rugăm să reîncarci pagina sau să contactezi suportul dacă problema persistă.')}

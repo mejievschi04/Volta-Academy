@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { adminService } from '../../services/api';
+import { ClipboardText } from '@phosphor-icons/react';
+import ActivityIcon from '../../components/ui/ActivityIcon';
 import { teamAccent } from '../../utils/teamAccent';
 import {
 	getShortGroupLine,
@@ -8,16 +10,6 @@ import {
 	getActionLabelRo,
 	ACTION_LABELS_RO,
 } from '../../utils/activityLogLabels';
-
-function getSimpleIcon(action) {
-	if (!action) return '✓';
-	if (action === 'completed_course') return '📗';
-	if (action === 'logged_in') return '🔐';
-	if (action === 'logged_out') return '🚪';
-	if (action === 'completed_exam' || action === 'telemetry.learner_attempt_submitted') return '📝';
-	if (String(action).startsWith('telemetry.learner')) return '🎓';
-	return '•';
-}
 
 /** Valori permise la filtru — etichetele vin din ACTION_LABELS_RO (aceeași sursă ca în jurnal). */
 const SIMPLE_EVENT_FILTER_VALUES = [
@@ -344,7 +336,7 @@ const AdminActivityLogsPage = () => {
 									>
 										<div className="admin-activity-logs-item-content">
 											<div className="admin-activity-logs-icon" aria-hidden>
-												{getSimpleIcon(log.action)}
+												<ActivityIcon action={log.action} />
 											</div>
 											<div className="admin-activity-logs-main">
 												<div className="admin-activity-logs-card-header">
@@ -403,7 +395,7 @@ const AdminActivityLogsPage = () => {
 					</div>
 				) : (
 					<div className="admin-activity-logs-empty">
-						<div className="admin-activity-logs-empty-icon">📋</div>
+						<div className="admin-activity-logs-empty-icon"><ClipboardText size={40} weight="duotone" aria-hidden /></div>
 						<div className="admin-activity-logs-empty-title">Nicio înregistrare</div>
 						<div className="admin-activity-logs-empty-text">
 							Schimbă filtrele sau așteaptă ca utilizatorii să finalizeze cursuri sau teste.

@@ -1,4 +1,5 @@
 import React from 'react';
+import { CircleNotch, Warning } from '@phosphor-icons/react';
 
 // Culorile stărilor sunt în common-components.css (.is-pending / .is-saving / .is-saved / .is-error).
 const AutoSaveIndicator = ({ status, onRetry, liveHint = false }) => {
@@ -7,14 +8,14 @@ const AutoSaveIndicator = ({ status, onRetry, liveHint = false }) => {
 			case 'pending':
 				return { text: 'Nesalvat', icon: '•' };
 			case 'saving':
-				return { text: 'Se salvează...', icon: '⏳' };
+				return { text: 'Se salvează...', icon: <CircleNotch size={14} weight="bold" aria-hidden /> };
 			case 'saved':
 				return {
 					text: liveHint ? 'Salvat · nepublicat' : 'Salvat',
 					icon: '✓',
 				};
 			case 'error':
-				return { text: 'Modificările nu au fost salvate', icon: '⚠️' };
+				return { text: 'Modificările nu au fost salvate', icon: <Warning size={14} weight="bold" aria-hidden /> };
 			default:
 				return { text: '', icon: '' };
 		}

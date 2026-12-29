@@ -7,7 +7,7 @@ import { useAuth } from '../../contexts/AuthContextShared.js';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import ThemePreferenceControl from '../../components/ThemePreferenceControl';
 import AdminFeedbackPanel from '../../components/admin/AdminFeedbackPanel';
-import { Star } from '@phosphor-icons/react';
+import { DownloadSimple, FloppyDisk, GearSix, Star, Trash, UploadSimple, Wrench } from '@phosphor-icons/react';
 
 // Valoarea salvată câștigă mereu; cea implicită se folosește doar dacă setarea nu există încă.
 const readToggle = (setting, fallback) => {
@@ -190,19 +190,19 @@ const AdminSettingsPage = () => {
 						className={`admin-settings-tab ${activeTab === 'general' ? 'active' : ''}`}
 						onClick={() => setActiveTab('general')}
 					>
-						⚙️ General
+						<GearSix size={17} aria-hidden /> General
 					</button>
 					<button
 						className={`admin-settings-tab ${activeTab === 'system' ? 'active' : ''}`}
 						onClick={() => setActiveTab('system')}
 					>
-						🔧 Sistem
+						<Wrench size={17} aria-hidden /> Sistem
 					</button>
 					<button
 						className={`admin-settings-tab ${activeTab === 'backup' ? 'active' : ''}`}
 						onClick={() => setActiveTab('backup')}
 					>
-						💾 Backup
+						<FloppyDisk size={17} aria-hidden /> Backup
 					</button>
 					{canViewFeedback && (
 						<button
@@ -222,7 +222,7 @@ const AdminSettingsPage = () => {
 					<div className="admin-settings-section">
 						<div className="admin-settings-section-header">
 							<h2 className="admin-settings-section-title">
-								<span className="admin-settings-section-icon">⚙️</span>
+								<span className="admin-settings-section-icon"><GearSix size={22} weight="duotone" aria-hidden /></span>
 								<span>Setări Generale</span>
 							</h2>
 							<p className="admin-settings-section-description">
@@ -267,7 +267,7 @@ const AdminSettingsPage = () => {
 					<div className="admin-settings-section">
 						<div className="admin-settings-section-header">
 							<h2 className="admin-settings-section-title">
-								<span className="admin-settings-section-icon">🔧</span>
+								<span className="admin-settings-section-icon"><Wrench size={22} weight="duotone" aria-hidden /></span>
 								<span>Setări Sistem</span>
 							</h2>
 							<p className="admin-settings-section-description">
@@ -305,7 +305,7 @@ const AdminSettingsPage = () => {
 									className="admin-settings-action-btn"
 									onClick={handleClearCacheClick}
 								>
-									<span className="admin-settings-action-icon">🗑️</span>
+									<span className="admin-settings-action-icon"><Trash size={24} weight="duotone" aria-hidden /></span>
 									<div className="admin-settings-action-content">
 										<div className="admin-settings-action-title">Șterge Cache</div>
 										<div className="admin-settings-action-description">
@@ -324,7 +324,7 @@ const AdminSettingsPage = () => {
 					<div className="admin-settings-section">
 						<div className="admin-settings-section-header">
 							<h2 className="admin-settings-section-title">
-								<span className="admin-settings-section-icon">💾</span>
+								<span className="admin-settings-section-icon"><FloppyDisk size={22} weight="duotone" aria-hidden /></span>
 								<span>Backup și export</span>
 							</h2>
 							<p className="admin-settings-section-description">
@@ -380,7 +380,7 @@ const AdminSettingsPage = () => {
 									disabled={exporting}
 									aria-busy={exporting}
 								>
-									<span className="admin-settings-action-icon">📥</span>
+									<span className="admin-settings-action-icon"><DownloadSimple size={24} weight="duotone" aria-hidden /></span>
 									<div className="admin-settings-action-content">
 										<div className="admin-settings-action-title">Exportă Date</div>
 										<div className="admin-settings-action-description">
@@ -397,7 +397,7 @@ const AdminSettingsPage = () => {
 										disabled={saving}
 										style={{ display: 'none' }}
 									/>
-									<span className="admin-settings-action-icon">📤</span>
+									<span className="admin-settings-action-icon"><UploadSimple size={24} weight="duotone" aria-hidden /></span>
 									<div className="admin-settings-action-content">
 										<div className="admin-settings-action-title">Importă Backup</div>
 										<div className="admin-settings-action-description">
@@ -433,7 +433,7 @@ const AdminSettingsPage = () => {
 							</>
 						) : (
 							<>
-								<span>💾</span>
+								<FloppyDisk size={18} weight="bold" aria-hidden />
 								<span>Salvează Setările</span>
 							</>
 						)}

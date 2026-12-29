@@ -55,7 +55,7 @@
 
 .admin-content-card__status {
 	flex-shrink: 0;
-	font-size: 0.68rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	letter-spacing: 0.02em;
 	text-transform: uppercase;
@@ -196,16 +196,17 @@
 	border-color: rgba(22, 163, 74, 0.55) !important;
 }
 
+/* Același roșu ca butoanele de ștergere din restul platformei (control-system.css), în ambele teme */
 .admin-content-card__action.is-danger {
-	color: #991b1b !important;
-	background-color: rgba(239, 68, 68, 0.1) !important;
-	border-color: rgba(220, 38, 38, 0.4) !important;
+	color: var(--color-white) !important;
+	background-color: color-mix(in srgb, var(--color-error) 88%, black) !important;
+	border-color: color-mix(in srgb, var(--color-error) 88%, black) !important;
 }
 
 .admin-content-card__action.is-danger:hover:not(:disabled) {
-	color: #991b1b !important;
-	background-color: rgba(239, 68, 68, 0.16) !important;
-	border-color: rgba(220, 38, 38, 0.55) !important;
+	color: var(--color-white) !important;
+	background-color: color-mix(in srgb, var(--color-error) 76%, black) !important;
+	border-color: color-mix(in srgb, var(--color-error) 76%, black) !important;
 }
 
 html[data-theme='dark'] .admin-content-card__action:not(.is-emphasis):not(.is-danger) {
@@ -225,15 +226,9 @@ html[data-theme='dark'] .admin-content-card__action.is-emphasis:hover:not(:disab
 	background-color: rgba(34, 197, 94, 0.28) !important;
 }
 
-html[data-theme='dark'] .admin-content-card__action.is-danger {
-	color: #fecaca !important;
-	background-color: rgba(239, 68, 68, 0.14) !important;
-	border-color: rgba(248, 113, 113, 0.45) !important;
-}
-
-html[data-theme='dark'] .admin-content-card__action.is-danger:hover:not(:disabled) {
-	color: #fee2e2 !important;
-	background-color: rgba(239, 68, 68, 0.22) !important;
+/* Cinci acțiuni: trei pe primul rând și două pe al doilea, nu una singură pe tot rândul */
+.admin-content-card__actions:has(> :nth-child(5)) > .admin-content-card__action {
+	flex-basis: 30%;
 }
 
 /* Telefon: butoanele au lățimea textului și trec pe rândul următor, ca textul să nu iasă din ele */

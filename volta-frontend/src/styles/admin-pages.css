@@ -137,6 +137,7 @@
 
 .admin-events-report {
 	display: inline-flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--space-2);
 }
@@ -152,14 +153,40 @@
 	font-size: var(--font-size-sm);
 }
 
+.admin-events-report-date {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	color: var(--text-primary);
+	font-size: var(--font-size-sm);
+}
+
+.admin-events-report-error {
+	flex-basis: 100%;
+	margin: 0;
+	color: var(--color-error, #dc2626);
+	font-size: var(--font-size-sm);
+}
+
 @media (max-width: 640px) {
 	.admin-events-header-actions,
 	.admin-events-report {
 		width: 100%;
 	}
 
+	.admin-events-report > select {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.admin-events-report-date {
+		display: grid;
+		flex: 1 1 100%;
+		grid-template-columns: 4.5rem minmax(0, 1fr);
+	}
+
 	.admin-events-report .lms-btn-secondary {
-		flex: 1;
+		flex: 1 1 100%;
 	}
 }
 
@@ -296,6 +323,8 @@
 }
 
 .admin-activity-logs-icon {
+	display: inline-flex;
+	color: var(--text-secondary);
 	font-size: 1rem;
 	line-height: 1;
 	flex-shrink: 0;
@@ -426,6 +455,9 @@
 }
 
 .admin-activity-logs-empty-icon {
+	display: flex;
+	justify-content: center;
+	color: var(--text-secondary);
 	font-size: 2.5rem;
 	margin-bottom: var(--space-3);
 }
@@ -658,4 +690,14 @@
 
 .admin-error-message p {
 	margin: 0;
+}
+
+.admin-events-search-icon {
+	position: absolute;
+	left: var(--space-3);
+	top: 50%;
+	z-index: 1;
+	transform: translateY(-50%);
+	color: var(--text-tertiary);
+	pointer-events: none;
 }

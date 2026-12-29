@@ -34,8 +34,7 @@
 .va-btn-danger,
 .admin-btn-danger,
 .qb-delete-btn,
-.messages-chat-actions-btn,
-.admin-content-card__action.is-danger {
+.messages-chat-actions-btn {
 	color: #991b1b;
 	background-color: rgba(239, 68, 68, 0.12);
 	border-color: rgba(220, 38, 38, 0.45);
@@ -44,8 +43,7 @@
 .va-btn-danger:hover:not(:disabled),
 .admin-btn-danger:hover:not(:disabled),
 .qb-delete-btn:hover:not(:disabled),
-.messages-chat-actions-btn:hover:not(:disabled),
-.admin-content-card__action.is-danger:hover:not(:disabled) {
+.messages-chat-actions-btn:hover:not(:disabled) {
 	color: #991b1b !important;
 	background-color: rgba(239, 68, 68, 0.18) !important;
 	border-color: rgba(220, 38, 38, 0.55) !important;
@@ -69,7 +67,6 @@ html[data-theme='dark'] .va-btn-danger,
 html[data-theme='dark'] .admin-btn-danger,
 html[data-theme='dark'] .qb-delete-btn,
 html[data-theme='dark'] .messages-chat-actions-btn,
-html[data-theme='dark'] .admin-content-card__action.is-danger,
 html[data-theme='dark'] .lms-btn-secondary.va-btn-danger {
 	color: #fecaca !important;
 	background-color: rgba(239, 68, 68, 0.14) !important;
@@ -80,7 +77,6 @@ html[data-theme='dark'] .va-btn-danger:hover:not(:disabled),
 html[data-theme='dark'] .admin-btn-danger:hover:not(:disabled),
 html[data-theme='dark'] .qb-delete-btn:hover:not(:disabled),
 html[data-theme='dark'] .messages-chat-actions-btn:hover:not(:disabled),
-html[data-theme='dark'] .admin-content-card__action.is-danger:hover:not(:disabled),
 html[data-theme='dark'] .lms-btn-secondary.va-btn-danger:hover:not(:disabled) {
 	color: #fee2e2 !important;
 	background-color: rgba(239, 68, 68, 0.22) !important;
